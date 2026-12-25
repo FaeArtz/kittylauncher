@@ -1,0 +1,8 @@
+[package]
+name = "kitty-owl"
+version = "0.1.0"
+edition = "2024"
+description = "OWL widget language for kittylauncher: lexer, parser, evaluator"
+license = "MIT"
+
+[dependencies]

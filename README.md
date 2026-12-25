@@ -59,5 +59,7 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
 3. ~~Rust-Compositor (Smithay): Linux-Fenster als eigene Android-Tasks~~ (gebaut, Gerätetest offen)
 4. ~~Home-Screen, Drawer, Agent-Leiste~~ (gebaut, Gerätetest offen)
 5. OWL-Widgets und eigener Store
+6. Setup mit Paketauswahl: beim Einrichten selbst wählen, was installiert wird (nichts ungefragt)
+7. Termux als zusätzliches, wählbares Backend neben Arch (Wunsch von Ashley; Arch bleibt Standard)
 
 Zielgerät zum Testen: Galaxy Z Flip5 (Snapdragon 8 Gen 2, Adreno 740), auch das Cover-Display.

@@ -1207,6 +1207,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "kitty-owl"
+version = "0.1.0"
+
+[[package]]
 name = "libbz2-rs-sys"
 version = "0.2.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
