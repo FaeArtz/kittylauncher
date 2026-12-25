@@ -1,6 +1,9 @@
 //! Native Kern von kittylauncher. Hier landen nach und nach Compositor,
 //! Terminal und OWL-Parser; Kotlin redet nur über die JNI-Funktionen unten.
 
+pub mod pty;
+pub mod rootfs;
+
 use jni::JNIEnv;
 use jni::objects::JClass;
 use jni::sys::jstring;
