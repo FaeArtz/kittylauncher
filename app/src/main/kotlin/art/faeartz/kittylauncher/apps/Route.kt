@@ -1,0 +1,24 @@
+package art.faeartz.kittylauncher.apps
+
+/** Was Enter in der Leiste tut. */
+sealed interface Route {
+    data class Open(val item: LaunchItem) : Route
+    data class Ask(val text: String) : Route
+    data object Nothing : Route
+}
+
+/**
+ * Kurze Eingaben, die eine App treffen, öffnen sie; Sätze (ab drei Wörtern) oder Eingaben ohne Treffer
+ * gehen an den Agent. Ein Fragezeichen am Ende ist immer eine Frage.
+ */
+fun route(query: String, matches: List<LaunchItem>): Route {
+    val q = query.trim()
+    if (q.isEmpty()) return Route.Nothing
+    val words = q.split(Regex("\\s+")).size
+    val first = matches.firstOrNull()
+    return when {
+        q.endsWith("?") -> Route.Ask(q)
+        first != null && words <= 2 -> Route.Open(first)
+        else -> Route.Ask(q)
+    }
+}

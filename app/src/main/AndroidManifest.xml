@@ -39,7 +39,13 @@
             </intent-filter>
         </activity>
         <activity
+            android:name=".apps.SettingsActivity"
+            android:exported="false"
+            android:label="Einstellungen"
+            android:theme="@style/Theme.Kitty" />
+        <activity
             android:name=".terminal.TerminalActivity"
+            android:documentLaunchMode="intoExisting"
             android:exported="false"
             android:label="Terminal"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"

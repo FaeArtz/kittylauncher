@@ -1,22 +1,22 @@
 package art.faeartz.kittylauncher
 
-/** Eine startbare App, ohne Android-Typen, damit die Suche testbar bleibt. */
-data class AppEntry(val label: String, val packageName: String, val activity: String)
+import art.faeartz.kittylauncher.apps.LaunchItem
 
 /**
- * Sortiert Apps für die Suchleiste: Treffer am Wortanfang vor Treffern mittendrin,
+ * Sortiert Apps für die Suchleiste: Treffer am Anfang vor Wortanfang vor Mitte vor Stichwort,
  * Groß/Kleinschreibung egal. Leere Suche gibt alles alphabetisch zurück.
  */
-fun matchApps(apps: List<AppEntry>, query: String): List<AppEntry> {
+fun <T : LaunchItem> matchApps(apps: List<T>, query: String): List<T> {
     val q = query.trim().lowercase()
     val sorted = apps.sortedBy { it.label.lowercase() }
     if (q.isEmpty()) return sorted
-    fun rank(a: AppEntry): Int? {
+    fun rank(a: T): Int? {
         val l = a.label.lowercase()
         return when {
             l.startsWith(q) -> 0
             l.split(' ', '-', '.').any { it.startsWith(q) } -> 1
             l.contains(q) -> 2
+            a.keywords.any { it.lowercase().startsWith(q) } -> 3
             else -> null
         }
     }

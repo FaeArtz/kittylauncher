@@ -68,7 +68,7 @@ class LinuxService : Service() {
         if (runCatching { File(xkb).canonicalPath }.getOrNull() != expected) Log.w(TAG, "XKB-Pfad $xkb ≠ $expected, Tastatur fehlt evtl.")
         val (w, h) = screenSize()
         val ok = Native.waylandStart(
-            app.proot.waylandSocket.path, xkb, scaleFor(resources.displayMetrics.density), w, h, "de", app.wayland,
+            app.proot.waylandSocket.path, xkb, scaleFor(resources.displayMetrics.density), w, h, app.prefs.layout, app.wayland,
         )
         if (!ok) Log.e(TAG, "Compositor startet nicht")
     }

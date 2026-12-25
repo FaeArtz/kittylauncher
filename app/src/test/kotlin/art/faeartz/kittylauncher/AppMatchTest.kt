@@ -1,10 +1,12 @@
 package art.faeartz.kittylauncher
 
+import art.faeartz.kittylauncher.apps.Group
+import art.faeartz.kittylauncher.apps.LaunchItem
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class AppMatchTest {
-    private fun app(label: String) = AppEntry(label, "p.$label", "A")
+    private fun app(label: String) = LaunchItem.AndroidApp(label, "p.$label", "A", Group.Other)
     private val apps = listOf(app("Signal"), app("Firefox"), app("Google Maps"), app("Termux"), app("Discord"))
 
     @Test fun leereSucheSortiertAlphabetisch() {
@@ -20,6 +22,11 @@ class AppMatchTest {
     }
 
     @Test fun keinTrefferIstLeer() {
-        assertEquals(emptyList<AppEntry>(), matchApps(apps, "xyz"))
+        assertEquals(emptyList<LaunchItem>(), matchApps(apps, "xyz"))
+    }
+
+    @Test fun stichworteZuletzt() {
+        val all = apps + LaunchItem.Terminal
+        assertEquals(listOf("Terminal"), matchApps(all, "bash").map { it.label })
     }
 }

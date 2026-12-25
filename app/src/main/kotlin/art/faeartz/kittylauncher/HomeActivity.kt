@@ -1,16 +1,19 @@
 package art.faeartz.kittylauncher
 
-import android.content.ComponentName
 import android.content.Intent
-import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -22,120 +25,347 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import art.faeartz.kittylauncher.terminal.TerminalActivity
+import androidx.compose.ui.window.Dialog
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.apps.Group
+import art.faeartz.kittylauncher.apps.LaunchItem
+import art.faeartz.kittylauncher.apps.Route
+import art.faeartz.kittylauncher.apps.route
+import art.faeartz.kittylauncher.ui.AppIcon
+import art.faeartz.kittylauncher.ui.LinuxMark
+import art.faeartz.kittylauncher.ui.Mono
+import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 class HomeActivity : ComponentActivity() {
+    private val app get() = application as KittyApp
+    /** Zählt Home-Tasten-Drücke, während der Launcher schon vorne ist: zurück zum Startbild. */
+    private var homePresses by mutableIntStateOf(0)
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
-        setContent { Home(loadApps = ::launchableApps, launch = ::launch) }
+        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        setContent { Home() }
     }
 
-    private fun launchableApps(): List<AppEntry> {
-        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val found = if (android.os.Build.VERSION.SDK_INT >= 33) {
-            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION") packageManager.queryIntentActivities(intent, 0)
+    private enum class Mode { Home, Drawer }
+    private enum class Tab(val label: String) { Android("android"), Linux("linux") }
+
+    @Composable
+    private fun Home() {
+        val prefs = app.prefs
+        val repo = app.apps
+        var items by remember { mutableStateOf(emptyList<LaunchItem>()) }
+        var query by remember { mutableStateOf("") }
+        var mode by remember { mutableStateOf(Mode.Home) }
+        var tab by remember { mutableStateOf(Tab.Android) }
+        var menuFor by remember { mutableStateOf<LaunchItem?>(null) }
+        var pendingAsk by remember { mutableStateOf<String?>(null) }
+        var reload by remember { mutableIntStateOf(0) }
+        val focus = LocalFocusManager.current
+        val barFocus = remember { FocusRequester() }
+
+        // Neu laden, wenn der Launcher wieder sichtbar wird: Apps installiert, Linux eingerichtet, pacman -S …
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++ }
+        LaunchedEffect(reload) { items = withContext(Dispatchers.IO) { repo.items() } }
+
+        fun reset() { query = ""; mode = Mode.Home; focus.clearFocus() }
+        fun open(item: LaunchItem) { repo.launch(this, item); reset() }
+        fun ask(text: String) {
+            val agent = prefs.agent
+            if (agent == null) { pendingAsk = text; return }
+            repo.ask(this, agent, text); reset()
         }
-        return found
-            .filter { it.activityInfo.packageName != packageName }
-            .map { AppEntry(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.name) } +
-            AppEntry("Terminal", packageName, TerminalActivity::class.java.name)
-    }
+        BackHandler(enabled = mode != Mode.Home || query.isNotEmpty()) { reset() }
+        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); menuFor = null; pendingAsk = null } }
 
-    private fun launch(app: AppEntry) {
-        val intent = Intent(Intent.ACTION_MAIN)
-            .addCategory(Intent.CATEGORY_LAUNCHER)
-            .setComponent(ComponentName(app.packageName, app.activity))
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
-        runCatching { startActivity(intent) }
-    }
-}
+        val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
-private val mono = FontFamily.Monospace
-
-@Composable
-private fun Home(loadApps: () -> List<AppEntry>, launch: (AppEntry) -> Unit) {
-    var apps by remember { mutableStateOf(emptyList<AppEntry>()) }
-    var query by remember { mutableStateOf("") }
-    var drawerOpen by remember { mutableStateOf(false) }
-    val focus = LocalFocusManager.current
-    LaunchedEffect(Unit) { apps = loadApps() }
-
-    fun close() { query = ""; drawerOpen = false; focus.clearFocus() }
-    BackHandler(enabled = drawerOpen) { close() }
-
-    val shown = remember(apps, query) { matchApps(apps, query) }
-
-    Column(
-        Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().imePadding().padding(16.dp)
-    ) {
-        if (drawerOpen) {
-            LazyColumn(Modifier.weight(1f), reverseLayout = true) {
-                items(shown, key = { it.packageName + "/" + it.activity }) { app ->
-                    Text(
-                        app.label,
-                        color = if (app == shown.firstOrNull()) Palette.pink else Palette.foreground,
-                        fontFamily = mono, fontSize = 18.sp,
-                        modifier = Modifier.fillMaxWidth().clickable { launch(app); close() }.padding(vertical = 10.dp),
-                    )
+        Column(
+            Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)
+                .pointerInput(mode) {
+                    var dy = 0f
+                    detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
+                        if (dy < -120 && mode == Mode.Home) mode = Mode.Drawer
+                        if (dy > 120 && mode == Mode.Drawer) mode = Mode.Home
+                    }) { _, amount -> dy += amount }
+                },
+        ) {
+            when {
+                query.isNotBlank() -> Results(matches, query, prefs.showIcons, prefs.agent, ::open, { menuFor = it }, ::ask, Modifier.weight(1f))
+                mode == Mode.Drawer -> Drawer(items, tab, { tab = it }, prefs.showIcons, ::open, { menuFor = it }, Modifier.weight(1f))
+                else -> {
+                    Spacer(Modifier.weight(1f))
+                    Clock()
+                    Spacer(Modifier.weight(1f))
+                    Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, ::open) { menuFor = it }
+                    Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().clickable { mode = Mode.Drawer }.padding(vertical = 8.dp))
                 }
             }
-        } else {
-            Spacer(Modifier.weight(1f))
-            Clock()
-            Spacer(Modifier.weight(1f))
-            Text(Native.versionLine(), color = Palette.dim, fontFamily = mono, fontSize = 11.sp)
-            Spacer(Modifier.height(8.dp))
+            Bar(
+                query, onQuery = { query = it }, agent = prefs.agent,
+                onEnter = {
+                    when (val r = route(query, matches)) {
+                        is Route.Open -> open(r.item)
+                        is Route.Ask -> ask(r.text)
+                        Route.Nothing -> {}
+                    }
+                },
+                onAgent = { pendingAsk = "" },
+                focusRequester = barFocus,
+            )
         }
-        Bar(query, onQuery = { query = it }, onFocus = { if (it) drawerOpen = true },
-            onEnter = { shown.firstOrNull()?.let { launch(it); close() } })
-    }
-}
 
-@Composable
-private fun Clock() {
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1_000) } }
-    Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Palette.lilac, fontFamily = mono, fontSize = 72.sp)
-        Text(now.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM")), color = Palette.pink, fontFamily = mono, fontSize = 16.sp)
-    }
-}
+        menuFor?.let { item -> ItemMenu(item, item.key in prefs.favorites, onDismiss = { menuFor = null }) { action ->
+            menuFor = null
+            when (action) {
+                "fav" -> prefs.toggleFavorite(item.key)
+                "info" -> if (item is LaunchItem.AndroidApp) startActivity(
+                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                )
+            }
+        } }
 
-@Composable
-private fun Bar(query: String, onQuery: (String) -> Unit, onFocus: (Boolean) -> Unit, onEnter: () -> Unit) {
-    val shape = RoundedCornerShape(10.dp)
-    Row(
-        Modifier.fillMaxWidth().background(Palette.surface, shape).border(1.dp, Palette.selection, shape)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        pendingAsk?.let { text -> AgentChooser(current = prefs.agent, installed = repo::agentInstalled, onDismiss = { pendingAsk = null }) { agent ->
+            prefs.chooseAgent(agent)
+            pendingAsk = null
+            if (text.isNotBlank()) ask(text)
+        } }
+    }
+
+    // ---- Teile ----
+
+    @Composable
+    private fun Clock() {
+        var now by remember { mutableStateOf(LocalDateTime.now()) }
+        LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1_000) } }
+        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Palette.lilac, fontFamily = Mono, fontSize = 72.sp)
+            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM")), color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun Favorites(favs: List<LaunchItem>, icons: Boolean, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit) {
+        if (favs.isEmpty()) {
+            Text("lange auf eine App drücken, um sie hier anzupinnen", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp,
+                textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(8.dp))
+            return
+        }
+        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            for (item in favs) {
+                Column(
+                    Modifier.weight(1f).combinedClickable(onClick = { open(item) }, onLongClick = { menu(item) }).padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    if (icons) AppIcon(item, app.apps, 48.dp)
+                    Text(item.label, color = Palette.foreground, fontFamily = Mono, fontSize = if (icons) 10.sp else 13.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+        }
+    }
+
+    @Composable
+    private fun Drawer(
+        items: List<LaunchItem>, tab: Tab, setTab: (Tab) -> Unit, icons: Boolean,
+        open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, modifier: Modifier,
     ) {
-        Text("❯ ", color = Palette.pink, fontFamily = mono, fontSize = 16.sp)
-        BasicTextField(
-            value = query, onValueChange = onQuery, singleLine = true,
-            textStyle = TextStyle(color = Palette.foreground, fontFamily = mono, fontSize = 16.sp),
-            cursorBrush = SolidColor(Palette.pink),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
-            keyboardActions = KeyboardActions(onGo = { onEnter() }),
-            modifier = Modifier.weight(1f).onFocusChanged { onFocus(it.isFocused) },
-            decorationBox = { inner ->
-                if (query.isEmpty()) Text("apps oder frage…", color = Palette.dim, fontFamily = mono, fontSize = 16.sp)
-                inner()
-            },
-        )
+        val prefs = app.prefs
+        val shown = items.filter {
+            when (tab) {
+                Tab.Android -> it is LaunchItem.AndroidApp || it is LaunchItem.Settings
+                Tab.Linux -> it is LaunchItem.LinuxApp || it is LaunchItem.Terminal
+            }
+        }
+        val groups = shown.groupBy { it.group }.toSortedMap(compareBy { it.ordinal })
+        Column(modifier) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                for (t in Tab.entries) {
+                    val active = t == tab
+                    Text(t.label, color = if (active) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 15.sp,
+                        modifier = Modifier.background(if (active) Palette.pink else Palette.surface, RoundedCornerShape(8.dp))
+                            .clickable { setTab(t) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                }
+            }
+            if (tab == Tab.Linux && !app.proot.installed) {
+                Text("Linux ist noch nicht eingerichtet.", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+                OutlineButton("einrichten") { open(LaunchItem.Terminal) }
+                return@Column
+            }
+            // Eigener Scroll-Zustand pro Reiter, sonst landet man nach dem Wechsel mitten in der Liste
+            val listState = key(tab) { androidx.compose.foundation.lazy.rememberLazyListState() }
+            LazyColumn(Modifier.fillMaxSize(), state = listState) {
+                for ((group, list) in groups) {
+                    val key = "${tab.name}:${group.name}"
+                    val closed = key in prefs.collapsed
+                    item(key = "h:$key") {
+                        Row(Modifier.fillMaxWidth().clickable { prefs.toggleCollapsed(key) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (closed) "▸ " else "▾ ", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp)
+                            Text(group.label.lowercase(), color = Palette.lilac, fontFamily = Mono, fontSize = 13.sp)
+                            Text("  ${list.size}", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                        }
+                    }
+                    if (!closed) {
+                        val sorted = list.sortedBy { it.label.lowercase() }
+                        if (icons) {
+                            items(sorted.chunked(4), key = { row -> "r:" + row.first().key }) { row -> IconRow(row, open, menu) }
+                        } else {
+                            items(sorted, key = { it.key }) { TextRow(it, false, open, menu, mark = false) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun IconRow(row: List<LaunchItem>, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+            for (item in row) {
+                Column(
+                    Modifier.weight(1f).combinedClickable(onClick = { open(item) }, onLongClick = { menu(item) }).padding(4.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    AppIcon(item, app.apps)
+                    Text(item.label, color = Palette.foreground, fontFamily = Mono, fontSize = 10.sp, maxLines = 1,
+                        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+    }
+
+    @OptIn(ExperimentalFoundationApi::class)
+    @Composable
+    private fun TextRow(
+        item: LaunchItem, highlight: Boolean, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit,
+        icons: Boolean = false, mark: Boolean = true,
+    ) {
+        Row(
+            Modifier.fillMaxWidth().combinedClickable(onClick = { open(item) }, onLongClick = { menu(item) }).padding(vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (icons) { AppIcon(item, app.apps, 32.dp); Spacer(Modifier.width(12.dp)) }
+            Text(item.label, color = if (highlight) Palette.pink else Palette.foreground, fontFamily = Mono, fontSize = 17.sp,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            if (mark && item is LaunchItem.LinuxApp) { Spacer(Modifier.width(8.dp)); LinuxMark() }
+        }
+    }
+
+    @Composable
+    private fun Results(
+        matches: List<LaunchItem>, query: String, icons: Boolean, agent: Agent?,
+        open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, ask: (String) -> Unit, modifier: Modifier,
+    ) {
+        val r = route(query, matches)
+        // Nah an der Leiste = wichtigster Treffer, darum von unten nach oben
+        LazyColumn(modifier, reverseLayout = true) {
+            item(key = "agent") {
+                Row(Modifier.fillMaxWidth().clickable { ask(query.trim()) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text("→ ", color = Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
+                    Text("${agent?.label ?: "agent"} fragen", color = if (r is Route.Ask) Palette.pink else Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
+                }
+            }
+            items(matches.take(30), key = { it.key }) { item ->
+                TextRow(item, r is Route.Open && r.item == item, open, menu, icons)
+            }
+        }
+    }
+
+    @Composable
+    private fun Bar(query: String, onQuery: (String) -> Unit, agent: Agent?, onEnter: () -> Unit, onAgent: () -> Unit, focusRequester: FocusRequester) {
+        val shape = RoundedCornerShape(10.dp)
+        Row(
+            Modifier.fillMaxWidth().background(Palette.surface, shape).border(1.dp, Palette.selection, shape).padding(start = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("❯ ", color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)
+            BasicTextField(
+                value = query, onValueChange = onQuery, singleLine = true,
+                textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 16.sp),
+                cursorBrush = SolidColor(Palette.pink),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                keyboardActions = KeyboardActions(onGo = { onEnter() }),
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focusRequester),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) Text("app oder frage…", color = Palette.dim, fontFamily = Mono, fontSize = 16.sp)
+                    inner()
+                },
+            )
+            Text(agent?.id ?: "agent", color = Palette.violet, fontFamily = Mono, fontSize = 12.sp,
+                modifier = Modifier.clickable(onClick = onAgent).padding(horizontal = 10.dp, vertical = 12.dp))
+        }
+    }
+
+    @Composable
+    private fun ItemMenu(item: LaunchItem, favorite: Boolean, onDismiss: () -> Unit, onAction: (String) -> Unit) {
+        Dialog(onDismissRequest = onDismiss) {
+            Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    AppIcon(item, app.apps, 36.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Text(item.label, color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
+                }
+                Spacer(Modifier.height(12.dp))
+                MenuEntry(if (favorite) "von favoriten lösen" else "an favoriten pinnen") { onAction("fav") }
+                if (item is LaunchItem.AndroidApp) MenuEntry("app-info") { onAction("info") }
+            }
+        }
+    }
+
+    @Composable
+    private fun MenuEntry(label: String, onClick: () -> Unit) {
+        Text(label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp,
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp))
+    }
+
+    @Composable
+    private fun AgentChooser(current: Agent?, installed: (Agent) -> Boolean, onDismiss: () -> Unit, onChoose: (Agent) -> Unit) {
+        Dialog(onDismissRequest = onDismiss) {
+            Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
+                Text("welcher agent?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+                Text("läuft im Arch im Terminal; fehlt er, wird er beim ersten Mal per npm installiert.",
+                    color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+                for (a in Agent.entries) {
+                    val have = remember(a) { installed(a) }
+                    Column(Modifier.fillMaxWidth().clickable { onChoose(a) }.padding(vertical = 8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(if (a == current) "● " else "○ ", color = Palette.pink, fontFamily = Mono, fontSize = 15.sp)
+                            Text(a.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
+                            if (have) Text("  installiert", color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
+                        }
+                        Text(a.about, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 22.dp))
+                    }
+                }
+            }
+        }
     }
 }

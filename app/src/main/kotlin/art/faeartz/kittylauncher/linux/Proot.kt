@@ -74,6 +74,9 @@ class Proot(
         "MOZ_ENABLE_WAYLAND=1",
         "ELECTRON_OZONE_PLATFORM_HINT=wayland",
         "LIBGL_ALWAYS_SOFTWARE=1",
+        // Agents und Node-Tools wollen sich selbst aktualisieren; unter proot geht das schief, pacman/npm machen das
+        "DISABLE_AUTOUPDATER=1",
+        "OPENCODE_DISABLE_AUTOUPDATE=1",
     )
 
     /** Umgebung für proot selbst (Host-Seite). */
@@ -85,16 +88,21 @@ class Proot(
         put("PROOT_L2S_DIR", runCatching { linkStore.canonicalPath }.getOrDefault(linkStore.path))
     }
 
-    /** Ein `sh -c` im Gast ohne Terminal, stderr in stdout. */
-    fun process(script: String): ProcessBuilder =
-        ProcessBuilder(argv(listOf("/bin/sh", "-c", script))).apply {
+    /**
+     * Ein `sh -c` im Gast ohne Terminal, stderr in stdout. [keepChildren] für Apps: ihr Starter endet oft
+     * gleich (z. B. ein Wrapper-Skript), das Programm soll trotzdem weiterlaufen.
+     */
+    fun process(script: String, keepChildren: Boolean = false): ProcessBuilder =
+        ProcessBuilder(argv(listOf("/bin/sh", "-c", script), killOnExit = !keepChildren)).apply {
             environment().clear()
             environment().putAll(hostEnv())
             redirectErrorStream(true)
         }
 
-    /** Login-Shell für das Terminal. */
-    fun shellArgv(): List<String> = argv(listOf("/bin/bash", "-l"))
+    /** Login-Shell für das Terminal; mit [command] erst der Befehl, danach bleibt die Shell offen. */
+    fun shellArgv(command: String? = null): List<String> =
+        if (command == null) argv(listOf("/bin/bash", "-l"))
+        else argv(listOf("/bin/bash", "-lc", "$command; exec /bin/bash -l"))
 
     companion object {
         const val GUEST_HOME = "/root"

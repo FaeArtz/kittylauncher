@@ -14,6 +14,13 @@ eigene Themes, eigener Widget-Store (OWL-kompatibel), Kern wo sinnvoll in Rust.
 | Wayland-Compositor (Smithay, Software-Rendering in die Android-Surface) | Rust | `native/crates/kitty-compositor` |
 | libxkbcommon, statisch, Datenpfad einkompiliert | C | `scripts/fetch-xkbcommon.sh` |
 
+Home: Uhr, bis zu 6 Favoriten (lange drücken → anpinnen), hochwischen öffnet den Drawer mit den
+Reitern android/linux und Gruppen nach Kategorie (zuklappbar). Linux-Apps kommen aus den
+.desktop-Dateien im Rootfs, Icons aus hicolor/pixmaps (PNG/SVG). Die Leiste unten öffnet bei kurzen
+Eingaben die beste App, Sätze und Fragen (`?`) gehen an einen Agent (Claude Code, opencode oder
+Codex; wird beim ersten Mal per npm im Arch installiert und läuft in einem eigenen Terminal-Task).
+Icons lassen sich in den Einstellungen abschalten (reine Textliste).
+
 Jedes Linux-Fenster wird eine eigene Android-Task (eigene Karte in den Recents). Finger = Maus:
 tippen klickt, lange drücken ist Rechtsklick, ziehen scrollt. Tastatur-Layouts us/de liegen fertig
 kompiliert in `native/crates/kitty-compositor/xkb` (aus xkeyboard-config 2.49, MIT), weil das
@@ -50,7 +57,7 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
 1. ~~Gerüst: Gradle + Rust-Crate, Home-Screen mit Suche~~
 2. ~~Arch ARM unter proot, Terminal~~ (gebaut, Gerätetest offen)
 3. ~~Rust-Compositor (Smithay): Linux-Fenster als eigene Android-Tasks~~ (gebaut, Gerätetest offen)
-4. Home-Screen, Drawer, Agent-Leiste
+4. ~~Home-Screen, Drawer, Agent-Leiste~~ (gebaut, Gerätetest offen)
 5. OWL-Widgets und eigener Store
 
 Zielgerät zum Testen: Galaxy Z Flip5 (Snapdragon 8 Gen 2, Adreno 740), auch das Cover-Display.

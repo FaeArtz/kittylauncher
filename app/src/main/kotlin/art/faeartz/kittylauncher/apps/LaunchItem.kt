@@ -1,0 +1,49 @@
+package art.faeartz.kittylauncher.apps
+
+import art.faeartz.kittylauncher.linux.DesktopEntry
+
+/** Alles, was die Leiste, der Drawer und die Favoriten starten können. */
+sealed interface LaunchItem {
+    val label: String
+    val group: Group
+    /** Stabiler Schlüssel für Favoriten. */
+    val key: String
+    /** Zusätzliche Suchbegriffe. */
+    val keywords: List<String> get() = emptyList()
+
+    data class AndroidApp(override val label: String, val packageName: String, val activity: String, override val group: Group) : LaunchItem {
+        override val key get() = "a:$packageName/$activity"
+    }
+
+    data class LinuxApp(val entry: DesktopEntry) : LaunchItem {
+        override val label get() = entry.name
+        override val group get() = Group.ofLinux(entry.categories)
+        override val key get() = "l:${entry.id}"
+        override val keywords get() = entry.keywords
+    }
+
+    data object Terminal : LaunchItem {
+        override val label = "Terminal"
+        override val group = Group.Tools
+        override val key = "t:terminal"
+        override val keywords = listOf("shell", "bash", "konsole")
+    }
+
+    data object Settings : LaunchItem {
+        override val label = "kittylauncher Einstellungen"
+        override val group = Group.System
+        override val key = "t:settings"
+        override val keywords = listOf("settings", "einstellungen", "optionen")
+    }
+}
+
+/** Favoriten als Schlüsselliste; höchstens [MAX]. */
+object Favorites {
+    const val MAX = 6
+    fun toggle(current: List<String>, key: String): List<String> =
+        if (key in current) current - key else (current + key).take(MAX)
+    fun resolve(keys: List<String>, items: List<LaunchItem>): List<LaunchItem> {
+        val byKey = items.associateBy { it.key }
+        return keys.mapNotNull { byKey[it] }
+    }
+}

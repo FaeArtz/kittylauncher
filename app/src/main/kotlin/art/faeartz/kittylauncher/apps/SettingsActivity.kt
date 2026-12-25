@@ -1,0 +1,88 @@
+package art.faeartz.kittylauncher.apps
+
+import android.content.Intent
+import android.os.Bundle
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import art.faeartz.kittylauncher.KittyApp
+import art.faeartz.kittylauncher.Native
+import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.ui.Mono
+import art.faeartz.kittylauncher.ui.Palette
+
+class SettingsActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        val app = application as KittyApp
+        setContent {
+            val p = app.prefs
+            Column(
+                Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
+            ) {
+                Text("einstellungen", color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.padding(bottom = 16.dp))
+
+                Section("aussehen")
+                Toggle("app-icons zeigen", "aus = reine textliste im terminal-look", p.showIcons) { p.chooseIcons(it) }
+
+                Section("agent")
+                for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
+                Choice("jedes mal fragen", "keiner als standard", p.agent == null) { p.chooseAgent(null) }
+
+                Section("linux-tastatur")
+                for ((id, label) in listOf("de" to "deutsch", "us" to "englisch (us)")) {
+                    Choice(label, null, p.layout == id) {
+                        p.chooseLayout(id)
+                        runCatching { Native.waylandLayout(id) }
+                    }
+                }
+
+                Section("android")
+                Link("standard-launcher wählen") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
+            }
+        }
+    }
+
+    @Composable private fun Section(label: String) {
+        Text(label, color = Palette.pink, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp, bottom = 6.dp))
+    }
+
+    @Composable private fun Toggle(label: String, hint: String, on: Boolean, set: (Boolean) -> Unit) {
+        Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
+                Text(hint, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            }
+            Text(if (on) "[an]" else "[aus]", color = if (on) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 15.sp)
+        }
+    }
+
+    @Composable private fun Choice(label: String, hint: String?, selected: Boolean, pick: () -> Unit) {
+        Row(Modifier.fillMaxWidth().clickable(onClick = pick).padding(vertical = 8.dp)) {
+            Text(if (selected) "● " else "○ ", color = Palette.pink, fontFamily = Mono, fontSize = 15.sp)
+            Column {
+                Text(label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
+                if (hint != null) Text(hint, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            }
+        }
+    }
+
+    @Composable private fun Link(label: String, go: () -> Unit) {
+        Text("→ $label", color = Palette.cyan, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.fillMaxWidth().clickable(onClick = go).padding(vertical = 10.dp))
+    }
+}

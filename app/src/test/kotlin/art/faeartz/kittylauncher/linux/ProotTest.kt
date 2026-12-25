@@ -45,6 +45,16 @@ class ProotTest {
         assertEquals("/data/app/lib/arm64", p.hostEnv()["LD_LIBRARY_PATH"])
     }
 
+    @Test fun shellMitBefehlBleibtOffen() {
+        val a = p.shellArgv("claude 'hi'")
+        assertEquals(listOf("/bin/bash", "-lc", "claude 'hi'; exec /bin/bash -l"), a.takeLast(3))
+    }
+
+    @Test fun appsUeberlebenIhrenStarter() {
+        assertTrue("--kill-on-exit" !in p.process("foot", keepChildren = true).command())
+        assertTrue("--kill-on-exit" in p.process("true").command())
+    }
+
     @Test fun killOnExitAbschaltbar() {
         assertTrue("--kill-on-exit" in p.argv(listOf("x")))
         assertTrue("--kill-on-exit" !in p.argv(listOf("x"), killOnExit = false))

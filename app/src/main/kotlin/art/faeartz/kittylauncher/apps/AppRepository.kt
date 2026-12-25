@@ -1,0 +1,136 @@
+package art.faeartz.kittylauncher.apps
+
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.os.Build
+import android.util.Log
+import android.util.LruCache
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.core.graphics.drawable.toBitmap
+import art.faeartz.kittylauncher.KittyApp
+import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.linux.DesktopEntry
+import art.faeartz.kittylauncher.linux.GuestFs
+import art.faeartz.kittylauncher.linux.LinuxIcons
+import art.faeartz.kittylauncher.terminal.TerminalActivity
+import art.faeartz.kittylauncher.wayland.LinuxService
+import com.caverock.androidsvg.SVG
+import java.io.File
+import kotlin.concurrent.thread
+
+/** Findet, zeigt und startet Apps: Android-Apps über den PackageManager, Linux-Apps aus dem Rootfs. */
+class AppRepository(private val context: Context) {
+    private val app get() = context.applicationContext as KittyApp
+    private val pm get() = context.packageManager
+    private val icons = LruCache<String, ImageBitmap>(300)
+    private val iconPx = (48 * context.resources.displayMetrics.density).toInt()
+
+    fun androidApps(): List<LaunchItem.AndroidApp> {
+        val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val found = if (Build.VERSION.SDK_INT >= 33) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION") pm.queryIntentActivities(intent, 0)
+        }
+        return found.filter { it.activityInfo.packageName != context.packageName }.map {
+            LaunchItem.AndroidApp(
+                it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name,
+                Group.ofAndroid(it.activityInfo.applicationInfo.category),
+            )
+        }
+    }
+
+    /** .desktop aus dem System und aus ~/.local; die Nutzerdatei gewinnt bei gleicher ID. */
+    fun linuxApps(): List<LaunchItem.LinuxApp> {
+        val root = app.proot.rootfs
+        if (!app.proot.installed) return emptyList()
+        val byId = linkedMapOf<String, DesktopEntry>()
+        for (dir in listOf("/usr/share/applications", "/usr/local/share/applications", "/root/.local/share/applications")) {
+            val d = GuestFs.resolve(root, dir) ?: continue
+            for (f in d.listFiles().orEmpty().filter { it.name.endsWith(".desktop") }) {
+                val id = f.name.removeSuffix(".desktop")
+                val text = runCatching { GuestFs.resolve(root, "$dir/${f.name}")?.readText() }.getOrNull() ?: continue
+                DesktopEntry.parse(id, text)?.let { byId[id] = it } ?: byId.remove(id)
+            }
+        }
+        return byId.values.map { LaunchItem.LinuxApp(it) }
+    }
+
+    fun items(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Settings
+
+    /** Icon, aus dem Cache oder frisch geladen (IO, nicht im Main-Thread aufrufen). */
+    fun icon(item: LaunchItem): ImageBitmap? {
+        icons.get(item.key)?.let { return it }
+        val bmp = runCatching {
+            when (item) {
+                is LaunchItem.AndroidApp -> pm.getActivityIcon(ComponentName(item.packageName, item.activity)).toBitmap(iconPx, iconPx)
+                is LaunchItem.LinuxApp -> item.entry.icon?.let { LinuxIcons.find(app.proot.rootfs, it) }?.let(::decode)
+                LaunchItem.Terminal, LaunchItem.Settings -> pm.getApplicationIcon(context.packageName).toBitmap(iconPx, iconPx)
+            }
+        }.getOrNull() ?: return null
+        return bmp.asImageBitmap().also { icons.put(item.key, it) }
+    }
+
+    private fun decode(file: File): Bitmap? =
+        if (file.name.endsWith(".svg")) {
+            val svg = file.inputStream().use { SVG.getFromInputStream(it) }
+            svg.documentWidth = iconPx.toFloat()
+            svg.documentHeight = iconPx.toFloat()
+            Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(Canvas(it)) }
+        } else {
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.path, opts)
+            var sample = 1
+            while (opts.outWidth / (sample * 2) >= iconPx) sample *= 2
+            BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+        }
+
+    fun launch(from: Context, item: LaunchItem) {
+        when (item) {
+            is LaunchItem.AndroidApp -> runCatching {
+                from.startActivity(
+                    Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                        .setComponent(ComponentName(item.packageName, item.activity))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+                )
+            }
+            is LaunchItem.LinuxApp -> launchLinux(from, item.entry)
+            LaunchItem.Terminal -> from.startActivity(TerminalActivity.intent(from))
+            LaunchItem.Settings -> from.startActivity(Intent(from, SettingsActivity::class.java))
+        }
+    }
+
+    private fun launchLinux(from: Context, entry: DesktopEntry) {
+        val command = entry.argv().joinToString(" ") { art.faeartz.kittylauncher.agent.Shell.quote(it) }
+        if (entry.terminal) {
+            from.startActivity(TerminalActivity.intent(from, command, entry.name))
+            return
+        }
+        // Compositor muss laufen, bevor das Programm seinen Socket sucht
+        LinuxService.start(from)
+        app.proot.prepare()
+        thread(name = "linux-app", isDaemon = true) {
+            runCatching {
+                val p = app.proot.process("exec $command", keepChildren = true).start()
+                p.inputStream.bufferedReader().forEachLine { Log.i("kitty-app", "${entry.id}: $it") }
+                Log.i("kitty-app", "${entry.id} beendet: ${p.waitFor()}")
+            }.onFailure { Log.w("kitty-app", "${entry.id} startet nicht", it) }
+        }
+    }
+
+    fun agentInstalled(agent: Agent): Boolean =
+        listOf("/usr/bin/", "/usr/local/bin/", "/root/.local/bin/").any {
+            GuestFs.resolve(app.proot.rootfs, it + agent.binary)?.isFile == true
+        }
+
+    fun ask(from: Context, agent: Agent, prompt: String) {
+        val command = agent.installAndRun(prompt, agentInstalled(agent))
+        from.startActivity(TerminalActivity.intent(from, command, agent.label))
+    }
+}
