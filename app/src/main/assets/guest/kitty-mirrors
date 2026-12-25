@@ -1,0 +1,69 @@
+#!/bin/bash
+# kitty-mirrors: misst die Arch-Linux-ARM-Mirrors und schreibt die besten in die Mirrorliste.
+# Behalten werden nur Mirrors mit dem neuesten Stand, die schnellsten zuerst, Geo-IP als Rückfall.
+#   kitty-mirrors          neu messen und schreiben
+#   kitty-mirrors --once   nur, wenn es noch nie lief (kittylauncher ruft das beim Terminalstart)
+#   kitty-mirrors --dry    nur messen und anzeigen
+set -u
+list=${KITTY_MIRRORLIST:-/etc/pacman.d/mirrorlist}
+marker=${KITTY_MIRROR_MARKER:-/var/lib/kittylauncher/mirrors-v1}
+mode=${1:-}
+
+if [ "$mode" = "--once" ]; then
+    [ -e "$marker" ] && exit 0
+    echo "kittylauncher: die Mirrorliste aus dem Image ist veraltet, wähle einmalig neu (später: kitty-mirrors)"
+fi
+
+# Feste Liste plus alles, was pacman-mirrorlist (auch als .pacnew) neu mitbringt
+hosts="dk fr de3 de de4 gr hu tw2 tw ca.us fl.us mi.us va.us"
+for f in "$list" "$list.pacnew"; do
+    [ -r "$f" ] || continue
+    hosts="$hosts $(grep -oE 'http://[a-z0-9.]+\.mirror\.archlinuxarm\.org' "$f" | sed -E 's#http://(.*)\.mirror\.archlinuxarm\.org#\1#')"
+done
+hosts=$(printf '%s\n' $hosts | sort -u)
+
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+for h in $hosts; do
+    (
+        out=$(curl -sIL --max-time 6 -w '\nKITTY %{http_code} %{time_total}\n' \
+            "http://$h.mirror.archlinuxarm.org/aarch64/alarm/alarm.db" 2>/dev/null)
+        code=$(printf '%s\n' "$out" | awk '/^KITTY/ {print $2}')
+        time=$(printf '%s\n' "$out" | awk '/^KITTY/ {print $3}')
+        lm=$(printf '%s\n' "$out" | tr -d '\r' | grep -i '^last-modified:' | tail -1 | cut -d' ' -f2-)
+        stamp=$( [ -n "$lm" ] && date -d "$lm" +%s 2>/dev/null || echo 0)
+        echo "$h ${code:-000} ${time:-99} $stamp" > "$tmp/$h"
+    ) &
+done
+wait
+cat "$tmp"/* > "$tmp/all" 2>/dev/null
+
+newest=$(awk '$2 == 200 {print $4}' "$tmp/all" | sort -n | tail -1)
+if [ -z "$newest" ] || [ "$newest" = 0 ]; then
+    echo "kitty-mirrors: kein Mirror erreichbar, Mirrorliste bleibt wie sie ist" >&2
+    [ "$mode" = "--once" ] && exit 0
+    exit 1
+fi
+
+# Eine Stunde Spielraum, Mirrors synchronisieren nicht auf die Sekunde
+good=$(awk -v n="$newest" '$2 == 200 && $4 >= n - 3600 {print $3, $1}' "$tmp/all" | sort -n | head -5 | awk '{print $2}')
+printf '%-8s %-5s %-8s %s\n' mirror http zeit stand
+sort -k3 -n "$tmp/all" | while read -r h code time stamp; do
+    when=$( [ "$stamp" != 0 ] && date -u -d "@$stamp" '+%d.%m. %H:%M' || echo "-")
+    mark=""
+    [ "$code" = 200 ] && [ "$stamp" -lt $((newest - 3600)) ] && mark=" veraltet"
+    printf '%-8s %-5s %-8s %s%s\n' "$h" "$code" "${time}s" "$when" "$mark"
+done
+
+[ "$mode" = "--dry" ] && exit 0
+
+[ -e "$list.kitty-orig" ] || cp -a "$list" "$list.kitty-orig" 2>/dev/null
+{
+    echo "## kittylauncher: gemessen $(date '+%d.%m.%Y %H:%M'), schnellste zuerst. Neu messen: kitty-mirrors"
+    echo "## Original: $list.kitty-orig"
+    for h in $good; do echo "Server = http://$h.mirror.archlinuxarm.org/\$arch/\$repo"; done
+    echo "## Rückfall: Geo-IP"
+    echo "Server = http://mirror.archlinuxarm.org/\$arch/\$repo"
+} > "$list.kitty-new" && mv "$list.kitty-new" "$list"
+mkdir -p "$(dirname "$marker")" && touch "$marker"
+echo "kitty-mirrors: $(echo $good | wc -w) Mirrors eingetragen ($(echo $good | tr '\n' ' '))"

@@ -12,6 +12,8 @@ class Proot(
     /** filesDir der App. */
     val filesDir: File,
     private val timeZone: String = java.util.TimeZone.getDefault().id,
+    /** Hilfsskripte für /usr/local/bin im Gast (Name → Inhalt), bei jedem prepare() aktuell geschrieben. */
+    private val guestScripts: () -> Map<String, String> = { emptyMap() },
 ) {
     val rootfs = File(filesDir, "arch")
     val tmpDir = File(filesDir, "tmp")
@@ -36,6 +38,14 @@ class Proot(
             File(rootfs, GUEST_RUNTIME_DIR.removePrefix("/")).mkdirs()
         }
         File(rootfs, "var/lib/pacman/db.lck").delete()
+        if (File(rootfs, "usr").isDirectory) {
+            val bin = File(rootfs, "usr/local/bin").apply { mkdirs() }
+            for ((name, text) in guestScripts()) {
+                val f = File(bin, name)
+                if (!f.isFile || f.readText() != text) f.writeText(text)
+                f.setExecutable(true, false)
+            }
+        }
     }
 
     fun argv(command: List<String>, killOnExit: Boolean = true): List<String> =
@@ -101,10 +111,12 @@ class Proot(
 
     /** Login-Shell für das Terminal; mit [command] erst der Befehl, danach bleibt die Shell offen. */
     fun shellArgv(command: String? = null): List<String> =
-        if (command == null) argv(listOf("/bin/bash", "-l"))
-        else argv(listOf("/bin/bash", "-lc", "$command; exec /bin/bash -l"))
+        argv(listOf("/bin/bash", "-lc", listOfNotNull(ON_SHELL_START, command, "exec /bin/bash -l").joinToString("; ")))
 
     companion object {
+        /** Läuft vor jeder Terminal-Shell: einmalige Reparaturen für Installationen von früher. */
+        const val ON_SHELL_START = "[ -x /usr/local/bin/kitty-mirrors ] && /usr/local/bin/kitty-mirrors --once"
+
         const val GUEST_HOME = "/root"
         const val GUEST_RUNTIME_DIR = "/run/user/0"
         const val INSTALLED_MARKER = "var/lib/kittylauncher/installed"

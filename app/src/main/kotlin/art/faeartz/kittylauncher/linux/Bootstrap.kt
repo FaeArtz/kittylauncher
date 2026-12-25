@@ -50,6 +50,10 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
             proot.prepare()
             guest("Fork-Test", "echo forks | cat")
             guest("Schlüssel einrichten", "pacman-key --init && pacman-key --populate archlinuxarm")
+            // Die Mirrorliste im Image ist Monate alt (tote Mirrors, Geo-IP landet auf hängenden)
+            guest("Mirrors messen", "/usr/local/bin/kitty-mirrors")
+            // Das Image selbst auch: nur das Grundsystem auf Stand bringen, keine Extra-Pakete
+            guest("System aktualisieren", "pacman -Syu --noconfirm", timeoutMin = 40)
             File(proot.rootfs, Proot.INSTALLED_MARKER).apply { parentFile?.mkdirs(); writeText("1\n") }
             _state.value = State.Done
         } catch (e: Throwable) {
@@ -166,7 +170,7 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
             ?.let { write("etc/machine-id", it) }
     }
 
-    private fun guest(step: String, script: String) {
+    private fun guest(step: String, script: String, timeoutMin: Long = GUEST_TIMEOUT_MIN) {
         checkCancelled()
         report(step)
         addLog("$ $script")
@@ -174,9 +178,9 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         val reader = Thread {
             runCatching { process.inputStream.bufferedReader().forEachLine { addLog(it); report(step) } }
         }.apply { isDaemon = true; start() }
-        if (!process.waitFor(GUEST_TIMEOUT_MIN, TimeUnit.MINUTES)) {
+        if (!process.waitFor(timeoutMin, TimeUnit.MINUTES)) {
             process.destroyForcibly()
-            error("$step hängt (mehr als $GUEST_TIMEOUT_MIN min)")
+            error("$step hängt (mehr als $timeoutMin min)")
         }
         reader.join(1_000)
         check(process.exitValue() == 0) { "$step fehlgeschlagen (Exit ${process.exitValue()})" }

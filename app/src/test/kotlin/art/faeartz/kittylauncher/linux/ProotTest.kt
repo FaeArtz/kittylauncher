@@ -13,13 +13,13 @@ class ProotTest {
         assertEquals("/data/app/lib/arm64/libproot.so", a[0])
         val r = a.indexOf("-r")
         assertEquals("/data/user/0/k/files/arch", a[r + 1])
-        assertEquals(listOf("/bin/bash", "-l"), a.takeLast(2))
+        assertEquals(listOf("/bin/bash", "-lc", "${Proot.ON_SHELL_START}; exec /bin/bash -l"), a.takeLast(3))
     }
 
     @Test fun gastUmgebungIstSauber() {
         val a = p.shellArgv()
         val envStart = a.indexOf("-i") + 1
-        val env = a.subList(envStart, a.size - 2)
+        val env = a.subList(envStart, a.size - 3)
         assertTrue(env.all { '=' in it })
         assertTrue("TZ=Europe/Berlin" in env)
         assertTrue("TERM=xterm-256color" in env)
@@ -45,9 +45,28 @@ class ProotTest {
         assertEquals("/data/app/lib/arm64", p.hostEnv()["LD_LIBRARY_PATH"])
     }
 
+    @Test fun gastSkripteLandenAusfuehrbarInUsrLocalBin() {
+        val dir = kotlin.io.path.createTempDirectory().toFile()
+        try {
+            File(dir, "arch/usr").mkdirs()
+            val q = Proot(File("/x"), dir) { mapOf("kitty-mirrors" to "#!/bin/bash\necho hi\n") }
+            q.prepare()
+            val f = File(dir, "arch/usr/local/bin/kitty-mirrors")
+            assertEquals("#!/bin/bash\necho hi\n", f.readText())
+            assertTrue(f.canExecute())
+            // ohne Rootfs nichts anlegen
+            val empty = kotlin.io.path.createTempDirectory().toFile()
+            Proot(File("/x"), empty) { mapOf("a" to "b") }.prepare()
+            assertTrue(!File(empty, "arch/usr").exists())
+            empty.deleteRecursively()
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
     @Test fun shellMitBefehlBleibtOffen() {
         val a = p.shellArgv("claude 'hi'")
-        assertEquals(listOf("/bin/bash", "-lc", "claude 'hi'; exec /bin/bash -l"), a.takeLast(3))
+        assertEquals(listOf("/bin/bash", "-lc", "${Proot.ON_SHELL_START}; claude 'hi'; exec /bin/bash -l"), a.takeLast(3))
     }
 
     @Test fun appsUeberlebenIhrenStarter() {
