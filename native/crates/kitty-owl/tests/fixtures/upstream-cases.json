@@ -1,0 +1,1437 @@
+[
+{
+"line": 106,
+"expr": "\"${num(t)}°\"",
+"decls": "state t = \"-0\"",
+"want": "0°",
+"lang": "en"
+},
+{
+"line": 107,
+"expr": "\"${num(t)}°\"",
+"decls": "state t = \"-3\"",
+"want": "-3°",
+"lang": "en"
+},
+{
+"line": 212,
+"expr": "1 + 2 * 3",
+"decls": "",
+"want": "7",
+"lang": "en"
+},
+{
+"line": 213,
+"expr": "(1 + 2) * 3",
+"decls": "",
+"want": "9",
+"lang": "en"
+},
+{
+"line": 214,
+"expr": "5 / 2",
+"decls": "",
+"want": "2.5",
+"lang": "en"
+},
+{
+"line": 215,
+"expr": "-3 % 2",
+"decls": "",
+"want": "1",
+"lang": "en"
+},
+{
+"line": 216,
+"expr": "1 < 2 && 2 <= 2",
+"decls": "",
+"want": "true",
+"lang": "en"
+},
+{
+"line": 254,
+"expr": "floor(x * 2.5) + 1",
+"decls": "state x = 3",
+"want": "8",
+"lang": "en"
+},
+{
+"line": 255,
+"expr": "floor(x * 2.5) + 1",
+"decls": "state x = \"3\"",
+"want": "8",
+"lang": "en"
+},
+{
+"line": 256,
+"expr": "x * 2 + 1",
+"decls": "state x = null",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 257,
+"expr": "\"a\" + x * 2",
+"decls": "state x = 3",
+"want": "a6",
+"lang": "en"
+},
+{
+"line": 258,
+"expr": "x + 1",
+"decls": "state x = \"4\"",
+"want": "41",
+"lang": "en"
+},
+{
+"line": 259,
+"expr": "x + y * 1",
+"decls": "state x = \"4\"\nstate y = 1",
+"want": "41",
+"lang": "en"
+},
+{
+"line": 260,
+"expr": "min(x, 3) * 1",
+"decls": "state x = null",
+"want": "3",
+"lang": "en"
+},
+{
+"line": 261,
+"expr": "max(x * 2, 1, -5)",
+"decls": "state x = 1",
+"want": "2",
+"lang": "en"
+},
+{
+"line": 262,
+"expr": "10 / (x - 3)",
+"decls": "state x = 3",
+"want": "0",
+"lang": "en"
+},
+{
+"line": 263,
+"expr": "(x - 10) % 3",
+"decls": "state x = 3",
+"want": "2",
+"lang": "en"
+},
+{
+"line": 264,
+"expr": "(x < 3 ? 2 : 1) * 8",
+"decls": "state x = 1",
+"want": "16",
+"lang": "en"
+},
+{
+"line": 265,
+"expr": "(x < 3 ? 2 : 1) * 8",
+"decls": "state x = 5",
+"want": "8",
+"lang": "en"
+},
+{
+"line": 266,
+"expr": "sin(x) * 1 < 0.5",
+"decls": "state x = \"0\"",
+"want": "true",
+"lang": "en"
+},
+{
+"line": 267,
+"expr": "x * 2 > 1",
+"decls": "state x = null",
+"want": "false",
+"lang": "en"
+},
+{
+"line": 268,
+"expr": "time * 2",
+"decls": "",
+"want": "3",
+"lang": "en"
+},
+{
+"line": 269,
+"expr": "lerp(clamp(x, 0, 10), 4, 0.5) + 0",
+"decls": "state x = 3",
+"want": "3.5",
+"lang": "en"
+},
+{
+"line": 270,
+"expr": "round(x * 1.2345, 2)",
+"decls": "state x = 1",
+"want": "1.23",
+"lang": "en"
+},
+{
+"line": 271,
+"expr": "round(x, 2)",
+"decls": "state x = \"1.2345\"",
+"want": "1.23",
+"lang": "en"
+},
+{
+"line": 272,
+"expr": "round(x * 999999, 8)",
+"decls": "state x = 999999",
+"want": "999998000001",
+"lang": "en"
+},
+{
+"line": 273,
+"expr": "round(x, 8)",
+"decls": "state x = 999998000001",
+"want": "999998000001",
+"lang": "en"
+},
+{
+"line": 274,
+"expr": "round(pow(x, 21))",
+"decls": "state x = 10",
+"want": "1e+21",
+"lang": "en"
+},
+{
+"line": 275,
+"expr": "x / 0 + 1",
+"decls": "state x = null",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 276,
+"expr": "x % 0 + 1",
+"decls": "state x = null",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 277,
+"expr": "pow(x, 0) + 1",
+"decls": "state x = null",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 278,
+"expr": "clamp(x, 1, 10) * 1",
+"decls": "state x = null",
+"want": "1",
+"lang": "en"
+},
+{
+"line": 279,
+"expr": "sqrt(x) * 1",
+"decls": "state x = -1",
+"want": "NaN",
+"lang": "en"
+},
+{
+"line": 294,
+"expr": "\"${C + 1} ${E}\"",
+"decls": "let C = 32\n state s = 1\n let E = s * C",
+"want": "33 32",
+"lang": "en"
+},
+{
+"line": 300,
+"expr": "\"cpu ${x}%\"",
+"decls": "state x = 42",
+"want": "cpu 42%",
+"lang": "en"
+},
+{
+"line": 301,
+"expr": "\"${s}\"",
+"decls": "source s = cmd('date')",
+"want": "…",
+"lang": "en"
+},
+{
+"line": 302,
+"expr": "s ?? \"none\"",
+"decls": "source s = cmd('date')",
+"want": "none",
+"lang": "en"
+},
+{
+"line": 303,
+"expr": "\"\" || \"fallback\"",
+"decls": "",
+"want": "fallback",
+"lang": "en"
+},
+{
+"line": 304,
+"expr": "\"${s}\"",
+"decls": "state s = \"\\n  |_ aligned \\n\"",
+"want": "  |_ aligned",
+"lang": "en"
+},
+{
+"line": 308,
+"expr": "s > 9",
+"decls": "state s = \"10\"",
+"want": "true",
+"lang": "en"
+},
+{
+"line": 309,
+"expr": "s == 10",
+"decls": "state s = \"10\"",
+"want": "true",
+"lang": "en"
+},
+{
+"line": 314,
+"expr": "1792231445.5",
+"decls": "",
+"want": "1792231445.5",
+"lang": "en"
+},
+{
+"line": 315,
+"expr": "-12345678.25",
+"decls": "",
+"want": "-12345678.25",
+"lang": "en"
+},
+{
+"line": 316,
+"expr": "10000000000000000",
+"decls": "",
+"want": "10000000000000000",
+"lang": "en"
+},
+{
+"line": 317,
+"expr": "0.0005",
+"decls": "",
+"want": "0.0005",
+"lang": "en"
+},
+{
+"line": 318,
+"expr": "0.0000025",
+"decls": "",
+"want": "0.0000025",
+"lang": "en"
+},
+{
+"line": 319,
+"expr": "0.25",
+"decls": "",
+"want": "0.25",
+"lang": "en"
+},
+{
+"line": 320,
+"expr": "0.0000001",
+"decls": "",
+"want": "1e-7",
+"lang": "en"
+},
+{
+"line": 321,
+"expr": "-0.00000025",
+"decls": "",
+"want": "-2.5e-7",
+"lang": "en"
+},
+{
+"line": 322,
+"expr": "1000000000000000000000",
+"decls": "",
+"want": "1e+21",
+"lang": "en"
+},
+{
+"line": 323,
+"expr": "15000000000000000000000",
+"decls": "",
+"want": "1.5e+22",
+"lang": "en"
+},
+{
+"line": 324,
+"expr": "-0",
+"decls": "",
+"want": "0",
+"lang": "en"
+},
+{
+"line": 325,
+"expr": "toJson({t: 1792231445.5})",
+"decls": "meta { owl: 9 }",
+"want": "{\"t\":1792231445.5}",
+"lang": "en"
+},
+{
+"line": 329,
+"expr": "[1, 2, 3].map(x => x * 2)",
+"decls": "",
+"want": "[2, 4, 6]",
+"lang": "en"
+},
+{
+"line": 330,
+"expr": "[1, 2, 3].filter(x => x > 1).sortBy(x => -x)",
+"decls": "",
+"want": "[3, 2]",
+"lang": "en"
+},
+{
+"line": 331,
+"expr": "sum([1, 2, 3])",
+"decls": "",
+"want": "6",
+"lang": "en"
+},
+{
+"line": 332,
+"expr": "[{n: \"a\", v: 1}, {n: \"b\", v: 5}].sortBy(e => -e.v).0.n",
+"decls": "",
+"want": "b",
+"lang": "en"
+},
+{
+"line": 333,
+"expr": "range(3)",
+"decls": "",
+"want": "[0, 1, 2]",
+"lang": "en"
+},
+{
+"line": 337,
+"expr": "info.list[1].v",
+"decls": "source info = cmd('x') json",
+"want": "42",
+"lang": "en"
+},
+{
+"line": 343,
+"expr": "weatherIcon(\"113\")",
+"decls": "",
+"want": "",
+"lang": "en"
+},
+{
+"line": 344,
+"expr": "weatherIcon(113, true)",
+"decls": "",
+"want": "",
+"lang": "en"
+},
+{
+"line": 345,
+"expr": "weatherIcon(302)",
+"decls": "",
+"want": "",
+"lang": "en"
+},
+{
+"line": 346,
+"expr": "weatherIcon(null)",
+"decls": "",
+"want": "",
+"lang": "en"
+},
+{
+"line": 350,
+"expr": "fixed(12.456, 1)",
+"decls": "",
+"want": "12.5",
+"lang": "en"
+},
+{
+"line": 351,
+"expr": "fmtBytes(1536)",
+"decls": "",
+"want": "1.5K",
+"lang": "en"
+},
+{
+"line": 352,
+"expr": "fmtDuration(7500)",
+"decls": "",
+"want": "2h 5m",
+"lang": "en"
+},
+{
+"line": 353,
+"expr": "split(\"a,b\", \",\")",
+"decls": "",
+"want": "[a, b]",
+"lang": "en"
+},
+{
+"line": 354,
+"expr": "pad(7, 3)",
+"decls": "",
+"want": "  7",
+"lang": "en"
+},
+{
+"line": 355,
+"expr": "match(\"x=10 y=20\", \"x=(\\\\d+) y=(\\\\d+)\")",
+"decls": "",
+"want": "[10, 20]",
+"lang": "en"
+},
+{
+"line": 359,
+"expr": "\"- \" + \"a\"",
+"decls": "",
+"want": "- a",
+"lang": "en"
+},
+{
+"line": 360,
+"expr": "\"x\" + \" \" + \"y\"",
+"decls": "",
+"want": "x y",
+"lang": "en"
+},
+{
+"line": 361,
+"expr": "\"n: \" + 2",
+"decls": "",
+"want": "n: 2",
+"lang": "en"
+},
+{
+"line": 365,
+"expr": "b",
+"decls": "state a = 10\nlet b = a * 2 + 1",
+"want": "21",
+"lang": "en"
+},
+{
+"line": 588,
+"expr": "toBase64(\"hi??>\")",
+"decls": "meta { owl: 12 }",
+"want": "aGk/Pz4=",
+"lang": "en"
+},
+{
+"line": 590,
+"expr": "fromBase64(\"aGk_Pz4\")",
+"decls": "meta { owl: 12 }",
+"want": "hi??>",
+"lang": "en"
+},
+{
+"line": 591,
+"expr": "parseJson(fromBase64(\"eyJob3N0IjoicGMifQ\")).host",
+"decls": "meta { owl: 12 }",
+"want": "pc",
+"lang": "en"
+},
+{
+"line": 592,
+"expr": "fromBase64(\"*\")",
+"decls": "meta { owl: 12 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 843,
+"expr": "len(rows)",
+"decls": "state rows = [1, 2]",
+"want": "2",
+"lang": "en"
+},
+{
+"line": 881,
+"expr": "borderWidth",
+"decls": "state borderWidth = 3",
+"want": "3",
+"lang": "en"
+},
+{
+"line": 882,
+"expr": "gapsIn + 1",
+"decls": "let gapsIn = 4",
+"want": "5",
+"lang": "en"
+},
+{
+"line": 982,
+"expr": "len(reduce(range(n), (s, i) => s + s, \"a\"))",
+"decls": "meta { owl: 9 }\nstate n = 20",
+"want": "1048576",
+"lang": "en"
+},
+{
+"line": 1000,
+"expr": "match(s, \"(\\\\d+)-(\\\\w+)\")",
+"decls": "state s = \"x 12-ab\"",
+"want": "[12, ab]",
+"lang": "en"
+},
+{
+"line": 1001,
+"expr": "matchAll(s, \"\\\\d\")",
+"decls": "state s = \"1a2b3\"",
+"want": "[1, 2, 3]",
+"lang": "en"
+},
+{
+"line": 1047,
+"expr": "-x < 0",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "false",
+"lang": "en"
+},
+{
+"line": 1048,
+"expr": "x * -1 < 0",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "false",
+"lang": "en"
+},
+{
+"line": 1049,
+"expr": "-x >= 0",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "true",
+"lang": "en"
+},
+{
+"line": 1050,
+"expr": "t < 0",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "false",
+"lang": "en"
+},
+{
+"line": 1051,
+"expr": "nan > 5",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "false",
+"lang": "en"
+},
+{
+"line": 1052,
+"expr": "nan < 5",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "false",
+"lang": "en"
+},
+{
+"line": 1053,
+"expr": "num(nan) > 5",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "false",
+"lang": "en"
+},
+{
+"line": 1054,
+"expr": "sort([2, -x, -1])",
+"decls": "state x = 0\nstate t = \"-0\"\nstate nan = \"NaN\"",
+"want": "[-1, 0, 2]",
+"lang": "en"
+},
+{
+"line": 1059,
+"expr": "fmtTime(num(\"NaN\") + z, \"HH:mm\")",
+"decls": "meta { owl: 9 }\nstate z = 0",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 1060,
+"expr": "fmtNum(num(\"NaN\") + z)",
+"decls": "meta { owl: 9 }\nstate z = 0",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 1061,
+"expr": "parseTime(\"2026-01-01T00:00:00+99:99\")",
+"decls": "meta { owl: 9 }\nstate z = 0",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 1062,
+"expr": "parseTime(\"2026-01-01T00:00:00Z\")",
+"decls": "meta { owl: 9 }\nstate z = 0",
+"want": "1767225600",
+"lang": "en"
+},
+{
+"line": 1129,
+"expr": "mix(#000000, #ffffff, 0.5)",
+"decls": "",
+"want": "#ff808080",
+"lang": "en"
+},
+{
+"line": 1174,
+"expr": "on + at",
+"decls": "state on = 1\nstate at = 0",
+"want": "1",
+"lang": "en"
+},
+{
+"line": 1314,
+"expr": "chunk([1, 2, 3, 4, 5], 2)",
+"decls": "meta { owl: 11 }",
+"want": "[[1, 2], [3, 4], [5]]",
+"lang": "en"
+},
+{
+"line": 1315,
+"expr": "chunk([], 3)",
+"decls": "meta { owl: 11 }",
+"want": "[]",
+"lang": "en"
+},
+{
+"line": 1316,
+"expr": "chunk([1, 2], 0)",
+"decls": "meta { owl: 11 }",
+"want": "[[1], [2]]",
+"lang": "en"
+},
+{
+"line": 1317,
+"expr": "chunk([1, 2], 5)",
+"decls": "meta { owl: 11 }",
+"want": "[[1, 2]]",
+"lang": "en"
+},
+{
+"line": 1318,
+"expr": "join(chunk([\"a\", \"b\", \"c\"], 2).map((row, i) => \"r\" + i + \":\" + join(row, \",\")), \" \")",
+"decls": "meta { owl: 11 }",
+"want": "r0:a,b r1:c",
+"lang": "en"
+},
+{
+"line": 2117,
+"expr": "sh(\"a b\")",
+"decls": "meta { owl: 6 }",
+"want": "'a b'",
+"lang": "en"
+},
+{
+"line": 2118,
+"expr": "sh(\"it's; rm -rf ~\")",
+"decls": "meta { owl: 6 }",
+"want": "'it'\\''s; rm -rf ~'",
+"lang": "en"
+},
+{
+"line": 2119,
+"expr": "sh(null)",
+"decls": "meta { owl: 6 }",
+"want": "''",
+"lang": "en"
+},
+{
+"line": 2120,
+"expr": "sh(3)",
+"decls": "meta { owl: 6 }",
+"want": "'3'",
+"lang": "en"
+},
+{
+"line": 2147,
+"expr": "enc(\"a b/c?d&e#f=g\")",
+"decls": "meta { owl: 8 }",
+"want": "a%20b%2Fc%3Fd%26e%23f%3Dg",
+"lang": "en"
+},
+{
+"line": 2148,
+"expr": "enc(\"ü\")",
+"decls": "meta { owl: 8 }",
+"want": "%C3%BC",
+"lang": "en"
+},
+{
+"line": 2149,
+"expr": "enc(null)",
+"decls": "meta { owl: 8 }",
+"want": "",
+"lang": "en"
+},
+{
+"line": 2150,
+"expr": "enc(3)",
+"decls": "meta { owl: 8 }",
+"want": "3",
+"lang": "en"
+},
+{
+"line": 2227,
+"expr": "parseTime(\"2026-10-17T10:04:00Z\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2228,
+"expr": "parseTime(\"2026-10-17T12:04:00+02:00\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2229,
+"expr": "parseTime(\"2026-10-17T12:04+0200\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2230,
+"expr": "parseTime(\"2026-10-17 05:04:00-05\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2231,
+"expr": "parseTime(\"2026-10-17T10:04:00.250Z\") % 100",
+"decls": "meta { owl: 9 }",
+"want": "40.25",
+"lang": "en"
+},
+{
+"line": 2232,
+"expr": "parseTime(\"20261017T100400Z\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2233,
+"expr": "parseTime(\"2026-10-17\", \"\", \"UTC\")",
+"decls": "meta { owl: 9 }",
+"want": "1792195200",
+"lang": "en"
+},
+{
+"line": 2234,
+"expr": "parseTime(\"2026-10-17\", null, \"Europe/Berlin\")",
+"decls": "meta { owl: 9 }",
+"want": "1792188000",
+"lang": "en"
+},
+{
+"line": 2235,
+"expr": "parseTime(\"20261017\", \"\", \"UTC\")",
+"decls": "meta { owl: 9 }",
+"want": "1792195200",
+"lang": "en"
+},
+{
+"line": 2236,
+"expr": "parseTime(\"tomorrow\")",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 2237,
+"expr": "parseTime(\"2026-13-40\")",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 2238,
+"expr": "parseTime(null)",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 2242,
+"expr": "parseTime(\"Sat, 17 Oct 2026 10:04:00 GMT\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2243,
+"expr": "parseTime(\"Sat, 17 Oct 2026 12:04:00 +0200\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2244,
+"expr": "parseTime(\"Sat, 17 Oct 2026 03:04:00 PDT\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2245,
+"expr": "parseTime(\"17 Oct 2026 10:04 UT\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "en"
+},
+{
+"line": 2250,
+"expr": "parseTime(\"Oct 17, 2026 10:04 AM\", \"MMM d, yyyy h:mm a\", \"UTC\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "de"
+},
+{
+"line": 2251,
+"expr": "parseTime(\"oct 17, 2026 10:04 am\", \"MMM d, yyyy h:mm a\", \"UTC\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "de"
+},
+{
+"line": 2253,
+"expr": "parseTime(\"17.10.2026 12:04 +02:00\", \"dd.MM.yyyy HH:mm XXX\")",
+"decls": "meta { owl: 9 }",
+"want": "1792231440",
+"lang": "de"
+},
+{
+"line": 2254,
+"expr": "parseTime(\"17.10.2026\", \"dd.MM.yyyy\", \"UTC\")",
+"decls": "meta { owl: 9 }",
+"want": "1792195200",
+"lang": "de"
+},
+{
+"line": 2257,
+"expr": "parseTime(\"10h04\", \"HH:mm\", \"UTC\")",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "de"
+},
+{
+"line": 2262,
+"expr": "fmtTime(0, \"HH:mm\", \"Asia/Kolkata\")",
+"decls": "meta { owl: 9 }",
+"want": "05:30",
+"lang": "en"
+},
+{
+"line": 2263,
+"expr": "fmtTime(0, \"HH:mm\", \"+02:00\")",
+"decls": "meta { owl: 9 }",
+"want": "02:00",
+"lang": "en"
+},
+{
+"line": 2266,
+"expr": "fmtTime(187, \"m:ss\", \"UTC\")",
+"decls": "meta { owl: 9 }",
+"want": "3:07",
+"lang": "de"
+},
+{
+"line": 2270,
+"expr": "fmtTime(0, \"mm\")",
+"decls": "meta { owl: 8 }",
+"want": "00",
+"lang": "de"
+},
+{
+"line": 2274,
+"expr": "fmtAgo(0, 59)",
+"decls": "meta { owl: 9 }",
+"want": "now",
+"lang": "en"
+},
+{
+"line": 2275,
+"expr": "fmtAgo(0, 300)",
+"decls": "meta { owl: 9 }",
+"want": "5m",
+"lang": "en"
+},
+{
+"line": 2276,
+"expr": "fmtAgo(0, 7300)",
+"decls": "meta { owl: 9 }",
+"want": "2h",
+"lang": "en"
+},
+{
+"line": 2277,
+"expr": "fmtAgo(0, 3 * 86400)",
+"decls": "meta { owl: 9 }",
+"want": "3d",
+"lang": "en"
+},
+{
+"line": 2278,
+"expr": "fmtAgo(0, 20 * 86400)",
+"decls": "meta { owl: 9 }",
+"want": "2w",
+"lang": "en"
+},
+{
+"line": 2279,
+"expr": "fmtAgo(0, 400 * 86400)",
+"decls": "meta { owl: 9 }",
+"want": "1y",
+"lang": "en"
+},
+{
+"line": 2280,
+"expr": "fmtAgo(600, 0)",
+"decls": "meta { owl: 9 }",
+"want": "in 10m",
+"lang": "en"
+},
+{
+"line": 2281,
+"expr": "fmtAgo(null, 5)",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 2282,
+"expr": "fmtAgo(5, null)",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 2287,
+"expr": "fmtNum(1234567.891)",
+"decls": "meta { owl: 9 }",
+"want": "1,234,568",
+"lang": "en"
+},
+{
+"line": 2288,
+"expr": "fmtNum(1234.5, 2)",
+"decls": "meta { owl: 9 }",
+"want": "1,234.50",
+"lang": "en"
+},
+{
+"line": 2289,
+"expr": "fmtNum(\"-12.4\")",
+"decls": "meta { owl: 9 }",
+"want": "-12",
+"lang": "en"
+},
+{
+"line": 2290,
+"expr": "fmtNum(-0.2)",
+"decls": "meta { owl: 9 }",
+"want": "0",
+"lang": "en"
+},
+{
+"line": 2291,
+"expr": "fmtNum(950, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "950",
+"lang": "en"
+},
+{
+"line": 2292,
+"expr": "fmtNum(1500, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "1.5k",
+"lang": "en"
+},
+{
+"line": 2293,
+"expr": "fmtNum(2000, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "2k",
+"lang": "en"
+},
+{
+"line": 2294,
+"expr": "fmtNum(12345, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "12k",
+"lang": "en"
+},
+{
+"line": 2295,
+"expr": "fmtNum(999999, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "1M",
+"lang": "en"
+},
+{
+"line": 2296,
+"expr": "fmtNum(2500000000, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "2.5B",
+"lang": "en"
+},
+{
+"line": 2297,
+"expr": "fmtNum(-1500, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "-1.5k",
+"lang": "en"
+},
+{
+"line": 2298,
+"expr": "fmtNum(1234, {compact: true, digits: 2})",
+"decls": "meta { owl: 9 }",
+"want": "1.23k",
+"lang": "en"
+},
+{
+"line": 2299,
+"expr": "fmtNum(4.5, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "4.5",
+"lang": "en"
+},
+{
+"line": 2300,
+"expr": "fmtNum(3.2, {digits: 1, sign: true})",
+"decls": "meta { owl: 9 }",
+"want": "+3.2",
+"lang": "en"
+},
+{
+"line": 2301,
+"expr": "fmtNum(-3.2, {digits: 1, sign: true})",
+"decls": "meta { owl: 9 }",
+"want": "-3.2",
+"lang": "en"
+},
+{
+"line": 2302,
+"expr": "fmtNum(-0.01, {digits: 1, sign: true})",
+"decls": "meta { owl: 9 }",
+"want": "0.0",
+"lang": "en"
+},
+{
+"line": 2303,
+"expr": "fmtNum(1500, {compact: true, sign: true})",
+"decls": "meta { owl: 9 }",
+"want": "+1.5k",
+"lang": "en"
+},
+{
+"line": 2304,
+"expr": "fmtNum(null)",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 2308,
+"expr": "fmtNum(1234.5, 2)",
+"decls": "meta { owl: 9 }",
+"want": "1.234,50",
+"lang": "de"
+},
+{
+"line": 2309,
+"expr": "fmtNum(1500, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "1,5k",
+"lang": "de"
+},
+{
+"line": 2312,
+"expr": "fmtNum(1000, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "١k",
+"lang": "ar"
+},
+{
+"line": 2313,
+"expr": "fmtNum(1500, {compact: true})",
+"decls": "meta { owl: 9 }",
+"want": "١٫٥k",
+"lang": "ar"
+},
+{
+"line": 2319,
+"expr": "hash(\"a\")",
+"decls": "meta { owl: 9 }",
+"want": "0.10352621669881046",
+"lang": "en"
+},
+{
+"line": 2320,
+"expr": "hash(7)",
+"decls": "meta { owl: 9 }",
+"want": "0.47707845945842564",
+"lang": "en"
+},
+{
+"line": 2321,
+"expr": "hash(\"seed\", 3)",
+"decls": "meta { owl: 9 }",
+"want": "0.4710701135918498",
+"lang": "en"
+},
+{
+"line": 2322,
+"expr": "hash(\"ab\", \"c\")",
+"decls": "meta { owl: 9 }",
+"want": "0.1301283857319504",
+"lang": "en"
+},
+{
+"line": 2323,
+"expr": "hash(\"a\", \"bc\")",
+"decls": "meta { owl: 9 }",
+"want": "0.9770175418816507",
+"lang": "en"
+},
+{
+"line": 2324,
+"expr": "hash(1792231445.5)",
+"decls": "meta { owl: 9 }",
+"want": "0.20254519511945546",
+"lang": "en"
+},
+{
+"line": 2325,
+"expr": "hash([1, 2.5])",
+"decls": "meta { owl: 9 }",
+"want": "0.31604075129143894",
+"lang": "en"
+},
+{
+"line": 2326,
+"expr": "hash({a: 1})",
+"decls": "meta { owl: 9 }",
+"want": "0.5861964426003397",
+"lang": "en"
+},
+{
+"line": 2327,
+"expr": "shuffle(range(1, 11), 42)",
+"decls": "meta { owl: 9 }",
+"want": "[9, 3, 4, 1, 6, 8, 7, 5, 10, 2]",
+"lang": "en"
+},
+{
+"line": 2328,
+"expr": "shuffle([\"a\", \"b\", \"c\", \"d\"], \"x\")",
+"decls": "meta { owl: 9 }",
+"want": "[b, c, d, a]",
+"lang": "en"
+},
+{
+"line": 2362,
+"expr": "set([1, 2, 3], 1, 9)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 9, 3]",
+"lang": "en"
+},
+{
+"line": 2363,
+"expr": "set([1, 2, 3], -1, 9)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 2, 9]",
+"lang": "en"
+},
+{
+"line": 2364,
+"expr": "set([1, 2, 3], 5, 9)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 2, 3]",
+"lang": "en"
+},
+{
+"line": 2365,
+"expr": "set({a: 1, b: 2}, \"b\", 3)",
+"decls": "meta { owl: 9 }",
+"want": "{a: 1, b: 3}",
+"lang": "en"
+},
+{
+"line": 2366,
+"expr": "set({a: 1}, \"c\", 3)",
+"decls": "meta { owl: 9 }",
+"want": "{a: 1, c: 3}",
+"lang": "en"
+},
+{
+"line": 2367,
+"expr": "set(null, \"a\", 1)",
+"decls": "meta { owl: 9 }",
+"want": "{a: 1}",
+"lang": "en"
+},
+{
+"line": 2368,
+"expr": "remove([1, 2, 3], 1)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 3]",
+"lang": "en"
+},
+{
+"line": 2369,
+"expr": "remove([1, 2, 3], -1)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 2]",
+"lang": "en"
+},
+{
+"line": 2370,
+"expr": "remove([1, 2, 3], \"x\")",
+"decls": "meta { owl: 9 }",
+"want": "[1, 2, 3]",
+"lang": "en"
+},
+{
+"line": 2371,
+"expr": "remove({a: 1, b: 2}, \"a\")",
+"decls": "meta { owl: 9 }",
+"want": "{b: 2}",
+"lang": "en"
+},
+{
+"line": 2379,
+"expr": "merge({a: 1, b: 2}, {b: 3}, null, {c: 4})",
+"decls": "meta { owl: 9 }",
+"want": "{a: 1, b: 3, c: 4}",
+"lang": "en"
+},
+{
+"line": 2380,
+"expr": "{a: 1, b: 2}.merge({b: 3})",
+"decls": "meta { owl: 9 }",
+"want": "{a: 1, b: 3}",
+"lang": "en"
+},
+{
+"line": 2381,
+"expr": "reduce([2, 3, 4], (p, x) => p * x, 1)",
+"decls": "meta { owl: 9 }",
+"want": "24",
+"lang": "en"
+},
+{
+"line": 2382,
+"expr": "[5, 9, 2].reduce((best, x, i) => x > 8 ? i + 2 : best, 0)",
+"decls": "meta { owl: 9 }",
+"want": "3",
+"lang": "en"
+},
+{
+"line": 2383,
+"expr": "reduce([], (a, x) => a + x, \"start\")",
+"decls": "meta { owl: 9 }",
+"want": "start",
+"lang": "en"
+},
+{
+"line": 2384,
+"expr": "scan([1, 2, 3, 4], (sum, x) => sum + x, 0)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 3, 6, 10]",
+"lang": "en"
+},
+{
+"line": 2385,
+"expr": "groupBy([1, 2, 3], x => x % 2 == 1 ? \"odd\" : \"even\")",
+"decls": "meta { owl: 9 }",
+"want": "{odd: [1, 3], even: [2]}",
+"lang": "en"
+},
+{
+"line": 2386,
+"expr": "keys(groupBy([], x => x))",
+"decls": "meta { owl: 9 }",
+"want": "[]",
+"lang": "en"
+},
+{
+"line": 2390,
+"expr": "toJson({a: [1, \"x\", null, true], b: {c: 0.5}})",
+"decls": "meta { owl: 9 }",
+"want": "{\"a\":[1,\"x\",null,true],\"b\":{\"c\":0.5}}",
+"lang": "en"
+},
+{
+"line": 2391,
+"expr": "toJson(\"say \\\"hi\\\"\")",
+"decls": "meta { owl: 9 }",
+"want": "\"say \\\"hi\\\"\"",
+"lang": "en"
+},
+{
+"line": 2394,
+"expr": "capitalize(\"hello world\")",
+"decls": "meta { owl: 9 }",
+"want": "Hello world",
+"lang": "en"
+},
+{
+"line": 2395,
+"expr": "capitalize(\"\")",
+"decls": "meta { owl: 9 }",
+"want": "",
+"lang": "en"
+},
+{
+"line": 2396,
+"expr": "capitalize(null)",
+"decls": "meta { owl: 9 }",
+"want": "null",
+"lang": "en"
+},
+{
+"line": 2397,
+"expr": "flatten([1, [2, [3, [4]]]])",
+"decls": "meta { owl: 9 }",
+"want": "[1, 2, [3, [4]]]",
+"lang": "en"
+},
+{
+"line": 2398,
+"expr": "flatten([1, [2, [3, [4]]]], 2)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 2, 3, [4]]",
+"lang": "en"
+},
+{
+"line": 2399,
+"expr": "flatten([1, [2, [3, [4]]]], 10)",
+"decls": "meta { owl: 9 }",
+"want": "[1, 2, 3, 4]",
+"lang": "en"
+},
+{
+"line": 2401,
+"expr": "round(deg(asin(1)))",
+"decls": "meta { owl: 9 }",
+"want": "90",
+"lang": "en"
+},
+{
+"line": 2402,
+"expr": "round(deg(acos(0.5)))",
+"decls": "meta { owl: 9 }",
+"want": "60",
+"lang": "en"
+},
+{
+"line": 2409,
+"expr": "first([1, 2])",
+"decls": "meta { owl: 9 }",
+"want": "1",
+"lang": "en"
+}
+]

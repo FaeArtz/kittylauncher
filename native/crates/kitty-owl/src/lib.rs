@@ -3,8 +3,13 @@
 //! ist eigenständig in Rust.
 
 pub mod ast;
+pub mod builtins;
+pub mod eval;
+pub mod json;
 pub mod lexer;
 pub mod parser;
+pub mod search;
+pub mod time;
 pub mod value;
 
 pub use parser::parse;
