@@ -21,6 +21,13 @@ Eingaben die beste App, Sätze und Fragen (`?`) gehen an einen Agent (Claude Cod
 Codex; wird beim ersten Mal per npm im Arch installiert und läuft in einem eigenen Terminal-Task).
 Icons lassen sich in den Einstellungen abschalten (reine Textliste).
 
+Im Terminal gibt es zwei Helfer von kittylauncher:
+`kitty-mirrors` misst die Arch-ARM-Mirrors und trägt die schnellsten aktuellen ein (läuft beim
+Einrichten und einmal nach dem Update von alten Installationen). `kitty-aur yay`, `kitty-aur paru`
+oder `kitty-aur beide` installiert die AUR-Helfer als fertige `-bin`-Pakete; als root laufen sie
+über den Bau-Benutzer `kitty-aur`, weil makepkg nicht als root baut.
+Test ohne Netz: `scripts/test-kitty-mirrors.sh`.
+
 Jedes Linux-Fenster wird eine eigene Android-Task (eigene Karte in den Recents). Finger = Maus:
 tippen klickt, lange drücken ist Rechtsklick, ziehen scrollt. Tastatur-Layouts us/de liegen fertig
 kompiliert in `native/crates/kitty-compositor/xkb` (aus xkeyboard-config 2.49, MIT), weil das
