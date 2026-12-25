@@ -31,6 +31,13 @@ class ProotTest {
         assertTrue("/data/user/0/k/files/tmp:/tmp" in binds)
         assertTrue("/data/user/0/k/files/sys:/sys" in binds)
         assertTrue("/proc" in binds)
+        assertTrue("/data/user/0/k/files/xdg:/run/user/0" in binds)
+    }
+
+    @Test fun waylandUmgebung() {
+        val env = p.guestEnv()
+        assertTrue("WAYLAND_DISPLAY=wayland-0" in env)
+        assertTrue("XDG_RUNTIME_DIR=/run/user/0" in env)
     }
 
     @Test fun hostEnvZeigtAufLoader() {

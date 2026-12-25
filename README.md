@@ -11,6 +11,13 @@ eigene Themes, eigener Widget-Store (OWL-kompatibel), Kern wo sinnvoll in Rust.
 | Launcher-UI, Android-Rechte | Kotlin + Compose | `app/` |
 | Kern: Rootfs-Entpacker, Signaturprüfung, PTY, Terminal (alacritty_terminal) | Rust, per JNI | `native/crates/kitty-core` |
 | proot (Termux) + 3 Bugfix-Patches aus Omalauncher | C | `scripts/fetch-proot.sh`, `patches/proot` |
+| Wayland-Compositor (Smithay, Software-Rendering in die Android-Surface) | Rust | `native/crates/kitty-compositor` |
+| libxkbcommon, statisch, Datenpfad einkompiliert | C | `scripts/fetch-xkbcommon.sh` |
+
+Jedes Linux-Fenster wird eine eigene Android-Task (eigene Karte in den Recents). Finger = Maus:
+tippen klickt, lange drücken ist Rechtsklick, ziehen scrollt. Tastatur-Layouts us/de liegen fertig
+kompiliert in `native/crates/kitty-compositor/xkb` (aus xkeyboard-config 2.49, MIT), weil das
+Arch-Basis-Image kein xkeyboard-config hat.
 
 Das Arch-Image kommt per HTTP von archlinuxarm.org (HTTPS ist dort kaputt) und wird gegen
 den fest eingebauten Build-Schlüssel 68B3537F…2BDBE6A6 geprüft, bevor es entpackt wird.
@@ -27,6 +34,10 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Tests: `./gradlew testDebugUnitTest --rerun-tasks` und `source scripts/env.sh && cargo test --manifest-path native/Cargo.toml`.
+Compositor mit echten Clients auf dem PC, ohne Bildschirm (speichert Fenster als PNG):
+`cargo run --example headless -p kitty-compositor -- /tmp/k/wayland-0 7 /tmp/k/out`, dann z. B.
+`WAYLAND_DISPLAY=/tmp/k/wayland-0 LIBGL_ALWAYS_SOFTWARE=1 kitty --config NONE sh`.
+
 Gegen das echte Image: `KITTY_ALARM_TARBALL=<pfad>.tar.gz cargo test --release -- --ignored` (die `.sig` daneben).
 
 ## Danksagung
@@ -38,7 +49,7 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
 
 1. ~~Gerüst: Gradle + Rust-Crate, Home-Screen mit Suche~~
 2. ~~Arch ARM unter proot, Terminal~~ (gebaut, Gerätetest offen)
-3. Rust-Compositor (Smithay): Linux-Fenster als eigene Android-Tasks
+3. ~~Rust-Compositor (Smithay): Linux-Fenster als eigene Android-Tasks~~ (gebaut, Gerätetest offen)
 4. Home-Screen, Drawer, Agent-Leiste
 5. OWL-Widgets und eigener Store
 

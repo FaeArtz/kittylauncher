@@ -1,0 +1,13 @@
+// Minimale Regeln: nur das Layout wählt Keycodes und Symbole, Typen und Compat sind für alle gleich.
+! layout = keycodes
+  us = kitty-us
+  de = kitty-de
+  * = kitty-us
+! model = types
+  * = kitty
+! model = compat
+  * = kitty
+! layout = symbols
+  us = kitty-us
+  de = kitty-de
+  * = kitty-us

@@ -13,4 +13,5 @@ class KittyApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val proot by lazy { Proot(File(applicationInfo.nativeLibraryDir), filesDir) }
     val bootstrap by lazy { Bootstrap(proot, cacheDir) }
+    val wayland by lazy { art.faeartz.kittylauncher.wayland.WaylandHost(this) }
 }

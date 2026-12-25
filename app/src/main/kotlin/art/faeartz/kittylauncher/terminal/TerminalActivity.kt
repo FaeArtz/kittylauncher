@@ -54,8 +54,24 @@ class TerminalActivity : ComponentActivity() {
         super.onDestroy()
     }
 
+    private val askNotifications = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+
+    override fun onResume() {
+        super.onResume()
+        // Für "Linux läuft" und neue Fenster aus dem Hintergrund; ohne läuft alles, nur still
+        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+        // Neue Linux-Fenster dürfen nur aus einer sichtbaren Activity gestartet werden
+        app.wayland.foreground = java.lang.ref.WeakReference(this)
+    }
+
     private fun startShell(view: TerminalView) {
         session?.close()
+        // Foreground-Service: hält den Prozess am Leben und startet den Compositor (vor der Shell,
+        // damit der Socket da ist, wenn jemand foot startet)
+        art.faeartz.kittylauncher.wayland.LinuxService.start(this)
         app.proot.prepare()
         session = TerminalSession.start(app.proot.shellArgv(), app.proot.hostEnv(), app.proot.filesDir.path, view.rows(), view.cols())
         view.session = session

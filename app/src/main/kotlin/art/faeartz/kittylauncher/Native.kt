@@ -23,6 +23,23 @@ object Native {
     @JvmStatic external fun termSnapshot(handle: Long): IntArray?
     @JvmStatic external fun termClose(handle: Long)
 
+    // ---- Wayland-Compositor (kitty-compositor, über src/wayland.rs) ----
+    @JvmStatic external fun waylandStart(socket: String, xkbRoot: String, scale: Int, width: Int, height: Int, layout: String, host: Any): Boolean
+    @JvmStatic external fun waylandXkbRoot(): String
+    @JvmStatic external fun waylandAttach(id: Int, surface: android.view.Surface, width: Int, height: Int): Boolean
+    @JvmStatic external fun waylandResize(id: Int, width: Int, height: Int)
+    @JvmStatic external fun waylandDetach(id: Int)
+    @JvmStatic external fun waylandClose(id: Int)
+    /** 0 = niemand. */
+    @JvmStatic external fun waylandFocus(id: Int)
+    @JvmStatic external fun waylandKey(evdev: Int, pressed: Boolean)
+    @JvmStatic external fun waylandText(text: String)
+    @JvmStatic external fun waylandPointer(id: Int, x: Double, y: Double)
+    @JvmStatic external fun waylandButton(id: Int, button: Int, pressed: Boolean)
+    @JvmStatic external fun waylandScroll(dx: Double, dy: Double)
+    @JvmStatic external fun waylandScale(scale: Int)
+    @JvmStatic external fun waylandLayout(layout: String)
+
     /** Versionszeile des Kerns, oder ein Hinweis, falls die .so fehlt. */
     fun versionLine(): String = if (loaded) version() else "kitty-core nicht geladen"
 }

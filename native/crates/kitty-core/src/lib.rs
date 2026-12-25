@@ -6,6 +6,7 @@ pub mod pty;
 pub mod rootfs;
 pub mod term;
 pub mod verify;
+mod wayland;
 
 /// Versionszeile, die der Launcher anzeigt; prüft gleichzeitig, dass die .so geladen ist.
 pub fn version_line() -> String {

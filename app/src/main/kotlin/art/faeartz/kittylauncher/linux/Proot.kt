@@ -19,6 +19,9 @@ class Proot(
     val sysDir = File(filesDir, "sys")
     /** Ziel der Hardlink-Ersatzdateien (--link2symlink, Patch 0004), im Rootfs, geht mit ihm weg. */
     val linkStore = File(rootfs, "var/lib/proot/l2s")
+    /** $XDG_RUNTIME_DIR im Gast; hier liegt der Wayland-Socket des Compositors. */
+    val runtimeDir = File(filesDir, "xdg")
+    val waylandSocket = File(runtimeDir, "wayland-0")
 
     val installed: Boolean get() = File(rootfs, INSTALLED_MARKER).isFile
 
@@ -26,7 +29,12 @@ class Proot(
     fun prepare() {
         tmpDir.mkdirs()
         for (sub in listOf("devices/system/cpu", "class", "block", "bus", "dev", "fs", "kernel")) File(sysDir, sub).mkdirs()
-        if (rootfs.isDirectory) linkStore.mkdirs()
+        runtimeDir.mkdirs()
+        if (rootfs.isDirectory) {
+            linkStore.mkdirs()
+            // Mountpunkt, damit / ihn listet und proot nicht ins Rootfs schreibt
+            File(rootfs, GUEST_RUNTIME_DIR.removePrefix("/")).mkdirs()
+        }
         File(rootfs, "var/lib/pacman/db.lck").delete()
     }
 
@@ -42,6 +50,7 @@ class Proot(
                 "-b", "/sys/devices/system/cpu",
                 "-b", "${tmpDir.path}:/tmp",
                 "-b", "${tmpDir.path}:/dev/shm",
+                "-b", "${runtimeDir.path}:$GUEST_RUNTIME_DIR",
                 "-w", GUEST_HOME,
                 "/usr/bin/env", "-i",
             ) + guestEnv() + command
@@ -55,6 +64,16 @@ class Proot(
         "TERM=xterm-256color",
         "COLORTERM=truecolor",
         "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:$GUEST_HOME/.local/bin",
+        // Wayland: unser Compositor; GPU kommt später, bis dahin rendert Mesa auf der CPU (wl_shm).
+        "XDG_RUNTIME_DIR=$GUEST_RUNTIME_DIR",
+        "WAYLAND_DISPLAY=${waylandSocket.name}",
+        "XDG_SESSION_TYPE=wayland",
+        "GDK_BACKEND=wayland",
+        "QT_QPA_PLATFORM=wayland",
+        "SDL_VIDEODRIVER=wayland",
+        "MOZ_ENABLE_WAYLAND=1",
+        "ELECTRON_OZONE_PLATFORM_HINT=wayland",
+        "LIBGL_ALWAYS_SOFTWARE=1",
     )
 
     /** Umgebung für proot selbst (Host-Seite). */
@@ -79,6 +98,7 @@ class Proot(
 
     companion object {
         const val GUEST_HOME = "/root"
+        const val GUEST_RUNTIME_DIR = "/run/user/0"
         const val INSTALLED_MARKER = "var/lib/kittylauncher/installed"
     }
 }

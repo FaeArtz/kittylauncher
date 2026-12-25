@@ -54,6 +54,7 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
     private val italic = Typeface.create(Typeface.MONOSPACE, Typeface.ITALIC)
     private val boldItalic = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD_ITALIC)
 
+    private val cursorChars = CharArray(2)
     private var snapshot: Snapshot? = null
     private var lastGeneration = -1L
     private var sizeChanged = true
@@ -172,7 +173,8 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
             if (ch > ' '.code) {
                 paint.color = BACKGROUND
                 paint.typeface = regular
-                canvas.drawText(String(Character.toChars(ch)), x, y + baseline, paint)
+                val n = Character.toChars(ch, cursorChars, 0)
+                canvas.drawText(cursorChars, 0, n, x, y + baseline, paint)
             }
         } else if (snap.cursorRow >= 0) {
             val x = left + snap.cursorCol * cellW

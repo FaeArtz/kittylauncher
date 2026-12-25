@@ -1,0 +1,107 @@
+package art.faeartz.kittylauncher.wayland
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import android.view.WindowManager
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import art.faeartz.kittylauncher.KittyApp
+import art.faeartz.kittylauncher.Native
+import art.faeartz.kittylauncher.R
+import art.faeartz.kittylauncher.terminal.TerminalActivity
+import java.io.File
+import kotlin.math.roundToInt
+
+/**
+ * Hält Linux am Leben: Foreground-Service, damit Android den App-Prozess (und damit proot und alle
+ * Gast-Programme) nicht wegräumt, sobald man in eine andere App wechselt. Startet den Compositor.
+ */
+class LinuxService : Service() {
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        channels(this)
+        val open = PendingIntent.getActivity(
+            this, 0, Intent(this, TerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
+        )
+        val stop = PendingIntent.getService(this, 1, Intent(this, LinuxService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
+        val n: Notification = NotificationCompat.Builder(this, CHANNEL_SERVICE)
+            .setSmallIcon(R.drawable.ic_kitty)
+            .setContentTitle("Linux läuft")
+            .setContentText("Arch Linux ARM und Wayland sind aktiv")
+            .setContentIntent(open)
+            .addAction(0, "Beenden", stop)
+            .setOngoing(true)
+            .build()
+        ServiceCompat.startForeground(
+            this, NOTIFY_ID, n,
+            if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
+        )
+        startCompositor()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            // Alles Linux beenden: der Prozess geht mit, auch der Compositor-Thread.
+            stopSelf()
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }
+        return START_STICKY
+    }
+
+    private fun startCompositor() {
+        val app = application as KittyApp
+        app.proot.prepare()
+        val xkb = Native.waylandXkbRoot()
+        // libxkbcommon hat den Pfad einkompiliert; im Zweitprofil (anderer Nutzer) passt er nicht.
+        val expected = File(filesDir, "xkb").canonicalPath
+        if (runCatching { File(xkb).canonicalPath }.getOrNull() != expected) Log.w(TAG, "XKB-Pfad $xkb ≠ $expected, Tastatur fehlt evtl.")
+        val (w, h) = screenSize()
+        val ok = Native.waylandStart(
+            app.proot.waylandSocket.path, xkb, scaleFor(resources.displayMetrics.density), w, h, "de", app.wayland,
+        )
+        if (!ok) Log.e(TAG, "Compositor startet nicht")
+    }
+
+    private fun screenSize(): Pair<Int, Int> {
+        val wm = getSystemService(WindowManager::class.java)
+        return if (Build.VERSION.SDK_INT >= 30) {
+            wm.maximumWindowMetrics.bounds.let { it.width() to it.height() }
+        } else {
+            val m = android.util.DisplayMetrics()
+            @Suppress("DEPRECATION") wm.defaultDisplay.getRealMetrics(m)
+            m.widthPixels to m.heightPixels
+        }
+    }
+
+    companion object {
+        private const val TAG = "kitty-linux"
+        const val CHANNEL_SERVICE = "linux"
+        const val CHANNEL_WINDOWS = "windows"
+        private const val NOTIFY_ID = 1
+        private const val ACTION_STOP = "stop"
+
+        /** Wayland-Skalierung aus der Android-Dichte: Flip5 (2,625) → 2. */
+        fun scaleFor(density: Float): Int = (density * 0.8f).roundToInt().coerceIn(1, 4)
+
+        fun start(context: Context) {
+            context.startForegroundService(Intent(context, LinuxService::class.java))
+        }
+
+        fun channels(context: Context) {
+            val nm = context.getSystemService(NotificationManager::class.java)
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Linux läuft", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_WINDOWS, "Neue Linux-Fenster", NotificationManager.IMPORTANCE_HIGH))
+        }
+    }
+}

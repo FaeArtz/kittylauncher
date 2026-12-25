@@ -63,6 +63,10 @@ mod tests {
         // Ein Byte mehr am Ende reicht, damit es nicht mehr passt.
         let file = std::fs::File::open(&path).unwrap();
         let tampered = std::io::BufReader::new(file).chain(&b"x"[..]);
-        assert!(verify_image(&sig, tampered).unwrap_err().starts_with("Signatur ungültig"));
+        assert!(
+            verify_image(&sig, tampered)
+                .unwrap_err()
+                .starts_with("Signatur ungültig")
+        );
     }
 }

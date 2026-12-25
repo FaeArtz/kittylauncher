@@ -8,4 +8,7 @@ PROFILE="${1:-debug}"
 FLAGS=()
 [ "$PROFILE" = release ] && FLAGS+=(--release)
 cd "$ROOT/native"
+# libxkbcommon (statisch) für Smithay; einmal bauen, danach nur bei Änderung des Skripts
+[ -f "$ROOT/native/third_party/android/lib/libxkbcommon.a" ] || "$ROOT/scripts/fetch-xkbcommon.sh"
+export CARGO_TARGET_AARCH64_LINUX_ANDROID_RUSTFLAGS="-L native=$ROOT/native/third_party/android/lib"
 cargo ndk -t arm64-v8a -P 29 -o "$ROOT/app/src/main/jniLibs" build "${FLAGS[@]}"

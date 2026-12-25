@@ -45,7 +45,12 @@ class HomeActivity : ComponentActivity() {
 
     private fun launchableApps(): List<AppEntry> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        return packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        val found = if (android.os.Build.VERSION.SDK_INT >= 33) {
+            packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION") packageManager.queryIntentActivities(intent, 0)
+        }
+        return found
             .filter { it.activityInfo.packageName != packageName }
             .map { AppEntry(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.name) } +
             AppEntry("Terminal", packageName, TerminalActivity::class.java.name)
