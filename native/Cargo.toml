@@ -1,0 +1,12 @@
+[workspace]
+resolver = "3"
+members = ["crates/kitty-core"]
+
+[workspace.package]
+edition = "2024"
+version = "0.1.0"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = "symbols"

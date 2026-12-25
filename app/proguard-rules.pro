@@ -1,0 +1,1 @@
+-keep class art.faeartz.kittylauncher.Native { native <methods>; }
