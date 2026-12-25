@@ -9,7 +9,11 @@ eigene Themes, eigener Widget-Store (OWL-kompatibel), Kern wo sinnvoll in Rust.
 | Teil | Sprache | Wo |
 |---|---|---|
 | Launcher-UI, Android-Rechte | Kotlin + Compose | `app/` |
-| Kern (später Compositor, Terminal, OWL) | Rust, per JNI | `native/crates/kitty-core` |
+| Kern: Rootfs-Entpacker, Signaturprüfung, PTY, Terminal (alacritty_terminal) | Rust, per JNI | `native/crates/kitty-core` |
+| proot (Termux) + 3 Bugfix-Patches aus Omalauncher | C | `scripts/fetch-proot.sh`, `patches/proot` |
+
+Das Arch-Image kommt per HTTP von archlinuxarm.org (HTTPS ist dort kaputt) und wird gegen
+den fest eingebauten Build-Schlüssel 68B3537F…2BDBE6A6 geprüft, bevor es entpackt wird.
 
 ## Bauen
 
@@ -23,11 +27,17 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Tests: `./gradlew testDebugUnitTest --rerun-tasks` und `source scripts/env.sh && cargo test --manifest-path native/Cargo.toml`.
+Gegen das echte Image: `KITTY_ALARM_TARBALL=<pfad>.tar.gz cargo test --release -- --ignored` (die `.sig` daneben).
+
+## Danksagung
+
+Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
+[Omalauncher](https://github.com/SimonSchubert/omalauncher), MIT, Copyright (c) 2026 Simon Schubert and contributors.
 
 ## Plan
 
 1. ~~Gerüst: Gradle + Rust-Crate, Home-Screen mit Suche~~
-2. Arch ARM unter proot, Terminal
+2. ~~Arch ARM unter proot, Terminal~~ (gebaut, Gerätetest offen)
 3. Rust-Compositor (Smithay): Linux-Fenster als eigene Android-Tasks
 4. Home-Screen, Drawer, Agent-Leiste
 5. OWL-Widgets und eigener Store

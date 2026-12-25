@@ -14,15 +14,27 @@ pub struct Child {
 }
 
 fn cstrings(items: &[String]) -> io::Result<Vec<CString>> {
-    items.iter().map(|s| CString::new(s.as_bytes()).map_err(|_| io::Error::other("NUL im Argument"))).collect()
+    items
+        .iter()
+        .map(|s| CString::new(s.as_bytes()).map_err(|_| io::Error::other("NUL im Argument")))
+        .collect()
 }
 
 fn check(ret: libc::c_int) -> io::Result<libc::c_int> {
-    if ret < 0 { Err(io::Error::last_os_error()) } else { Ok(ret) }
+    if ret < 0 {
+        Err(io::Error::last_os_error())
+    } else {
+        Ok(ret)
+    }
 }
 
 fn winsize(rows: u16, cols: u16) -> libc::winsize {
-    libc::winsize { ws_row: rows, ws_col: cols, ws_xpixel: 0, ws_ypixel: 0 }
+    libc::winsize {
+        ws_row: rows,
+        ws_col: cols,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    }
 }
 
 /// Startet `argv[0]` (absoluter Pfad, kein PATH-Lookup) mit genau `env` in `cwd`.
@@ -43,7 +55,13 @@ pub fn spawn(argv: &[String], env: &[String], cwd: &str, rows: u16, cols: u16) -
         let mut m: RawFd = -1;
         let mut s: RawFd = -1;
         let ws = winsize(rows, cols);
-        check(libc::openpty(&mut m, &mut s, std::ptr::null_mut(), std::ptr::null(), &ws))?;
+        check(libc::openpty(
+            &mut m,
+            &mut s,
+            std::ptr::null_mut(),
+            std::ptr::null(),
+            &ws,
+        ))?;
         (OwnedFd::from_raw_fd(m), OwnedFd::from_raw_fd(s))
     };
     check(unsafe { libc::fcntl(master.as_raw_fd(), libc::F_SETFD, libc::FD_CLOEXEC) })?;
@@ -62,7 +80,14 @@ pub fn spawn(argv: &[String], env: &[String], cwd: &str, rows: u16, cols: u16) -
             let mut set: libc::sigset_t = std::mem::zeroed();
             libc::sigemptyset(&mut set);
             libc::sigprocmask(libc::SIG_SETMASK, &set, std::ptr::null_mut());
-            for sig in [libc::SIGPIPE, libc::SIGINT, libc::SIGQUIT, libc::SIGCHLD, libc::SIGHUP, libc::SIGTERM] {
+            for sig in [
+                libc::SIGPIPE,
+                libc::SIGINT,
+                libc::SIGQUIT,
+                libc::SIGCHLD,
+                libc::SIGHUP,
+                libc::SIGTERM,
+            ] {
                 libc::signal(sig, libc::SIG_DFL);
             }
             libc::setsid();
@@ -103,7 +128,11 @@ pub fn wait(pid: libc::pid_t) -> io::Result<i32> {
             return Err(e);
         }
     }
-    Ok(if libc::WIFEXITED(status) { libc::WEXITSTATUS(status) } else { 128 + libc::WTERMSIG(status) })
+    Ok(if libc::WIFEXITED(status) {
+        libc::WEXITSTATUS(status)
+    } else {
+        128 + libc::WTERMSIG(status)
+    })
 }
 
 pub fn signal(pid: libc::pid_t, sig: i32) -> io::Result<()> {
@@ -117,8 +146,14 @@ mod tests {
     use std::io::{Read, Write};
 
     fn sh(script: &str, rows: u16, cols: u16) -> Child {
-        spawn(&["/bin/sh".into(), "-c".into(), script.into()], &["PATH=/usr/bin:/bin".into(), "KITTY_TEST=miau".into()], "/tmp", rows, cols)
-            .unwrap()
+        spawn(
+            &["/bin/sh".into(), "-c".into(), script.into()],
+            &["PATH=/usr/bin:/bin".into(), "KITTY_TEST=miau".into()],
+            "/tmp",
+            rows,
+            cols,
+        )
+        .unwrap()
     }
 
     /// Liest bis EOF/EIO (Linux meldet EIO, sobald das Kind die Slave-Seite schließt).

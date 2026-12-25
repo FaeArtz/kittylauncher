@@ -12,6 +12,8 @@ jni = "0.21"
 tar = { version = "0.4", default-features = false }
 flate2 = "1"
 libc = "0.2"
+alacritty_terminal = "0.26.0"
+pgp = "0.23.1"
 
 [dev-dependencies]
 tempfile = "3"

@@ -1,0 +1,200 @@
+//! JNI-Funktionen für art.faeartz.kittylauncher.Native. Nur Übersetzung, keine Logik.
+
+use jni::JNIEnv;
+use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JString};
+use jni::sys::{jboolean, jint, jintArray, jlong, jstring};
+
+use crate::rootfs;
+use crate::term::Session;
+
+fn strings(env: &mut JNIEnv, arr: &JObjectArray) -> jni::errors::Result<Vec<String>> {
+    let n = env.get_array_length(arr)?;
+    let mut out = Vec::with_capacity(n as usize);
+    for i in 0..n {
+        let obj = env.get_object_array_element(arr, i)?;
+        let s: String = env.get_string(&JString::from(obj))?.into();
+        out.push(s);
+    }
+    Ok(out)
+}
+
+fn jstr(env: &mut JNIEnv, s: &str) -> jstring {
+    env.new_string(s).map(|s| s.into_raw()).unwrap_or(std::ptr::null_mut())
+}
+
+/// SAFETY: `h` muss von termStart stammen und darf nach termClose nicht mehr benutzt werden.
+unsafe fn session<'a>(h: jlong) -> Option<&'a Session> {
+    unsafe { (h as *const Session).as_ref() }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_version<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+) -> jstring {
+    jstr(&mut env, &crate::version_line())
+}
+
+/// null bei Erfolg, sonst die Fehlermeldung. `progress.update(long, long): boolean`, false bricht ab.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_extractRootfs<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    tarball: JString<'l>,
+    dest: JString<'l>,
+    progress: JObject<'l>,
+) -> jstring {
+    let (tarball, dest): (String, String) = match (env.get_string(&tarball), env.get_string(&dest)) {
+        (Ok(t), Ok(d)) => (t.into(), d.into()),
+        _ => return jstr(&mut env, "ungültige Pfade"),
+    };
+    let result = {
+        let env = &mut env;
+        let mut cb = |read: u64, entries: u64| -> bool {
+            env.call_method(
+                &progress,
+                "update",
+                "(JJ)Z",
+                &[(read as i64).into(), (entries as i64).into()],
+            )
+            .and_then(|v| v.z())
+            .unwrap_or(false)
+        };
+        rootfs::extract(tarball.as_ref(), dest.as_ref(), &mut cb)
+    };
+    match result {
+        Ok(_) => std::ptr::null_mut(),
+        Err(e) => {
+            // Eine Java-Exception aus dem Callback nicht stehen lassen
+            let _ = env.exception_clear();
+            jstr(&mut env, &e.to_string())
+        }
+    }
+}
+
+/// Handle (>0) oder 0 bei Fehler.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termStart<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    argv: JObjectArray<'l>,
+    envp: JObjectArray<'l>,
+    cwd: JString<'l>,
+    rows: jint,
+    cols: jint,
+) -> jlong {
+    let (Ok(argv), Ok(envp), Ok(cwd)) = (strings(&mut env, &argv), strings(&mut env, &envp), env.get_string(&cwd))
+    else {
+        return 0;
+    };
+    let cwd: String = cwd.into();
+    match Session::start(
+        &argv,
+        &envp,
+        &cwd,
+        rows.clamp(1, 1000) as u16,
+        cols.clamp(1, 1000) as u16,
+    ) {
+        Ok(s) => Box::into_raw(Box::new(s)) as jlong,
+        Err(_) => 0,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termWrite<'l>(
+    env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+    data: JByteArray<'l>,
+) -> jboolean {
+    let Some(s) = (unsafe { session(h) }) else { return 0 };
+    match env.convert_byte_array(&data) {
+        Ok(bytes) => s.write(&bytes).is_ok() as jboolean,
+        Err(_) => 0,
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termResize<'l>(
+    _e: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+    rows: jint,
+    cols: jint,
+) {
+    if let Some(s) = unsafe { session(h) } {
+        let _ = s.resize(rows.clamp(1, 1000) as u16, cols.clamp(1, 1000) as u16);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termScroll<'l>(
+    _e: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+    lines: jint,
+) {
+    if let Some(s) = unsafe { session(h) } {
+        s.scroll(lines);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termGeneration<'l>(
+    _e: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+) -> jlong {
+    unsafe { session(h) }.map(|s| s.generation() as jlong).unwrap_or(0)
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termSnapshot<'l>(
+    env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+) -> jintArray {
+    let Some(s) = (unsafe { session(h) }) else {
+        return std::ptr::null_mut();
+    };
+    let snap = s.snapshot();
+    match env.new_int_array(snap.len() as i32) {
+        Ok(arr) => {
+            let _ = env.set_int_array_region(&arr, 0, &snap);
+            arr.into_raw()
+        }
+        Err(_) => std::ptr::null_mut(),
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termClose<'l>(_e: JNIEnv<'l>, _c: JClass<'l>, h: jlong) {
+    if h != 0 {
+        // SAFETY: einmalig, Kotlin setzt das Handle danach auf 0.
+        drop(unsafe { Box::from_raw(h as *mut Session) });
+    }
+}
+
+/// null = Signatur passt, sonst Fehlermeldung.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_verifyImage<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    signature: JString<'l>,
+    image: JString<'l>,
+) -> jstring {
+    let (sig, image): (String, String) = match (env.get_string(&signature), env.get_string(&image)) {
+        (Ok(s), Ok(i)) => (s.into(), i.into()),
+        _ => return jstr(&mut env, "ungültige Pfade"),
+    };
+    let result = std::fs::read(&sig)
+        .map_err(|e| format!("Signatur: {e}"))
+        .and_then(|sig| {
+            let file = std::fs::File::open(&image).map_err(|e| format!("Image: {e}"))?;
+            crate::verify::verify_image(&sig, std::io::BufReader::with_capacity(1 << 20, file))
+        });
+    match result {
+        Ok(()) => std::ptr::null_mut(),
+        Err(e) => jstr(&mut env, &e),
+    }
+}

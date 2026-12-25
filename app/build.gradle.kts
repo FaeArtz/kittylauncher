@@ -34,13 +34,21 @@ android {
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 
+// proot (C, Termux) nur bauen, wenn es fehlt; scripts/fetch-proot.sh neu laufen lassen nach Patch-Änderungen.
+val buildProot by tasks.registering(Exec::class) {
+    workingDir = rootProject.projectDir
+    commandLine("bash", "scripts/fetch-proot.sh")
+    onlyIf { !rootProject.file("app/src/main/jniLibs/arm64-v8a/libproot.so").exists() }
+}
+
 // Rust-Kern vor jedem Build bauen, damit die APK nie eine alte .so mitnimmt.
 val buildNative by tasks.registering(Exec::class) {
     val profile = if (gradle.startParameter.taskNames.any { it.contains("Release", true) }) "release" else "debug"
     workingDir = rootProject.projectDir
     commandLine("bash", "scripts/build-native.sh", profile)
 }
-tasks.named("preBuild") { dependsOn(buildNative) }
+buildNative { mustRunAfter(buildProot) }
+tasks.named("preBuild") { dependsOn(buildProot, buildNative) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

@@ -86,7 +86,10 @@ impl<R: Read> Read for Counting<R> {
 pub fn extract(tarball: &Path, dest: &Path, progress: &mut dyn Progress) -> Result<u64, Error> {
     fs::create_dir_all(dest)?;
     let counting = Rc::new(Cell::new(0u64));
-    let file = Counting { inner: BufReader::with_capacity(1 << 16, File::open(tarball)?), count: counting.clone() };
+    let file = Counting {
+        inner: BufReader::with_capacity(1 << 16, File::open(tarball)?),
+        count: counting.clone(),
+    };
     let mut archive = tar::Archive::new(flate2::read::GzDecoder::new(file));
     let mut entries = 0u64;
     // Hardlinks auf Dateien, die später im Archiv kommen, gibt es in GNU-tar nicht: das Ziel steht immer davor.
@@ -108,12 +111,16 @@ pub fn extract(tarball: &Path, dest: &Path, progress: &mut dyn Progress) -> Resu
                 fs::set_permissions(&target, fs::Permissions::from_mode(mode | 0o700))?;
             }
             tar::EntryType::Symlink => {
-                let link = entry.link_name()?.ok_or_else(|| io::Error::other("Symlink ohne Ziel"))?;
+                let link = entry
+                    .link_name()?
+                    .ok_or_else(|| io::Error::other("Symlink ohne Ziel"))?;
                 let _ = fs::remove_file(&target);
                 symlink(link, &target)?;
             }
             tar::EntryType::Link => {
-                let link = entry.link_name()?.ok_or_else(|| io::Error::other("Hardlink ohne Ziel"))?;
+                let link = entry
+                    .link_name()?
+                    .ok_or_else(|| io::Error::other("Hardlink ohne Ziel"))?;
                 let source = dest.join(relative(&link)?);
                 if source.is_file() {
                     let _ = fs::remove_file(&target);
@@ -196,7 +203,10 @@ mod tests {
         assert_eq!(fs::read(&rbash).unwrap(), b"#!bash");
         assert_eq!(fs::metadata(&rbash).unwrap().permissions().mode() & 0o777, 0o755);
         // mode 000 wird für uns les-/schreibbar
-        assert_eq!(fs::metadata(root.join("etc/shadow")).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            fs::metadata(root.join("etc/shadow")).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
         assert!(!root.join("dev").exists());
         assert!(!root.join("boot").exists());
         assert!(!root.join("usr/lib/modules").exists());

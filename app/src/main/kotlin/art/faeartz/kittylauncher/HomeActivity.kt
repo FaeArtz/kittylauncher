@@ -30,6 +30,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import art.faeartz.kittylauncher.terminal.TerminalActivity
 import art.faeartz.kittylauncher.ui.Palette
 import kotlinx.coroutines.delay
 import java.time.LocalDateTime
@@ -46,7 +47,8 @@ class HomeActivity : ComponentActivity() {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         return packageManager.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
             .filter { it.activityInfo.packageName != packageName }
-            .map { AppEntry(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.name) }
+            .map { AppEntry(it.loadLabel(packageManager).toString(), it.activityInfo.packageName, it.activityInfo.name) } +
+            AppEntry("Terminal", packageName, TerminalActivity::class.java.name)
     }
 
     private fun launch(app: AppEntry) {

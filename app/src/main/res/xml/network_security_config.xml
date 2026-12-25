@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Arch-ARM-Mirrors haben meist kein gültiges HTTPS. Erlaubt nur dort HTTP;
+     das Image wird danach per GPG-Signatur geprüft (native verify.rs). -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="false" />
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="true">archlinuxarm.org</domain>
+    </domain-config>
+</network-security-config>

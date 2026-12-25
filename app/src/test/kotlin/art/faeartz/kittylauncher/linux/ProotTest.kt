@@ -1,0 +1,45 @@
+package art.faeartz.kittylauncher.linux
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+class ProotTest {
+    private val p = Proot(File("/data/app/lib/arm64"), File("/data/user/0/k/files"), timeZone = "Europe/Berlin")
+
+    @Test fun startetProotAusNativeDirMitRootfs() {
+        val a = p.shellArgv()
+        assertEquals("/data/app/lib/arm64/libproot.so", a[0])
+        val r = a.indexOf("-r")
+        assertEquals("/data/user/0/k/files/arch", a[r + 1])
+        assertEquals(listOf("/bin/bash", "-l"), a.takeLast(2))
+    }
+
+    @Test fun gastUmgebungIstSauber() {
+        val a = p.shellArgv()
+        val envStart = a.indexOf("-i") + 1
+        val env = a.subList(envStart, a.size - 2)
+        assertTrue(env.all { '=' in it })
+        assertTrue("TZ=Europe/Berlin" in env)
+        assertTrue("TERM=xterm-256color" in env)
+    }
+
+    @Test fun bindsHabenHostUndGast() {
+        val a = p.argv(listOf("true"))
+        val binds = a.indices.filter { a[it] == "-b" }.map { a[it + 1] }
+        assertTrue("/data/user/0/k/files/tmp:/tmp" in binds)
+        assertTrue("/data/user/0/k/files/sys:/sys" in binds)
+        assertTrue("/proc" in binds)
+    }
+
+    @Test fun hostEnvZeigtAufLoader() {
+        assertEquals("/data/app/lib/arm64/libproot-loader.so", p.hostEnv()["PROOT_LOADER"])
+        assertEquals("/data/app/lib/arm64", p.hostEnv()["LD_LIBRARY_PATH"])
+    }
+
+    @Test fun killOnExitAbschaltbar() {
+        assertTrue("--kill-on-exit" in p.argv(listOf("x")))
+        assertTrue("--kill-on-exit" !in p.argv(listOf("x"), killOnExit = false))
+    }
+}

@@ -1,27 +1,15 @@
 //! Native Kern von kittylauncher. Hier landen nach und nach Compositor,
-//! Terminal und OWL-Parser; Kotlin redet nur über die JNI-Funktionen unten.
+//! Terminal und OWL-Parser; Kotlin redet nur über die JNI-Funktionen in bridge.rs.
 
+mod bridge;
 pub mod pty;
 pub mod rootfs;
-
-use jni::JNIEnv;
-use jni::objects::JClass;
-use jni::sys::jstring;
+pub mod term;
+pub mod verify;
 
 /// Versionszeile, die der Launcher anzeigt; prüft gleichzeitig, dass die .so geladen ist.
 pub fn version_line() -> String {
     format!("kitty-core {} ({})", env!("CARGO_PKG_VERSION"), std::env::consts::ARCH)
-}
-
-#[unsafe(no_mangle)]
-pub extern "system" fn Java_art_faeartz_kittylauncher_Native_version<'l>(
-    env: JNIEnv<'l>,
-    _class: JClass<'l>,
-) -> jstring {
-    match env.new_string(version_line()) {
-        Ok(s) => s.into_raw(),
-        Err(_) => std::ptr::null_mut(),
-    }
 }
 
 #[cfg(test)]
