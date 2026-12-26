@@ -51,6 +51,13 @@ object Native {
     /** Android-Zwischenablage → Linux-Apps (beim Einfügen). */
     @JvmStatic external fun waylandClipboard(text: String)
 
+    // ---- Ton (kitty-sound, über src/sound.rs) ----
+    /** PulseAudio-Server auf [socket]; [host] bekommt audible(Boolean). */
+    @JvmStatic external fun soundStart(socket: String, host: Any): Boolean
+    /** Wartet auf den Ton-Thread, nicht im Hauptthread rufen. */
+    @JvmStatic external fun soundStop()
+    @JvmStatic external fun soundSilence(on: Boolean)
+
     // ---- OWL-Widgets (kitty-owl, über src/owl.rs): JSON rein und raus, nur vom owl-Thread ----
     @JvmStatic external fun owl(op: String, id: Long, arg: String): String
     /** Ein Bild eines Canvas als Bytes, siehe owl/Drawing.kt; derselbe Thread wie [owl]. */

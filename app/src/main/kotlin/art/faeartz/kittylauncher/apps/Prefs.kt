@@ -90,6 +90,9 @@ class Prefs(context: Context) {
     /** Linux-Fenster auf dem Grafikchip rechnen (nur Adreno, siehe linux/Gpu.kt). */
     var gpu by mutableStateOf(sp.getBoolean("gpu", false)); private set
     fun chooseGpu(on: Boolean) { gpu = on; sp.edit().putBoolean("gpu", on).apply() }
+    /** Ton aus Linux auf dem Handy (sound/LinuxSound.kt). */
+    var sound by mutableStateOf(sp.getBoolean("sound", true)); private set
+    fun chooseSound(on: Boolean) { sound = on; sp.edit().putBoolean("sound", on).apply() }
     /** Schriftgröße im Terminal (sp). */
     var termFont: Float
         get() = sp.getFloat("termFont", art.faeartz.kittylauncher.terminal.TermFont.DEFAULT)

@@ -51,6 +51,8 @@ Arch Linux ARM runs in proot, so no root and no unlocked bootloader. The setup a
 user) and which packages you want, nothing is preselected. There is a terminal with Nerd Font icons, and every Linux
 window gets its own card in Android's recent apps. One finger is the mouse, two or more reach the app as fingers, so you
 can pinch.
+Sound from Linux apps comes out of your phone's speaker or headphones, and goes quiet when you take a call or start music
+somewhere else. Linux doesn't get the microphone. Programs that only know ALSA need `pacman -S pulseaudio-alsa` first.
 There is also an experimental switch for running 3D on the [graphics chip](#which-graphics-chips).
 
 Inside Linux, the `purr` command talks to the phone: battery, notifications, clipboard, files, location, calendar and more.

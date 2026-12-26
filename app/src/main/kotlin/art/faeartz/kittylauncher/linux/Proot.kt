@@ -58,6 +58,9 @@ class Proot(
     val runtimeDir = File(filesDir, "xdg")
     val waylandSocket = File(runtimeDir, "wayland-0")
 
+    /** Hier wartet der Ton-Server (kitty-sound), an der Stelle, wo PulseAudio seinen Socket hätte. */
+    val soundSocket = File(runtimeDir, "pulse/native")
+
     val installed: Boolean get() = File(rootfs, INSTALLED_MARKER).isFile
 
     /** Eigener Benutzer aus dem Setup, null = root. Terminal, Apps und Widget-Befehle laufen dann als er. */
@@ -175,6 +178,8 @@ class Proot(
         "MOZ_ENABLE_WAYLAND=1",
         "ELECTRON_OZONE_PLATFORM_HINT=wayland",
         "LIBGL_ALWAYS_SOFTWARE=1",
+        // Ausdrücklich, sonst sucht libpulse nach einem eigenen Server und will einen starten
+        "PULSE_SERVER=unix:$guestRuntimeDir/pulse/native",
         // Agents und Node-Tools wollen sich selbst aktualisieren; unter proot geht das schief, pacman/npm machen das
         "DISABLE_AUTOUPDATER=1",
         "OPENCODE_DISABLE_AUTOUPDATE=1",
@@ -231,7 +236,7 @@ class Proot(
         const val USER_FILE = "var/lib/kittylauncher/user"
         /** Bleibt bei `su -l` stehen: ohne sie finden Apps den Compositor nicht. */
         const val KEEP_ENV = "LANG,TZ,COLORTERM,XDG_RUNTIME_DIR,WAYLAND_DISPLAY,XDG_SESSION_TYPE,GDK_BACKEND,QT_QPA_PLATFORM," +
-            "SDL_VIDEODRIVER,MOZ_ENABLE_WAYLAND,ELECTRON_OZONE_PLATFORM_HINT,LIBGL_ALWAYS_SOFTWARE,DISABLE_AUTOUPDATER,OPENCODE_DISABLE_AUTOUPDATE," +
+            "SDL_VIDEODRIVER,MOZ_ENABLE_WAYLAND,ELECTRON_OZONE_PLATFORM_HINT,LIBGL_ALWAYS_SOFTWARE,PULSE_SERVER,DISABLE_AUTOUPDATER,OPENCODE_DISABLE_AUTOUPDATE," +
             "VK_DRIVER_FILES,MESA_LOADER_DRIVER_OVERRIDE,MESA_VK_WSI_DEBUG"
 
         fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"

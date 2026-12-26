@@ -12,6 +12,7 @@ kittylauncher itself is MIT, see [LICENSE](LICENSE). It builds on and ships thes
 | [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) | MIT/X11 | compiled keymaps in `native/crates/kitty-compositor/xkb` |
 | [alacritty_terminal](https://github.com/alacritty/alacritty) | Apache-2.0 | terminal emulation |
 | [Smithay](https://github.com/Smithay/smithay) | MIT | Wayland compositor |
+| [pulseaudio-rs](https://github.com/colinmarc/pulseaudio-rs), (c) Colin Marc | MIT | PulseAudio protocol, for sound from Linux |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with ggml | MIT | offline speech recognition, `libkitty_speech*.so` (`native/speech`) |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts), symbols only | MIT and OFL-1.1, the icon sets have their own licenses (see their license audit) | `assets/fonts`, icons in the terminal |
 | [Mesa](https://mesa3d.org) (Turnip), patched with `patches/mesa` | MIT | `assets/gpu`, Vulkan driver for Linux windows, not in the F-Droid version |

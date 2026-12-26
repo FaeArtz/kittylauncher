@@ -10,6 +10,7 @@ The short version is in the [README](../README.md).
 | Core: rootfs extractor, signature check, PTY, terminal (alacritty_terminal) | Rust, via JNI | `native/crates/kitty-core` |
 | proot (Termux) + 3 bugfix patches from Omalauncher | C | `scripts/fetch-proot.sh`, `patches/proot` |
 | Wayland compositor (Smithay, copies frames into the Android surface on the CPU) | Rust | `native/crates/kitty-compositor` |
+| Sound from Linux: PulseAudio server, mixer, AAudio output | Rust | `native/crates/kitty-sound`, audio focus in `sound/` |
 | libxkbcommon, static, data path compiled in | C | `scripts/fetch-xkbcommon.sh` |
 | Offline speech recognition (whisper.cpp) | C++ | `native/speech`, `scripts/fetch-whisper.sh` |
 | Graphics driver for Linux windows (Mesa Turnip with kgsl, optional) | C++ | `scripts/build-turnip.sh`, `patches/mesa`, `native/gpu` |
@@ -94,6 +95,22 @@ only stays on if `kitty-gpu-check` finds the chip.
 Same path on a PC: patch the device type in RADV like `patches/mesa/0001` does for Turnip, point `VK_DRIVER_FILES` at it and
 start a client against the headless compositor with `LIBGL_ALWAYS_SOFTWARE=1 MESA_LOADER_DRIVER_OVERRIDE=zink
 MESA_VK_WSI_DEBUG=sw,noshm`.
+
+## Sound
+
+`kitty-sound` speaks the PulseAudio protocol on `$XDG_RUNTIME_DIR/pulse/native`, so programs in Linux only need libpulse,
+which comes with their packages. It mixes everything to 48 kHz stereo and closes the output 3 seconds after the last sound.
+There is no source to record from. When another app takes the audio focus, Linux keeps running but is muted, and the
+notification gets a "Sound on" button.
+
+Try it on a PC, it writes what it hears to a file instead of playing it:
+
+    cargo run --example headless -p kitty-sound -- /tmp/k/pulse 10 /tmp/k/out.f32
+    PULSE_SERVER=unix:/tmp/k/pulse paplay some.wav
+
+In an emulator (`adb root`) the same works with the real output, through
+`adb forward tcp:4777 localfilesystem:/data/data/art.faeartz.kittylauncher/files/xdg/pulse/native` and
+`PULSE_SERVER=tcp:127.0.0.1:4777`.
 
 ## Package selection
 

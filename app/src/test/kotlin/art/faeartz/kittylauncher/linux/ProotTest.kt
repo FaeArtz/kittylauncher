@@ -40,6 +40,13 @@ class ProotTest {
         assertTrue("XDG_RUNTIME_DIR=/run/user/0" in env)
     }
 
+    /** Der Socket liegt im eingebundenen Ordner, und die Variable übersteht den Wechsel zum eigenen Benutzer. */
+    @Test fun tonFindetDenServer() {
+        assertEquals("/data/user/0/k/files/xdg/pulse/native", p.soundSocket.path)
+        assertTrue("PULSE_SERVER=unix:/run/user/0/pulse/native" in p.guestEnv())
+        assertTrue("PULSE_SERVER" in Proot.KEEP_ENV.split(","))
+    }
+
     @Test fun hostEnvZeigtAufLoader() {
         assertEquals("/data/app/lib/arm64/libproot-loader.so", p.hostEnv()["PROOT_LOADER"])
         assertEquals("/data/app/lib/arm64", p.hostEnv()["LD_LIBRARY_PATH"])

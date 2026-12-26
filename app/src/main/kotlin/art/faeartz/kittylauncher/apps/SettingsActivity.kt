@@ -115,7 +115,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             SettingsPage.AGENT -> p.agent?.label ?: "ask every time"
             SettingsPage.MICROPHONE -> if (p.voiceEngine == Voice.OFFLINE) "offline (whisper)" else "from your phone"
             SettingsPage.KEYBOARD -> (if (p.layout == "de") "german" else "english (us)") + if (p.shortcuts) " · shortcuts on" else " · shortcuts off"
-            SettingsPage.LINUX -> if (!app.proot.installed) "not set up yet" else if (gpuPossible(app)) "packages · graphics chip ${if (p.gpu) "on" else "off"}" else "packages"
+            SettingsPage.LINUX -> if (!app.proot.installed) "not set up yet" else "packages · sound ${if (p.sound) "on" else "off"}" + if (gpuPossible(app)) " · graphics chip ${if (p.gpu) "on" else "off"}" else ""
             SettingsPage.TERMUX -> if (!app.termux.installed) "not installed" else if (app.termux.permitted) "connected" else "permission missing"
             SettingsPage.FILES -> if (app.handy.questions.isNotEmpty()) "files are missing: delete or bring back?" else when (app.handy.mode) {
                 art.faeartz.kittylauncher.files.StorageMode.OFF -> "off"
@@ -203,6 +203,8 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 Text("arch linux runs inside the launcher, without root. the setup asks before it downloads anything.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp))
                 OutlineButton("set up linux") { app.apps.launch(this, LaunchItem.Terminal) }
             } else {
+                Section("sound")
+                Toggle("sound from linux apps", "through your phone's speaker or headphones. linux doesn't get the microphone", p.sound) { p.chooseSound(it); app.sound.apply() }
                 if (gpuPossible(app)) { Section("graphics"); GpuSection(app) }
                 Section("packages")
                 LinuxPackages(app)

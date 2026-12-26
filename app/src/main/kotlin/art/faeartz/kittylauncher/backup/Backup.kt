@@ -126,7 +126,7 @@ object Fields {
             "voiceLanguage" to Type.TEXT, "voiceSend" to Type.BOOL, "directTouch" to Type.SET, "termFont" to Type.NUMBER,
             "ownTheme" to Type.TEXT, "deepBlack" to Type.BOOL, "corners" to Type.TEXT, "tileOpacity" to Type.TEXT, "clock12" to Type.BOOL,
             "clockSeconds" to Type.BOOL, "columns" to Type.TEXT, "favoriteNames" to Type.BOOL, "swipeDown" to Type.BOOL, "hidden" to Type.SET,
-            "collapsed" to Type.SET, "groups" to Type.SET,
+            "collapsed" to Type.SET, "groups" to Type.SET, "sound" to Type.BOOL,
         ),
         "owl" to mapOf("placements" to Type.TEXT),
         "updates" to mapOf("auto" to Type.BOOL),

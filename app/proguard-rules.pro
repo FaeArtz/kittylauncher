@@ -10,3 +10,4 @@
 }
 # Spracherkennung ohne Netz (native/speech/jni.cpp)
 -keep class art.faeartz.kittylauncher.voice.WhisperLib { native <methods>; }
+-keepclassmembers class art.faeartz.kittylauncher.sound.LinuxSound { void audible(boolean); }

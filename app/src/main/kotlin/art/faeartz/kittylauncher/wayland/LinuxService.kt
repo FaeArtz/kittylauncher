@@ -31,34 +31,25 @@ class LinuxService : Service() {
     override fun onCreate() {
         super.onCreate()
         channels(this)
-        val open = PendingIntent.getActivity(
-            this, 0, Intent(this, TerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
-        )
-        val stop = PendingIntent.getService(this, 1, Intent(this, LinuxService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
-        val n: Notification = NotificationCompat.Builder(this, CHANNEL_SERVICE)
-            .setSmallIcon(R.drawable.ic_kitty)
-            .setContentTitle("Linux is running")
-            .setContentText("Arch Linux ARM and Wayland are active")
-            .setContentIntent(open)
-            .addAction(0, "Stop", stop)
-            .setOngoing(true)
-            .build()
         ServiceCompat.startForeground(
-            this, NOTIFY_ID, n,
+            this, NOTIFY_ID, notification(this, muted = false),
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
         startCompositor()
         (application as KittyApp).proot.liveProc.start()
         (application as KittyApp).handy.startLoop()
+        (application as KittyApp).sound.linuxRuns(true)
     }
 
     override fun onDestroy() {
         (application as KittyApp).proot.liveProc.stop()
         (application as KittyApp).handy.stopLoop()
+        (application as KittyApp).sound.linuxRuns(false)
         super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SOUND) (application as KittyApp).sound.resume()
         if (intent?.action == ACTION_STOP) {
             // Alles Linux beenden: der Prozess geht mit, auch der Compositor-Thread.
             stopSelf()
@@ -101,6 +92,29 @@ class LinuxService : Service() {
         const val CHANNEL_WINDOWS = "windows"
         private const val NOTIFY_ID = 1
         private const val ACTION_STOP = "stop"
+        private const val ACTION_SOUND = "sound"
+
+        private fun notification(context: Context, muted: Boolean): Notification {
+            val open = PendingIntent.getActivity(
+                context, 0, Intent(context, TerminalActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE,
+            )
+            fun action(id: Int, name: String) =
+                PendingIntent.getService(context, id, Intent(context, LinuxService::class.java).setAction(name), PendingIntent.FLAG_IMMUTABLE)
+            return NotificationCompat.Builder(context, CHANNEL_SERVICE)
+                .setSmallIcon(R.drawable.ic_kitty)
+                .setContentTitle("Linux is running")
+                .setContentText(if (muted) "Its sound is off, another app is playing or your headphones are gone" else "Arch Linux ARM and Wayland are active")
+                .setContentIntent(open)
+                .apply { if (muted) addAction(0, "Sound on", action(2, ACTION_SOUND)) }
+                .addAction(0, "Stop", action(1, ACTION_STOP))
+                .setOngoing(true)
+                .build()
+        }
+
+        /** Linux ist still, weil das Handy den Ton jemand anderem gegeben hat: mit Knopf zum Zurückholen. */
+        fun showMuted(context: Context, muted: Boolean) {
+            context.getSystemService(NotificationManager::class.java).notify(NOTIFY_ID, notification(context, muted))
+        }
 
         /** Wayland-Skalierung aus der Android-Dichte: Flip5 (2,625) → 2. */
         fun scaleFor(density: Float): Int = (density * 0.8f).roundToInt().coerceIn(1, 4)

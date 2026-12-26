@@ -125,6 +125,7 @@ class LinuxWindowActivity : art.faeartz.kittylauncher.keys.KittyActivity(), Surf
         val cm = getSystemService(android.content.ClipboardManager::class.java)
         if (hasFocus) {
             Native.waylandFocus(id)
+            app.sound.resume()
             app.wayland.pushClipboard()
             cm?.addPrimaryClipChangedListener(clipListener)
         } else {

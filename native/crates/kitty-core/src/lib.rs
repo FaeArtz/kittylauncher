@@ -6,6 +6,7 @@ pub mod owl;
 mod pets;
 pub mod pty;
 pub mod rootfs;
+mod sound;
 pub mod term;
 pub mod verify;
 mod wayland;
