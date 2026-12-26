@@ -14,10 +14,10 @@ import re
 import sys
 
 GROUPS = [
-    ("schrift", "fonts", "linux window apps need at least one font", [
+    ("schrift", "fonts", "linux window apps need a text font, emoji show as boxes without the emoji font", [
         ("ttf-dejavu", "DejaVu, the usual base font"),
         ("ttf-ubuntu-font-family", "Ubuntu font"),
-        ("noto-fonts-emoji", "color emoji"),
+        ("noto-fonts-emoji", "color emoji, goes with a text font"),
     ]),
     ("terminal", "terminal windows", "terminals in their own window (next to the built-in one), they need a font", [
         ("foot", "small and fast"),

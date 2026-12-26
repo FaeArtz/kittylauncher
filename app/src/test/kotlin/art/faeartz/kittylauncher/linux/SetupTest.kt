@@ -32,6 +32,15 @@ class SetupTest {
         assertTrue(g.flatMap { it.packages }.all { it.mb > 0 })
     }
 
+    @Test fun schriftenFuerFenster() {
+        val names = Packages.parse(File("src/main/assets/packages.json").readText()).flatMap { it.packages }.map { it.name }
+        assertTrue("noto-fonts-emoji" in Packages.BASE_FONTS)
+        assertTrue(names.containsAll(Packages.BASE_FONTS))
+        assertTrue(Packages.isTextFont("DejaVuSans.ttf"))
+        assertFalse(Packages.isTextFont("NotoColorEmoji.ttf"))
+        assertFalse(Packages.isTextFont("fonts.dir"))
+    }
+
     @Test fun aurHelferZiehenBaugruppeMit() {
         assertEquals(setOf("yay", "base-devel", "git"), Packages.withNeeds(setOf("yay"), groups))
         assertEquals(setOf("base-devel", "git"), Packages.pulledIn(setOf("yay"), groups))

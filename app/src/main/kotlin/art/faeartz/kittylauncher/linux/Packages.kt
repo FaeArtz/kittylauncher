@@ -16,6 +16,14 @@ object Packages {
     /** Was yay/paru zum Bauen brauchen; kommt automatisch mit und steht in der Auswahl als "kommt mit". */
     val AUR_NEEDS = listOf("base-devel", "git")
 
+    /** Fehlt beim Start eines Fensters jede Schrift, werden diese angeboten: eine für Text, eine für Emojis. */
+    val BASE_FONTS = listOf("ttf-dejavu", "noto-fonts-emoji")
+
+    private val FONT_FILE = Regex("""\.(ttf|otf|ttc|pcf|pcf\.gz|pfb|woff2?)$""", RegexOption.IGNORE_CASE)
+
+    /** Eine Schrift mit Buchstaben. Die Emoji-Schrift allein reicht nicht, damit wäre jeder Text ein Kästchen. */
+    fun isTextFont(file: String): Boolean = FONT_FILE.containsMatchIn(file) && !file.contains("emoji", ignoreCase = true)
+
     fun parse(json: String): List<PackageGroup> {
         val groups = JSONObject(json).getJSONArray("groups")
         return (0 until groups.length()).map { i ->

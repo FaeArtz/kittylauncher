@@ -3,7 +3,7 @@
   {
    "id": "schrift",
    "title": "fonts",
-   "note": "linux window apps need at least one font",
+   "note": "linux window apps need a text font, emoji show as boxes without the emoji font",
    "packages": [
     {
      "name": "ttf-dejavu",
@@ -17,7 +17,7 @@
     },
     {
      "name": "noto-fonts-emoji",
-     "description": "color emoji",
+     "description": "color emoji, goes with a text font",
      "mb": 11
     }
    ]

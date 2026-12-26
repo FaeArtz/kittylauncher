@@ -57,7 +57,6 @@ class AppRepository(private val context: Context) {
          * gehen ohne laufenden Server nicht. Andere Terminals (kitty, konsole …) bleiben drin.
          */
         val HIDDEN_LINUX_APPS = setOf("foot", "footclient", "foot-server")
-        private val FONT_FILE = Regex("""\.(ttf|otf|ttc|pcf|pcf\.gz|pfb|woff2?)$""", RegexOption.IGNORE_CASE)
     }
 
     /** .desktop aus dem System und aus ~/.local; die Nutzerdatei gewinnt bei gleicher ID. */
@@ -168,7 +167,7 @@ class AppRepository(private val context: Context) {
             val name = art.faeartz.kittylauncher.agent.Shell.quote(entry.name)
             from.startActivity(TerminalActivity.intent(from, null, "font", rootCommand =
                 "echo \"→ \"$name\" needs a font, there is none in Arch yet.\"; " +
-                    "pacman -Syu --needed ttf-dejavu && echo \"→ done, tap \"$name\" again\""))
+                    "pacman -Syu --needed ${art.faeartz.kittylauncher.linux.Packages.BASE_FONTS.joinToString(" ")} && echo \"→ done, tap \"$name\" again\""))
             return
         }
         // Compositor muss laufen, bevor das Programm seinen Socket sucht
@@ -197,9 +196,9 @@ class AppRepository(private val context: Context) {
         android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
     }
 
-    /** Irgendeine Schriftdatei, die fontconfig findet. */
+    /** Irgendeine Schriftdatei mit Buchstaben, die fontconfig findet. */
     fun hasFonts(): Boolean = File(app.proot.rootfs, "usr/share/fonts").walkTopDown().maxDepth(4)
-        .any { it.isFile && FONT_FILE.containsMatchIn(it.name) }
+        .any { it.isFile && art.faeartz.kittylauncher.linux.Packages.isTextFont(it.name) }
 
     fun agentInstalled(agent: Agent): Boolean =
         listOf("/usr/bin/", "/usr/local/bin/", "${app.proot.home}/.local/bin/").any {
