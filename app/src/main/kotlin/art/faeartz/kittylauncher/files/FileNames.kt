@@ -26,6 +26,16 @@ object FileNames {
         return File(dir, "$base ($i)$ext")
     }
 
+    /**
+     * Warum Android [name] nicht so speichert (es würde ihn still ändern), sonst null. [siblings]: was schon im
+     * Ordner liegt; der Handy-Speicher unterscheidet Groß und Klein nicht.
+     */
+    fun androidProblem(name: String, siblings: Collection<String>): String? {
+        if (name.any { it in "\"*:<>?\\|" || it < ' ' || it == '\u007f' }) return "android erlaubt das zeichen im namen nicht (\" * : < > ? \\ |)"
+        val twin = siblings.firstOrNull { it != name && it.equals(name, ignoreCase = true) } ?: return null
+        return "unterscheidet sich nur in groß/klein von $twin, das geht auf dem handy nicht"
+    }
+
     /** Geteilter Text oder Link wird zu shared-20261226-0412.txt. */
     fun sharedText(now: LocalDateTime = LocalDateTime.now()): String =
         "shared-" + now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss")) + ".txt"

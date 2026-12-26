@@ -109,6 +109,7 @@ class HandyFiles(private val app: KittyApp) {
                     }.getOrElse { parts += "$name: ${it.message}"; null } ?: continue
                     stFile.writeText(state.encode())
                     errors += r.errors.size
+                    r.errors.firstOrNull()?.let { parts += "$name/$it" + if (r.errors.size > 1) " (und ${r.errors.size - 1} weitere)" else "" }
                     val moved = r.down + r.up + r.deletedLocal + r.deletedRemote
                     if (r.guarded) parts += "$name: viele dateien fehlen auf einer seite, nichts gelöscht (prüfen!)"
                     else if (r.conflicts.isNotEmpty()) parts += "$name: ${r.conflicts.size} konflikt(e), handy-version liegt als \"(vom handy)\" daneben"

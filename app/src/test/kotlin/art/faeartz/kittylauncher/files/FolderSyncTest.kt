@@ -25,9 +25,12 @@ private class DirRemote(val root: File) : FolderSync.Remote {
     }
     override fun read(path: String, dest: File) { File(root, path).copyTo(dest, overwrite = true) }
     override fun write(path: String, src: File): Meta {
-        val f = File(root, path); src.copyTo(f, overwrite = true); f.setLastModified(clock); clock += 1000
+        val f = File(root, path); if (!f.parentFile!!.isDirectory) error("ordner fehlt"); src.copyTo(f, overwrite = true); f.setLastModified(clock); clock += 1000
         return Meta(false, f.length(), f.lastModified())
     }
+    /** Läuft vor dem Löschen: hier kann ein Test dazwischenfunken wie eine andere App. */
+    var beforeStat: () -> Unit = {}
+    override fun stat(path: String): Meta? { beforeStat(); return File(root, path).takeIf { it.isFile }?.let { Meta(false, it.length(), it.lastModified()) } }
     override fun mkdir(path: String) { File(root, path).mkdirs() }
     override fun delete(path: String) { if (!File(root, path).deleteRecursively()) error("weg") }
 }
@@ -164,5 +167,76 @@ class FolderSyncTest {
         sync()
         assertEquals("a", read(phone, "a.txt"))
         assertTrue(Files.isSymbolicLink(File(local, "a.txt").toPath()))
+    }
+
+    // ---------- geändert auf der einen, gelöscht auf der anderen Seite (Fund vom P30-Test) ----------
+
+    @Test fun inLinuxGeaendertAufDemHandyGeloescht() {
+        put(phone, "a.txt", "alt"); put(phone, "b.txt", "b"); sync()
+        put(local, "a.txt", "neue fassung")
+        File(phone, "a.txt").delete()
+        val r = sync()
+        assertEquals("neue fassung", read(local, "a.txt"))
+        assertEquals("neue fassung", read(phone, "a.txt"))
+        assertEquals(0, r.deletedLocal)
+        assertEquals(0, sync().let { it.up + it.down + it.deletedLocal + it.deletedRemote })
+    }
+
+    @Test fun aufDemHandyGeaendertInLinuxGeloescht() {
+        put(phone, "a.txt", "alt"); put(phone, "b.txt", "b"); sync()
+        put(phone, "a.txt", "neue fassung")
+        File(local, "a.txt").delete()
+        val r = sync()
+        assertEquals("neue fassung", read(local, "a.txt"))
+        assertEquals("neue fassung", read(phone, "a.txt"))
+        assertEquals(0, r.deletedRemote)
+    }
+
+    @Test fun geaendertesImGeloeschtenOrdner() {
+        put(phone, "x/y/a.txt", "alt"); put(phone, "x/y/weg.txt", "w"); put(phone, "c.txt", "c"); sync()
+        File(phone, "x").deleteRecursively()
+        put(local, "x/y/a.txt", "neue fassung"); put(local, "x/y/neu.txt", "neu")
+        val r = sync()
+        assertTrue(r.errors.toString(), r.errors.isEmpty())
+        assertEquals("neue fassung", read(phone, "x/y/a.txt"))
+        assertEquals("neu", read(phone, "x/y/neu.txt"))
+        // was unverändert war, ist wirklich gelöscht
+        assertFalse(File(local, "x/y/weg.txt").exists())
+        // und andersherum
+        File(local, "x").deleteRecursively()
+        put(phone, "x/y/a.txt", "vom handy")
+        val r2 = sync()
+        assertTrue(r2.errors.toString(), r2.errors.isEmpty())
+        assertEquals("vom handy", read(local, "x/y/a.txt"))
+        assertFalse(File(phone, "x/y/neu.txt").exists())
+        assertEquals(0, sync().let { it.up + it.down + it.deletedLocal + it.deletedRemote })
+    }
+
+    /** Eine andere App schreibt die Datei, während der Durchlauf schon läuft. */
+    @Test fun aenderungWaehrendDesDurchlaufs() {
+        put(phone, "a.txt", "alt"); put(phone, "b.txt", "b"); sync()
+        File(local, "a.txt").delete()
+        remote.beforeStat = { put(phone, "a.txt", "gerade geschrieben") }
+        assertEquals(0, sync().deletedRemote)
+        remote.beforeStat = {}
+        assertEquals("gerade geschrieben", read(phone, "a.txt"))
+        sync()
+        assertEquals("gerade geschrieben", read(local, "a.txt"))
+    }
+
+    @Test fun geaenderteZaehlenNichtAlsLoeschung() {
+        for (i in 1..12) put(phone, "f$i.txt", "$i")
+        sync()
+        // 11 von 12 fehlen auf dem Handy, sind in Linux aber alle neu geschrieben: nichts zu löschen, nichts zu bremsen
+        for (i in 1..11) { File(phone, "f$i.txt").delete(); put(local, "f$i.txt", "neu $i") }
+        val r = sync()
+        assertFalse(r.guarded)
+        assertEquals(12, phone.list()!!.size)
+    }
+
+    @Test fun namenDieAndroidNichtKann() {
+        for (n in listOf("a:b.txt", "was?.txt", "q\"uo.txt", "te\\st", "a*b", "a<b", "a>b", "a|b", "tab\t.txt")) assertTrue(n, FileNames.androidProblem(n, emptyList()) != null)
+        assertEquals(null, FileNames.androidProblem("Bild (2) äöü 'x'.jpg", listOf("bild.jpg")))
+        assertTrue(FileNames.androidProblem("A.txt", listOf("a.txt")) != null)
     }
 }

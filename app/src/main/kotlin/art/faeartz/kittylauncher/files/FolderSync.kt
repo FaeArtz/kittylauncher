@@ -11,7 +11,8 @@ import java.io.File
  * - nur eine Seite geändert → auf die andere kopieren
  * - beide geändert → Linux-Version bleibt unter dem Namen, die Handy-Version kommt als
  *   "name (vom handy).ext" daneben, nichts geht verloren
- * - beim letzten Mal da, jetzt auf einer Seite weg → auf der anderen löschen
+ * - beim letzten Mal da, jetzt auf einer Seite weg → auf der anderen löschen, aber nur, wenn sie dort seither
+ *   unverändert ist. Sonst gewinnt die Änderung: die Datei (und ihr Ordner) kommt auf die andere Seite zurück
  * - zum ersten Mal auf einer Seite → auf die andere kopieren
  * - fehlt die Linux-Kopie ganz (Linux neu installiert, Modus gewechselt), gilt das nie als Löschen: der alte
  *   Stand wird vergessen und alles neu geholt
@@ -27,6 +28,8 @@ class FolderSync(private val local: File, private val remote: Remote, private va
         fun read(path: String, dest: File)
         /** Schreibt [src] nach [path] (Ordner darüber gibt es schon) und gibt den neuen Stand zurück. */
         fun write(path: String, src: File): Meta
+        /** Stand jetzt (nicht vom Auflisten); null = nicht zu ermitteln. */
+        fun stat(path: String): Meta?
         fun mkdir(path: String)
         fun delete(path: String)
     }
@@ -89,9 +92,22 @@ class FolderSync(private val local: File, private val remote: Remote, private va
         val conflicts = ArrayList<String>(); val errors = ArrayList<String>()
         val deleteLocal = ArrayList<String>(); val deleteRemote = ArrayList<String>()
 
+        // Nur auf einer Seite da und dort neu oder seit dem letzten Mal geändert: bleibt, samt den Ordnern darüber
+        fun alive(side: Map<String, Meta>, other: Map<String, Meta>, last: (Pair<Meta, Meta>) -> Meta): Set<String> {
+            val out = HashSet<String>()
+            for ((p, m) in side) {
+                if (p in other || old[p]?.let { same(m, last(it)) } == true) continue
+                var q = p
+                while (out.add(q) && '/' in q) q = q.substringBeforeLast('/')
+            }
+            return out
+        }
+        val aliveLocal = alive(loc, rem) { it.first }
+        val aliveRemote = alive(rem, loc) { it.second }
+
         // Löschungen erst sammeln, dann prüfen, ob es zu viele sind
-        val goneRemote = old.keys.filter { it in loc && it !in rem }   // auf dem Handy gelöscht → in Linux löschen
-        val goneLocal = old.keys.filter { it in rem && it !in loc }    // in Linux gelöscht → auf dem Handy löschen
+        val goneRemote = old.keys.filter { it in loc && it !in rem && it !in aliveLocal }   // auf dem Handy gelöscht → in Linux löschen
+        val goneLocal = old.keys.filter { it in rem && it !in loc && it !in aliveRemote }   // in Linux gelöscht → auf dem Handy löschen
         val files = old.count { !it.value.first.dir }
         fun tooMany(n: Collection<String>) = n.count { old[it]?.first?.dir == false } > maxOf(DELETE_GUARD_MIN, files / 2)
         fun emptied(side: Map<String, Meta>) = files > 1 && side.none { !it.value.dir }
@@ -141,12 +157,12 @@ class FolderSync(private val local: File, private val remote: Remote, private va
                         }
                     }
                     l != null && r == null -> {
-                        if (o != null) { if (guarded) next[p] = o else deleteLocal += p }
+                        if (o != null && p !in aliveLocal) { if (guarded) next[p] = o else deleteLocal += p }
                         else if (l.dir) { remote.mkdir(p); next[p] = l to Meta(true, -1, 0) }
                         else { next[p] = l to remote.write(p, fileOf(p)); up++ }
                     }
                     l == null && r != null -> {
-                        if (o != null) { if (guarded) next[p] = o else deleteRemote += p }
+                        if (o != null && p !in aliveRemote) { if (guarded) next[p] = o else deleteRemote += p }
                         else if (r.dir) { fileOf(p).mkdirs(); next[p] = Meta(true, -1, 0) to r }
                         else { download(p, r); next[p] = localMeta(p) to r; down++ }
                     }
@@ -163,13 +179,17 @@ class FolderSync(private val local: File, private val remote: Remote, private va
             val f = fileOf(p)
             // Ordner, in dem in Linux inzwischen Neues liegt, bleibt (das Neue geht beim nächsten Mal hoch)
             if (f.isDirectory && !f.list().isNullOrEmpty()) continue
+            // Während dieses Durchlaufs geändert: nicht löschen, beim nächsten Mal zählt sie als geändert
+            if (f.isFile && !same(loc.getValue(p), localMeta(p))) { next[p] = old.getValue(p); continue }
             if (f.delete() || !f.exists()) { if (!loc.getValue(p).dir) delL++ } else { errors += "$p: löschen ging nicht"; next[p] = old.getValue(p) }
         }
         for (p in deleteRemote.sortedWith(deep)) {
             // Handy-Ordner mit Neuem darin bleibt: SAF löscht Ordner samt Inhalt
             if (rem.getValue(p).dir && rem.keys.any { it.startsWith("$p/") && it !in deleteRemote }) { next[p] = old.getValue(p); continue }
-            try { remote.delete(p); if (!rem.getValue(p).dir) delR++ }
-            catch (e: Exception) { errors += "$p: ${e.message ?: e.javaClass.simpleName}"; next[p] = old.getValue(p) }
+            try {
+                if (!rem.getValue(p).dir && remote.stat(p)?.let { same(it, rem.getValue(p)) } != true) { next[p] = old.getValue(p); continue }
+                remote.delete(p); if (!rem.getValue(p).dir) delR++
+            } catch (e: Exception) { errors += "$p: ${e.message ?: e.javaClass.simpleName}"; next[p] = old.getValue(p) }
         }
         state.entries.clear()
         state.entries.putAll(next)
