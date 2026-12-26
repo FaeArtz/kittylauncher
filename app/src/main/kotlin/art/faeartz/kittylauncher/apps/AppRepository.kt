@@ -71,7 +71,7 @@ class AppRepository(private val context: Context) {
         return byId.values.filter { it.id !in HIDDEN_LINUX_APPS }.map { LaunchItem.LinuxApp(it) }
     }
 
-    fun items(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Settings +
+    fun items(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Files + LaunchItem.Settings +
         (if (app.termux.installed) listOf(LaunchItem.TermuxApp) + termuxShortcuts.map { LaunchItem.TermuxShortcut(it) } else emptyList())
 
     /** Zuletzt gelesene ~/.shortcuts; neu erst, wenn der Termux-Reiter aufgeht (ein Lauf kann dauern). */
@@ -96,7 +96,7 @@ class AppRepository(private val context: Context) {
             when (item) {
                 is LaunchItem.AndroidApp -> pm.getActivityIcon(ComponentName(item.packageName, item.activity)).toBitmap(iconPx, iconPx)
                 is LaunchItem.LinuxApp -> item.entry.icon?.let { LinuxIcons.find(app.proot.rootfs, it) }?.let(::decode)
-                LaunchItem.Terminal, LaunchItem.Settings -> pm.getApplicationIcon(context.packageName).toBitmap(iconPx, iconPx)
+                LaunchItem.Terminal, LaunchItem.Files, LaunchItem.Settings -> pm.getApplicationIcon(context.packageName).toBitmap(iconPx, iconPx)
                 LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationIcon(art.faeartz.kittylauncher.termux.Termux.PACKAGE).toBitmap(iconPx, iconPx)
             }
         }.getOrNull() ?: return null
@@ -135,6 +135,7 @@ class AppRepository(private val context: Context) {
             }
             is LaunchItem.LinuxApp -> launchLinux(from, item.entry)
             LaunchItem.Terminal -> from.startActivity(TerminalActivity.intent(from))
+            LaunchItem.Files -> from.startActivity(Intent(from, art.faeartz.kittylauncher.files.FilesActivity::class.java))
             LaunchItem.Settings -> from.startActivity(Intent(from, SettingsActivity::class.java))
             LaunchItem.TermuxApp -> app.termux.openSession(from, null, "termux")?.let(::toast)
             is LaunchItem.TermuxShortcut -> app.termux.runShortcut(from, item.shortcut)?.let(::toast)

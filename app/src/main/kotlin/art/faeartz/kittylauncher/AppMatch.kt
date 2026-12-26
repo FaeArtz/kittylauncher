@@ -19,6 +19,8 @@ fun <T : LaunchItem> matchApps(apps: List<T>, query: String): List<T> {
             // des Launchers; Androids steht gleich darunter (Finn, 26.12.)
             a is LaunchItem.Settings && q.length >= 3 &&
                 (l.split(' ').any { it.startsWith(q) } || a.keywords.any { it.lowercase().startsWith(q) }) -> -1
+            // Dasselbe für "dateien"; bei "kittylauncher" bleiben die Einstellungen vorn
+            a is LaunchItem.Files && q.length >= 3 && a.keywords.any { it.startsWith(q) } -> -1
             l.startsWith(q) -> 0
             l.split(' ', '-', '.').any { it.startsWith(q) } -> 1
             l.contains(q) -> 2

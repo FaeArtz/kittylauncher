@@ -302,7 +302,7 @@ class HomeActivity : ComponentActivity() {
         val prefs = app.prefs
         val shown = items.filter {
             when (tab) {
-                Tab.Android -> it is LaunchItem.AndroidApp || it is LaunchItem.Settings
+                Tab.Android -> it is LaunchItem.AndroidApp || it is LaunchItem.Settings || it is LaunchItem.Files
                 Tab.Linux -> it is LaunchItem.LinuxApp || it is LaunchItem.Terminal
                 Tab.Termux -> it is LaunchItem.TermuxApp || it is LaunchItem.TermuxShortcut
             }

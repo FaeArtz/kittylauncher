@@ -120,4 +120,10 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
    davon in ~/.claude/CLAUDE.md, ~/.config/opencode/AGENTS.md und ~/.codex/AGENTS.md (verwalteter
    Block, der Rest der Datei bleibt). `purr help` zeigt alles.
 
+9. Handy-Dateien im Linux: `/sdcard` ist eingebunden, "Linux" steht im Teilen-Menü (legt in ~/Downloads ab),
+   und unter Einstellungen → handy-dateien wählt man: aus, einzelne Ordner (abgeglichene Kopie in
+   ~/handy/<Ordner>, jede Minute, solange Linux läuft) oder ganzer Speicher (~/handy zeigt auf /sdcard,
+   braucht Androids "Zugriff auf alle Dateien"). Dazu "kittylauncher Dateien" im Drawer. Im Code nie
+   `deleteRecursively` benutzen: es folgt Links, `Trees.delete` nicht.
+
 Zielgerät zum Testen: Galaxy Z Flip5 (Snapdragon 8 Gen 2, Adreno 740), auch das Cover-Display.

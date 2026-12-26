@@ -66,4 +66,10 @@ class AppMatchTest {
         // Kurze Eingaben bleiben, wie sie sind
         assertEquals("Einstellungen", matchApps(all, "ei").first().label)
     }
+
+    @Test fun eigeneDateienVorAndroids() {
+        val all = apps + app("Eigene Dateien") + app("Dateien") + LaunchItem.Files + LaunchItem.Settings
+        assertEquals("kittylauncher Dateien", matchApps(all, "dateien").first().label)
+        assertEquals("kittylauncher Einstellungen", matchApps(all, "kittylauncher").first().label)
+    }
 }

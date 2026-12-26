@@ -1,5 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- purr share/open: nur dieser Ordner geht an andere Apps (nur lesen, pro Freigabe) -->
+<!-- Andere Apps bekommen immer nur die eine Datei, die der Mensch öffnet oder teilt, nie einen Ordner -->
 <paths>
     <files-path name="purr" path="xdg/purr/shared/" />
+    <!-- Dateien-Ansicht: Linux-Homes und Handy-Speicher -->
+    <files-path name="home" path="arch/home/" />
+    <files-path name="root" path="arch/root/" />
+    <external-path name="handy" path="." />
 </paths>

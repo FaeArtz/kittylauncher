@@ -89,6 +89,13 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Hält eine Linux-Umgebung (proot) und ihren Wayland-Compositor am Laufen, solange der Nutzer Linux-Programme nutzt." />
         </service>
+        <activity
+            android:name=".files.FilesActivity"
+            android:exported="false"
+            android:label="Dateien"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Kitty" />
         <!-- "Linux" im Teilen-Menü: legt Geteiltes in ~/Downloads; aus, bis Linux eingerichtet ist -->
         <activity
             android:name=".files.ShareToLinuxActivity"

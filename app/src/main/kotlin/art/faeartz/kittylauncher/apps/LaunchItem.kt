@@ -44,6 +44,13 @@ sealed interface LaunchItem {
         override val keywords get() = listOf("termux", "shortcut")
     }
 
+    data object Files : LaunchItem {
+        override val label = "kittylauncher Dateien"
+        override val group = Group.Tools
+        override val key = "t:files"
+        override val keywords = listOf("dateien", "files", "ordner", "handy")
+    }
+
     data object Settings : LaunchItem {
         override val label = "kittylauncher Einstellungen"
         override val group = Group.System
