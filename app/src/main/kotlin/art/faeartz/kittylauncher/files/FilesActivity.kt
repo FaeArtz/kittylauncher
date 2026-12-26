@@ -50,7 +50,7 @@ import java.io.File
 
 /** Dateien-Ansicht: Linux-Home, Handy-Speicher und freigegebene Ordner, mit Kopieren dazwischen. */
 @OptIn(ExperimentalLayoutApi::class)
-class FilesActivity : ComponentActivity() {
+class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     private val app get() = application as KittyApp
     private val folders by lazy { PurrFolders(contentResolver) { app.purrPrefs.folders } }
 
@@ -75,7 +75,7 @@ class FilesActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(dark, dark)
-        setContent { Screen() }
+        setContent { art.faeartz.kittylauncher.ui.KittyUi { Screen() } }
     }
 
     override fun onResume() { super.onResume(); tick++ }

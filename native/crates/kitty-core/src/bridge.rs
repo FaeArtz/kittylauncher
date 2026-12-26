@@ -1,7 +1,7 @@
 //! JNI-Funktionen für art.faeartz.kittylauncher.Native. Nur Übersetzung, keine Logik.
 
 use jni::JNIEnv;
-use jni::objects::{JByteArray, JClass, JObject, JObjectArray, JString};
+use jni::objects::{JByteArray, JClass, JIntArray, JObject, JObjectArray, JString};
 use jni::sys::{jboolean, jint, jintArray, jlong, jstring};
 
 use crate::rootfs;
@@ -136,6 +136,19 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termScroll<'l>(
 ) {
     if let Some(s) = unsafe { session(h) } {
         s.scroll(lines);
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termPalette<'l>(
+    env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    colors: JIntArray<'l>,
+) {
+    let n = env.get_array_length(&colors).unwrap_or(0);
+    let mut buf = vec![0i32; n as usize];
+    if env.get_int_array_region(&colors, 0, &mut buf).is_ok() {
+        crate::term::set_theme(&buf.iter().map(|c| *c as u32).collect::<Vec<_>>());
     }
 }
 

@@ -58,7 +58,7 @@ fun PixelCat(look: CatLook, pose: Pose, modifier: Modifier, animate: Boolean = t
         drawImage(image, dstOffset = IntOffset(left, top), dstSize = IntSize(w, h), filterQuality = FilterQuality.None)
         if (pose == Pose.SLEEP) Z.forEach { (x, y) ->
             val up = if (frame == 0) 0 else 1
-            drawRect(Color(0xFF8A63D2), androidx.compose.ui.geometry.Offset((left + (x + 19) * k).toFloat(), (top + (y + 3 - up) * k).toFloat()),
+            drawRect(Palette.violet, androidx.compose.ui.geometry.Offset((left + (x + 19) * k).toFloat(), (top + (y + 3 - up) * k).toFloat()),
                 androidx.compose.ui.geometry.Size(k.toFloat(), k.toFloat()))
         }
     }

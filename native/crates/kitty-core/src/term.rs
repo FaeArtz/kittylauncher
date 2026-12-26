@@ -4,7 +4,7 @@
 use std::fs::File;
 use std::io::{Read, Write};
 use std::os::fd::AsRawFd;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
@@ -25,6 +25,36 @@ pub const PALETTE: [u32; 16] = [
 pub const FOREGROUND: u32 = 0xcbbde0;
 pub const BACKGROUND: u32 = 0x060409;
 pub const CURSOR: u32 = 0xff7ad9;
+
+/// Gewähltes Theme, gilt für alle Sitzungen: color0..15, Vordergrund, Hintergrund, Cursor.
+static THEME: [AtomicU32; 19] = {
+    let mut t = [const { AtomicU32::new(0) }; 19];
+    let mut i = 0;
+    while i < 16 {
+        t[i] = AtomicU32::new(PALETTE[i]);
+        i += 1;
+    }
+    t[FG] = AtomicU32::new(FOREGROUND);
+    t[BG] = AtomicU32::new(BACKGROUND);
+    t[CUR] = AtomicU32::new(CURSOR);
+    t
+};
+const FG: usize = 16;
+const BG: usize = 17;
+const CUR: usize = 18;
+
+fn theme(i: usize) -> u32 {
+    THEME[i].load(Ordering::Relaxed)
+}
+
+/// Falsche Länge wird ignoriert. Die Ansichten holen danach selbst einen neuen Snapshot.
+pub fn set_theme(colors: &[u32]) {
+    if colors.len() == THEME.len() {
+        for (slot, c) in THEME.iter().zip(colors) {
+            slot.store(c & 0xff_ffff, Ordering::Relaxed);
+        }
+    }
+}
 
 // Bits, die Kotlin pro Zelle bekommt (unabhängig von alacrittys internen Werten).
 pub const F_BOLD: i32 = 1;
@@ -77,7 +107,7 @@ fn dim(c: u32) -> u32 {
 /// xterm-256: 16 Grundfarben, 6×6×6-Würfel, 24 Graustufen.
 pub fn indexed(i: u8) -> u32 {
     match i {
-        0..=15 => PALETTE[i as usize],
+        0..=15 => theme(i as usize),
         16..=231 => {
             let i = i - 16;
             let step = |v: u8| if v == 0 { 0 } else { 55 + v as u32 * 40 };
@@ -102,18 +132,18 @@ fn resolve(color: Color, colors: &alacritty_terminal::term::color::Colors, bold:
         Color::Named(n) => {
             let idx = n as usize;
             match n {
-                NamedColor::Foreground | NamedColor::BrightForeground => pick(idx, FOREGROUND),
-                NamedColor::Background => pick(idx, BACKGROUND),
-                NamedColor::Cursor => pick(idx, CURSOR),
-                NamedColor::DimForeground => dim(pick(NamedColor::Foreground as usize, FOREGROUND)),
+                NamedColor::Foreground | NamedColor::BrightForeground => pick(idx, theme(FG)),
+                NamedColor::Background => pick(idx, theme(BG)),
+                NamedColor::Cursor => pick(idx, theme(CUR)),
+                NamedColor::DimForeground => dim(pick(NamedColor::Foreground as usize, theme(FG))),
                 _ if idx < 16 => {
                     let i = if bold && idx < 8 { idx + 8 } else { idx };
-                    pick(i, PALETTE[i])
+                    pick(i, theme(i))
                 }
                 // Dim-Varianten der 8 Grundfarben
                 _ => {
                     let base = idx - NamedColor::DimBlack as usize;
-                    dim(pick(base, PALETTE[base.min(7)]))
+                    dim(pick(base, theme(base.min(7))))
                 }
             }
         }

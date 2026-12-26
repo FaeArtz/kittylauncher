@@ -7,6 +7,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import art.faeartz.kittylauncher.ui.KittyUi
+import art.faeartz.kittylauncher.ui.Themes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -31,13 +36,13 @@ import art.faeartz.kittylauncher.agent.Agent
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.Palette
 
-class SettingsActivity : ComponentActivity() {
+class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val app = application as KittyApp
-        setContent {
+        setContent { KittyUi {
             val p = app.prefs
             Column(
                 Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().verticalScroll(rememberScrollState())
@@ -48,6 +53,9 @@ class SettingsActivity : ComponentActivity() {
                 Section("look")
                 Toggle("show app icons", "off = plain text list, terminal style", p.showIcons) { p.chooseIcons(it) }
 
+                Section("theme")
+                ThemeSection(app)
+
                 Section("agent")
                 for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
                 Choice("ask every time", "no default", p.agent == null) { p.chooseAgent(null) }
@@ -56,6 +64,13 @@ class SettingsActivity : ComponentActivity() {
                         startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, a.label,
                             rootCommand = "echo '→ reinstalling ${a.label}…' && ${a.install}"))
                     }
+                }
+
+                Section("keyboard and gamepad")
+                Toggle("shortcuts", "for a real keyboard or a gamepad. super works everywhere in kittylauncher, alt on the home screen", p.shortcuts) { p.chooseShortcuts(it) }
+                if (p.shortcuts) Link("show all shortcuts") {
+                    startActivity(Intent(this@SettingsActivity, art.faeartz.kittylauncher.HomeActivity::class.java)
+                        .putExtra(SHORTCUT, art.faeartz.kittylauncher.keys.ShortcutAction.Help.name).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 }
 
                 Section("linux keyboard")
@@ -108,12 +123,29 @@ class SettingsActivity : ComponentActivity() {
                 }
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
             }
-        }
+        } }
     }
 
     companion object {
         const val SHOW_HANDY = "handy"
         const val SHOW_UPDATE = "update"
+    }
+
+    /** Fertige Themes und das aus dem Hintergrundbild, jeweils mit seinen Farben daneben. */
+    @Composable private fun ThemeSection(app: KittyApp) {
+        val wall = remember { app.themes.wallpaper() }
+        for (t in Themes.ready + listOfNotNull(wall)) {
+            val on = app.prefs.theme == t.id
+            Row(Modifier.fillMaxWidth().clickable { app.themes.choose(t.id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(if (on) "●" else "○", color = if (on) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.width(26.dp))
+                Text(t.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Row(Modifier.background(Color(t.background or Palette.OPAQUE), RoundedCornerShape(6.dp)).border(1.dp, Palette.selection, RoundedCornerShape(6.dp)).padding(5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    for (c in listOf(t.accent, t.second, t.third, t.foreground)) Box(Modifier.size(13.dp).background(Color(c or Palette.OPAQUE), RoundedCornerShape(3.dp)))
+                }
+            }
+        }
+        if (wall == null) Text("your wallpaper does not tell android its colors, so there is no wallpaper theme.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
     }
 
     @Composable private fun UpdateSection(app: KittyApp) {

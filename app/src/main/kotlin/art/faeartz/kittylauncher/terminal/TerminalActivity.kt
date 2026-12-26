@@ -30,7 +30,8 @@ import art.faeartz.kittylauncher.linux.Bootstrap
 import art.faeartz.kittylauncher.ui.Palette
 import kotlinx.coroutines.launch
 
-class TerminalActivity : ComponentActivity() {
+class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
+    override val navigatesByGamepad get() = false
     companion object {
         /** Befehl, der in der Login-Shell zuerst läuft (z. B. ein Agent); danach bleibt die Shell offen. */
         const val EXTRA_COMMAND = "command"

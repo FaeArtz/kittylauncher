@@ -47,6 +47,11 @@ import art.faeartz.kittylauncher.apps.Group
 import art.faeartz.kittylauncher.apps.LaunchItem
 import art.faeartz.kittylauncher.apps.Route
 import art.faeartz.kittylauncher.apps.route
+import android.view.KeyEvent
+import art.faeartz.kittylauncher.keys.KittyActivity
+import art.faeartz.kittylauncher.keys.Shortcut
+import art.faeartz.kittylauncher.keys.ShortcutAction
+import art.faeartz.kittylauncher.ui.KittyUi
 import art.faeartz.kittylauncher.ui.AppIcon
 import art.faeartz.kittylauncher.ui.LinuxMark
 import art.faeartz.kittylauncher.ui.Mono
@@ -59,7 +64,33 @@ import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
-class HomeActivity : ComponentActivity() {
+class HomeActivity : KittyActivity() {
+    override val isHome get() = true
+    private val shortcuts = kotlinx.coroutines.flow.MutableSharedFlow<Shortcut>(extraBufferCapacity = 8)
+    private val barFocus = FocusRequester()
+    private val drawerFocus = FocusRequester()
+    private val pageFlips = kotlinx.coroutines.flow.MutableSharedFlow<Int>(extraBufferCapacity = 8)
+    private var barFocused = false
+
+    override fun onShortcut(s: Shortcut) {
+        when (s.action) {
+            // Fenster öffnen geht hier wie überall
+            ShortcutAction.Terminal, ShortcutAction.Files, ShortcutAction.Settings, ShortcutAction.NextTheme -> super.onShortcut(s)
+            else -> shortcuts.tryEmit(s)
+        }
+    }
+
+    /** Lostippen auf einer echten Tastatur landet in der Leiste, auch wenn sie nicht ausgewählt ist. */
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (super.dispatchKeyEvent(event)) return true
+        if (event.action != KeyEvent.ACTION_DOWN || barFocused || !app.prefs.welcomed) return false
+        val c = event.unicodeChar
+        if (c <= ' '.code || event.isCtrlPressed || event.isMetaPressed || c and android.view.KeyCharacterMap.COMBINING_ACCENT != 0) return false
+        // Erst die Leiste auswählen, dann dieselbe Taste noch einmal: so tippt das Feld selbst, ohne Buchstaben zu verlieren
+        if (runCatching { barFocus.requestFocus() }.isFailure || !barFocused) return false
+        return super.dispatchKeyEvent(event)
+    }
+
     private val app get() = application as KittyApp
     /** Zählt Home-Tasten-Drücke, während der Launcher schon vorne ist: zurück zum Startbild. */
     private var homePresses by mutableIntStateOf(0)
@@ -74,7 +105,16 @@ class HomeActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses++
+        fromIntent(intent)
     }
+
+    /** Kürzel aus einem anderen Fenster (Terminal, Linux-Programm, Einstellungen). */
+    private fun fromIntent(intent: Intent) {
+        val action = intent.getStringExtra(SHORTCUT)?.let { n -> ShortcutAction.entries.firstOrNull { it.name == n } } ?: return
+        intent.removeExtra(SHORTCUT)
+        pending = Shortcut(action)
+    }
+    private var pending by mutableStateOf<Shortcut?>(null)
 
     /** Zählt erfolgreiche .owl-Importe, damit der Dialog danach wieder aufgeht. */
     private var imported by mutableIntStateOf(0)
@@ -99,9 +139,12 @@ class HomeActivity : ComponentActivity() {
         firstLoad = app.scope.async(Dispatchers.IO) {
             app.apps.items().also { all -> art.faeartz.kittylauncher.apps.Favorites.resolve(app.prefs.favorites, all).forEach(app.apps::icon) }
         }
+        fromIntent(intent)
         setContent {
-            if (app.prefs.welcomed) Home()
-            else art.faeartz.kittylauncher.welcome.Welcome(app) { app.prefs.finishWelcome() }
+            KittyUi {
+                if (app.prefs.welcomed) Home()
+                else art.faeartz.kittylauncher.welcome.Welcome(app) { app.prefs.finishWelcome() }
+            }
         }
     }
 
@@ -127,7 +170,6 @@ class HomeActivity : ComponentActivity() {
         // Geteilte Katzen: beim Zurückkommen und dann jede Minute nachsehen, was das andere Handy eingetragen hat
         LaunchedEffect(resumed) { while (resumed) { app.cats.share.now(quiet = true); delay(60_000) } }
         val focus = LocalFocusManager.current
-        val barFocus = remember { FocusRequester() }
 
         // Neu laden, wenn der Launcher wieder sichtbar wird: Apps installiert, Linux eingerichtet, pacman -S …
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++; resumed = true; app.updates.checkDaily() }
@@ -153,6 +195,30 @@ class HomeActivity : ComponentActivity() {
         }
         LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); menuFor = null; pendingAsk = null; pendingInstall = null } }
 
+        // Per Taste geöffnet: gleich in die Liste, sonst bleibt der Rahmen unten in der Leiste
+        var byKey by remember { mutableStateOf(false) }
+        LaunchedEffect(byKey, mode) {
+            if (byKey && mode == Mode.Drawer) { androidx.compose.runtime.withFrameNanos {}; runCatching { drawerFocus.requestFocus() } }
+            byKey = false
+        }
+        var showKeys by remember { mutableStateOf(false) }
+        fun run(s: Shortcut) {
+            when (s.action) {
+                null -> art.faeartz.kittylauncher.apps.Favorites.resolve(prefs.favorites, items).getOrNull(s.favorite)?.let(::open)
+                ShortcutAction.Apps -> { val was = mode; reset(); if (was == Mode.Home) { mode = Mode.Drawer; byKey = true } }
+                ShortcutAction.Bar -> barFocus.requestFocus()
+                ShortcutAction.Agent -> pendingAsk = ""
+                ShortcutAction.PageLeft -> pageFlips.tryEmit(-1)
+                ShortcutAction.PageRight -> pageFlips.tryEmit(1)
+                ShortcutAction.Help -> showKeys = !showKeys
+                else -> {}
+            }
+        }
+        val runNow by rememberUpdatedState(::run)
+        LaunchedEffect(Unit) { shortcuts.collect { runNow(it) } }
+        LaunchedEffect(pending) { pending?.let { pending = null; runNow(it) } }
+        if (showKeys) ShortcutList { showKeys = false }
+
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
         Column(
@@ -173,6 +239,7 @@ class HomeActivity : ComponentActivity() {
                     val pages = 1 + (placements.maxOfOrNull { it.page } ?: 0) + 1
                     val pager = androidx.compose.foundation.pager.rememberPagerState { pages }
                     LaunchedEffect(homePresses) { if (homePresses > 0) pager.animateScrollToPage(0) }
+                    LaunchedEffect(pager) { pageFlips.collect { pager.animateScrollToPage((pager.targetPage + it).coerceIn(0, pager.pageCount - 1)) } }
                     androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
@@ -325,7 +392,7 @@ class HomeActivity : ComponentActivity() {
                 for (t in Tab.entries.filter { it != Tab.Termux || app.termux.installed }) {
                     val active = t == tab
                     Text(t.label, color = if (active) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 15.sp,
-                        modifier = Modifier.background(if (active) Palette.pink else Palette.surface, RoundedCornerShape(8.dp))
+                        modifier = (if (active) Modifier.focusRequester(drawerFocus) else Modifier).background(if (active) Palette.pink else Palette.surface, RoundedCornerShape(8.dp))
                             .clickable { setTab(t) }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
@@ -434,7 +501,7 @@ class HomeActivity : ComponentActivity() {
                 cursorBrush = SolidColor(Palette.pink),
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { onEnter() }),
-                modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focusRequester),
+                modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focusRequester).onFocusChanged { barFocused = it.isFocused },
                 decorationBox = { inner ->
                     if (query.isEmpty()) Text("app or question…", color = Palette.dim, fontFamily = Mono, fontSize = 16.sp)
                     inner()
@@ -468,6 +535,27 @@ class HomeActivity : ComponentActivity() {
                 MenuEntry(if (favorite) "unpin from favorites" else "pin to favorites") { onAction("fav") }
                 MenuEntry("move to…  (${app.prefs.groupOf(item).label.lowercase()})") { moving = true }
                 if (item is LaunchItem.AndroidApp) MenuEntry("app info") { onAction("info") }
+            }
+        }
+    }
+
+    @Composable
+    private fun ShortcutList(onDismiss: () -> Unit) {
+        Dialog(onDismissRequest = onDismiss) {
+            Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp))
+                .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp)) {
+                Text("shortcuts", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+                Text("super + key anywhere in kittylauncher, or alt + key on this screen.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+                @Composable fun line(key: String, button: String?, label: String) = Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                    Text(key, color = Palette.pink, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.width(48.dp))
+                    Text(button.orEmpty(), color = Palette.cyan, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.width(64.dp))
+                    Text(label, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp)
+                }
+                line("key", "gamepad", "")
+                for (a in ShortcutAction.entries) line(a.key, a.button, a.label)
+                line("1–6", null, "pinned app")
+                line("", "A / B", "open / back")
+                Text("or just start typing.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }

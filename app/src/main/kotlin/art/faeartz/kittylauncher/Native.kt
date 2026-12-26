@@ -23,6 +23,8 @@ object Native {
     @JvmStatic external fun termGeneration(handle: Long): Long
     @JvmStatic external fun termSnapshot(handle: Long): IntArray?
     @JvmStatic external fun termClose(handle: Long)
+    /** 19 Farben 0xRRGGBB: color0–15, Vordergrund, Hintergrund, Cursor; gilt sofort für alle Terminals. */
+    @JvmStatic external fun termPalette(colors: IntArray)
 
     // ---- Wayland-Compositor (kitty-compositor, über src/wayland.rs) ----
     @JvmStatic external fun waylandStart(socket: String, xkbRoot: String, scale: Int, width: Int, height: Int, layout: String, host: Any): Boolean

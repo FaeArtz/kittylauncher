@@ -49,7 +49,7 @@ import java.util.UUID
 
 /** Alle Katzen, eine Katze (Verlauf, Zeiten, Gewicht, Tierarzt) und der Pixel-Editor. */
 @OptIn(ExperimentalLayoutApi::class)
-class CatsActivity : ComponentActivity() {
+class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     private val cats get() = (application as KittyApp).cats
     private var open by mutableStateOf<String?>(null)
     private var painting by mutableStateOf(false)
@@ -66,7 +66,7 @@ class CatsActivity : ComponentActivity() {
         painting = savedInstanceState?.getBoolean("painting") ?: false
         val dark = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
         enableEdgeToEdge(dark, dark)
-        setContent { Screen() }
+        setContent { art.faeartz.kittylauncher.ui.KittyUi { Screen() } }
     }
 
     override fun onNewIntent(intent: Intent) {

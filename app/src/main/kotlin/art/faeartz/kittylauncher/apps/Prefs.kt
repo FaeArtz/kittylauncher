@@ -14,6 +14,11 @@ class Prefs(context: Context) {
     var agent by mutableStateOf(Agent.byId(sp.getString("agent", null))); private set
     var favorites by mutableStateOf(sp.getString("favorites", "")!!.split('\n').filter { it.isNotEmpty() }); private set
     var layout by mutableStateOf(sp.getString("layout", null) ?: if (java.util.Locale.getDefault().language == "de") "de" else "us"); private set
+    var theme by mutableStateOf(sp.getString("theme", "finn-term")!!); private set
+    fun chooseTheme(id: String) { theme = id; sp.edit().putString("theme", id).apply() }
+    /** Tastatur- und Gamepad-Kürzel. */
+    var shortcuts by mutableStateOf(sp.getBoolean("shortcuts", true)); private set
+    fun chooseShortcuts(on: Boolean) { shortcuts = on; sp.edit().putBoolean("shortcuts", on).apply() }
     /** Zugeklappte Gruppen im Drawer, als "tab:Gruppe". */
     var collapsed by mutableStateOf(sp.getStringSet("collapsed", emptySet())!!.toSet()); private set
 

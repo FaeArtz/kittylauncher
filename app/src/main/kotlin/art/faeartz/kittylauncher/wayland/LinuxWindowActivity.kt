@@ -16,10 +16,12 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.Native
+import art.faeartz.kittylauncher.ui.Palette
 import java.lang.ref.WeakReference
 
 /** Ein Linux-Fenster als eigene Android-Task. Die Surface gehört dem Compositor, solange sie lebt. */
-class LinuxWindowActivity : ComponentActivity(), SurfaceHolder.Callback {
+class LinuxWindowActivity : art.faeartz.kittylauncher.keys.KittyActivity(), SurfaceHolder.Callback {
+    override val navigatesByGamepad get() = false
     private val app get() = application as KittyApp
     private var id = 0
     private lateinit var input: WaylandInputView
@@ -150,9 +152,9 @@ class LinuxWindowActivity : ComponentActivity(), SurfaceHolder.Callback {
         const val BTN_LEFT = 0x110
         const val BTN_RIGHT = 0x111
         const val BTN_MIDDLE = 0x112
-        private const val BACKGROUND = 0xff060409.toInt()
-        private const val SURFACE = 0xff140e1e.toInt()
-        private const val FOREGROUND = 0xffcbbde0.toInt()
-        private const val PINK = 0xffff7ad9.toInt()
+        private val BACKGROUND get() = Palette.theme.background or Palette.OPAQUE
+        private val SURFACE get() = Palette.theme.surface or Palette.OPAQUE
+        private val FOREGROUND get() = Palette.theme.foreground or Palette.OPAQUE
+        private val PINK get() = Palette.theme.second or Palette.OPAQUE
     }
 }

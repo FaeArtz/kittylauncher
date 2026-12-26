@@ -13,6 +13,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import art.faeartz.kittylauncher.ui.Palette
 import kotlin.math.abs
 import kotlin.math.max
 
@@ -53,16 +54,18 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
     private val italic = Typeface.create(Typeface.MONOSPACE, Typeface.ITALIC)
     private val boldItalic = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD_ITALIC)
 
+    private val background get() = theme.background or OPAQUE
     private val cursorChars = CharArray(2)
     private var snapshot: Snapshot? = null
     private var lastGeneration = -1L
+    private var theme = Palette.theme
     private var sizeChanged = true
     private var reportedExit = false
 
     init {
         isFocusable = true
         isFocusableInTouchMode = true
-        setBackgroundColor(BACKGROUND)
+        setBackgroundColor(background)
     }
 
     override fun onAttachedToWindow() {
@@ -77,6 +80,11 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
 
     /** Pro Frame nur die Generation fragen; Snapshot nur bei Änderung. */
     override fun doFrame(frameTimeNanos: Long) {
+        if (theme !== Palette.theme) {
+            theme = Palette.theme
+            setBackgroundColor(background)
+            lastGeneration = -1
+        }
         val s = session
         if (s != null) {
             if (sizeChanged && width > 0) {
@@ -116,7 +124,7 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
                 val bg = snap.bg(r, c)
                 var end = c + 1
                 while (end < cols && snap.bg(r, end) == bg) end++
-                if (bg != BACKGROUND_RGB) {
+                if (bg != theme.background) {
                     bgPaint.color = bg or OPAQUE
                     canvas.drawRect(left + c * cellW, y, left + end * cellW, y + cellH, bgPaint)
                 }
@@ -162,15 +170,15 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
         }
         paint.isUnderlineText = false
         paint.isStrikeThruText = false
-        // Cursor als Block in Pink, Zeichen darunter dunkel
+        // Cursor als Block, Zeichen darunter dunkel
         if (snap.cursorRow >= 0 && hasFocus()) {
             val x = left + snap.cursorCol * cellW
             val y = top + snap.cursorRow * cellH
-            bgPaint.color = CURSOR
+            bgPaint.color = theme.second or OPAQUE
             canvas.drawRect(x, y, x + cellW, y + cellH, bgPaint)
             val ch = snap.char(snap.cursorRow, snap.cursorCol)
             if (ch > ' '.code) {
-                paint.color = BACKGROUND
+                paint.color = background
                 paint.typeface = regular
                 val n = Character.toChars(ch, cursorChars, 0)
                 canvas.drawText(cursorChars, 0, n, x, y + baseline, paint)
@@ -178,7 +186,7 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
         } else if (snap.cursorRow >= 0) {
             val x = left + snap.cursorCol * cellW
             val y = top + snap.cursorRow * cellH
-            bgPaint.color = CURSOR
+            bgPaint.color = theme.second or OPAQUE
             bgPaint.style = Paint.Style.STROKE
             canvas.drawRect(x, y, x + cellW, y + cellH, bgPaint)
             bgPaint.style = Paint.Style.FILL
@@ -340,8 +348,5 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
 
     companion object {
         private const val OPAQUE = 0xff000000.toInt()
-        const val BACKGROUND_RGB = 0x060409
-        val BACKGROUND = BACKGROUND_RGB or OPAQUE
-        val CURSOR = 0xffff7ad9.toInt()
     }
 }
