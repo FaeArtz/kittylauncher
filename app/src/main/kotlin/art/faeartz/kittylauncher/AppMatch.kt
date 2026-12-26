@@ -3,8 +3,9 @@ package art.faeartz.kittylauncher
 import art.faeartz.kittylauncher.apps.LaunchItem
 
 /**
- * Sortiert Apps für die Suchleiste: Treffer am Anfang vor Wortanfang vor Mitte vor Stichwort,
- * Groß/Kleinschreibung egal. Leere Suche gibt alles alphabetisch zurück.
+ * Sortiert Apps für die Suchleiste: Linux-App, deren Befehl oder .desktop-ID genau die Eingabe ist
+ * ("thunar" → Thunar, nicht "Thunar Einstellungen"), dann Treffer am Anfang vor Wortanfang vor Mitte
+ * vor Stichwort, Groß/Kleinschreibung egal. Leere Suche gibt alles alphabetisch zurück.
  */
 fun <T : LaunchItem> matchApps(apps: List<T>, query: String): List<T> {
     val q = query.trim().lowercase()
@@ -13,6 +14,7 @@ fun <T : LaunchItem> matchApps(apps: List<T>, query: String): List<T> {
     fun rank(a: T): Int? {
         val l = a.label.lowercase()
         return when {
+            a is LaunchItem.LinuxApp && exactName(a, q) -> -1
             l.startsWith(q) -> 0
             l.split(' ', '-', '.').any { it.startsWith(q) } -> 1
             l.contains(q) -> 2
@@ -21,6 +23,18 @@ fun <T : LaunchItem> matchApps(apps: List<T>, query: String): List<T> {
         }
     }
     return sorted.mapNotNull { a -> rank(a)?.let { it to a } }.sortedBy { it.first }.map { it.second }
+}
+
+/**
+ * Ist [q] genau "der Name" dieser App? Ja, wenn die .desktop-ID damit endet ("thunar", "org.kde.dolphin")
+ * und der Befehl so heißt, oder der letzte Teil der ID es ist. "thunar --bulk-rename" in
+ * thunar-bulk-rename.desktop zählt nicht als "thunar".
+ */
+private fun exactName(a: LaunchItem.LinuxApp, q: String): Boolean {
+    val id = a.entry.id.lowercase()
+    val cmd = a.entry.exec.trim().split(Regex("\\s+")).firstOrNull { !it.contains('=') && it != "env" }
+        ?.substringAfterLast('/')?.lowercase()
+    return id.substringAfterLast('.') == q || (cmd == q && id.endsWith(q))
 }
 
 /**

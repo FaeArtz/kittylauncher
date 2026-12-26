@@ -42,4 +42,19 @@ class AppMatchTest {
         assertEquals(null, hints[linux])
         assertEquals(null, hints[solo])
     }
+
+    /** Finns Fund: "thunar" + Enter öffnete die Thunar-Einstellungen statt Thunar. */
+    @Test fun genauerBefehlZuerst() {
+        fun linux(id: String, name: String, exec: String) =
+            LaunchItem.LinuxApp(art.faeartz.kittylauncher.linux.DesktopEntry(id, name, exec, null, emptyList(), false))
+        val all = listOf(
+            linux("thunar-bulk-rename", "Massenumbenennen", "thunar --bulk-rename %F"),
+            linux("thunar", "Dateimanager Thunar", "thunar %U"),
+            linux("thunar-settings", "Thunar Einstellungen", "thunar-settings"),
+            linux("org.kde.dolphin", "Dolphin", "dolphin %u"),
+        )
+        assertEquals("Dateimanager Thunar", matchApps(all, "thunar").first().label)
+        assertEquals("Dolphin", matchApps(all, "dolphin").first().label)
+        assertEquals("Thunar Einstellungen", matchApps(all, "thunar-settings").first().label)
+    }
 }
