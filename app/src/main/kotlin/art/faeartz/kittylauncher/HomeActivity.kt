@@ -329,7 +329,7 @@ class HomeActivity : KittyActivity() {
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
-                                val seen = pager.currentPage == 0 && resumed && homeShown
+                                val seen = pager.currentPage == 0 && resumed && homeShown && addOnPage == null
                                 // Kacheln auf der ersten Seite: außer im schlichten Look immer angeboten, dort nur, wenn welche da sind
                                 val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
                                 if (!grid) Spacer(Modifier.weight(1f))
@@ -341,7 +341,7 @@ class HomeActivity : KittyActivity() {
                                 Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, compact, ::open) { menuFor = it }
                             }
                         } else {
-                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed && homeShown) { addOnPage = page }
+                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed && homeShown && addOnPage == null) { addOnPage = page }
                         }
                     }
                     // Wenig Höhe: Punkte und Hinweis teilen sich eine Zeile, die auch antippbar ist
@@ -376,7 +376,7 @@ class HomeActivity : KittyActivity() {
         addOnPage?.let { page ->
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                 val rows = if (page == 0 && firstRows > 0) firstRows else art.faeartz.kittylauncher.owl.gridRows(maxWidth.value, maxHeight.value * 0.8f)
-                art.faeartz.kittylauncher.owl.AddWidgetDialog(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }) { addOnPage = null }
+                art.faeartz.kittylauncher.owl.WidgetShelf(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }) { addOnPage = null }
             }
         }
         LaunchedEffect(imported) { if (imported > 0 && addOnPage == null) addOnPage = 1 }

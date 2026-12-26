@@ -20,6 +20,8 @@ data class StoreEntry(
     val rights: JSONObject,
     /** Bild von der Kachel, wenn es eins gibt. */
     val preview: StorePreview? = null,
+    /** Kategorie fürs Regal, leer = keine. */
+    val category: String = "",
 )
 
 /** Vorschaubild eines Widgets, wie die Datei selbst mit Größe und Prüfsumme. */
@@ -30,6 +32,7 @@ object StoreCatalog {
     const val MAX_WIDGET = 256 * 1024
     const val MAX_PREVIEW = 512 * 1024
     private val ID = Regex("^[a-z0-9][a-z0-9-]{0,39}$")
+    private val CATEGORY = Regex("^[a-z][a-z &-]{0,19}$")
     private val SHA = Regex("^[0-9a-f]{64}$")
 
     /**
@@ -63,6 +66,7 @@ object StoreCatalog {
                 sha256 = sha,
                 rights = o.optJSONObject("rights") ?: JSONObject(),
                 preview = o.optJSONObject("preview")?.let { preview(id, it) },
+                category = o.optString("category").takeIf(CATEGORY::matches).orEmpty(),
             )
         }.distinctBy { it.id }
     }
