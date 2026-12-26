@@ -65,4 +65,38 @@ class LiveProcTest {
         val dev = LiveProc.netDev(m)
         assertTrue(dev.lines().any { it.trim().startsWith("wlan0: 700 7 ") })
     }
+
+    @Test fun nurGeaendertesSchreiben() {
+        val dir = java.nio.file.Files.createTempDirectory("live").toFile()
+        try {
+            val files = ChangedFiles()
+            val f = java.io.File(dir, "wlan0/statistics/rx_bytes")
+            assertTrue(files.write(f, "1\n"))
+            assertEquals(false, files.write(f, "1\n"))
+            assertTrue(files.write(f, "2\n"))
+            assertEquals("2\n", f.readText())
+            // Schnittstelle weg und wieder da: Ordner und Datei kommen neu
+            files.forget(java.io.File(dir, "wlan0")); java.io.File(dir, "wlan0").deleteRecursively()
+            assertTrue(files.write(f, "2\n"))
+            assertEquals("2\n", f.readText())
+            files.forgetAll()
+            assertTrue(files.write(f, "2\n"))
+            assertEquals(listOf("rx_bytes"), f.parentFile!!.list()!!.toList())
+        } finally { dir.deleteRecursively() }
+    }
+
+    @Test fun zahlAusSys() {
+        val f = java.io.File.createTempFile("zahl", null)
+        try {
+            f.writeText("123456789012\n")
+            val n = SysNumber(f)
+            assertEquals(123456789012L, n.read())
+            f.writeText("7\n")
+            assertEquals(7L, n.read())
+            n.close()
+            assertEquals(-1L, SysNumber.number("x".toByteArray(), 1))
+            assertEquals(-1L, SysNumber.number(ByteArray(4), -1))
+            assertEquals(-1L, SysNumber(java.io.File("/gibt/es/nicht")).read())
+        } finally { f.delete() }
+    }
 }

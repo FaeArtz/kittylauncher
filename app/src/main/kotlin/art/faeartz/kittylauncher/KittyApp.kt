@@ -77,8 +77,9 @@ class KittyApp : Application() {
                 if (wayland.foreground?.get() === activity) wayland.foreground = null
             }
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
-            override fun onActivityStarted(activity: Activity) {}
-            override fun onActivityStopped(activity: Activity) {}
+            private var started = 0
+            override fun onActivityStarted(activity: Activity) = art.faeartz.kittylauncher.linux.LiveProcWriter.setShown(++started > 0)
+            override fun onActivityStopped(activity: Activity) = art.faeartz.kittylauncher.linux.LiveProcWriter.setShown(--started > 0)
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
         })

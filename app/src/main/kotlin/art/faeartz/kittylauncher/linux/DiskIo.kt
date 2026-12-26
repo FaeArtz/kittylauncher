@@ -46,10 +46,9 @@ class DiskIo {
             return (field("read_bytes") ?: return null) to (field("write_bytes") ?: return null)
         }
 
-        fun ownProcesses(proc: File = File("/proc")): Map<Int, Pair<Long, Long>> = buildMap {
-            for (name in proc.list().orEmpty()) {
-                val pid = name.toIntOrNull() ?: continue
-                runCatching { parse(File(proc, "$name/io").readText()) }.getOrNull()?.let { put(pid, it) }
+        fun ownProcesses(pids: List<Int>, proc: File = File("/proc")): Map<Int, Pair<Long, Long>> = buildMap {
+            for (pid in pids) {
+                runCatching { parse(File(proc, "$pid/io").readText()) }.getOrNull()?.let { put(pid, it) }
             }
         }
     }

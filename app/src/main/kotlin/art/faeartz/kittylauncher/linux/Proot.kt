@@ -96,7 +96,7 @@ class Proot(
         for (sub in listOf("devices/system/cpu", "devices/virtual/thermal", "class/thermal", "block", "bus", "dev", "fs", "kernel")) File(sysDir, sub).mkdirs()
         runtimeDir.mkdirs()
         // Ersatz für gesperrte /proc-Dateien: Rahmen einmal anlegen, stat/uptime/loadavg/net/dev mit echten
-        // Werten (LiveProc; läuft sekündlich, solange LinuxService lebt, hier einmal für Terminal und Widgets)
+        // Werten (LiveProc; läuft, solange LinuxService lebt, hier einmal für Terminal und Widgets)
         for ((name, text) in FakeProc.files(cpus, uptimeSec(), System.getProperty("os.version") ?: "6.1")) {
             val f = File(procDir, name)
             f.parentFile?.mkdirs()
@@ -109,7 +109,7 @@ class Proot(
         // pacman kann beim Aktualisieren von "filesystem" seinen Link an diese Stelle legen
         File(procDir, "mtab").let { if (java.nio.file.Files.isSymbolicLink(it.toPath())) it.delete() }
         File(procDir, "mtab").let { if (!it.isFile || it.readText() != DiskIo.MTAB) it.writeText(DiskIo.MTAB) }
-        if (procBinds.isNotEmpty()) liveProc.refresh()
+        if (procBinds.isNotEmpty()) liveProc.refresh(all = true)
         if (rootfs.isDirectory) {
             linkStore.mkdirs()
             // Mountpunkt, damit / ihn listet und proot nicht ins Rootfs schreibt

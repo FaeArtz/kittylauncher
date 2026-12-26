@@ -126,94 +126,175 @@ class LiveProc(private val cpus: Int) {
 }
 
 /**
- * Schreibt die echten Werte jede Sekunde in [procDir], solange [start] läuft. Atomar per Umbenennen,
- * damit ein Programm nie eine halbe Datei liest (proot öffnet bei jedem Zugriff den Pfad neu).
+ * Schreibt kleine Dateien nur, wenn sich ihr Inhalt geändert hat. Atomar per Umbenennen, damit ein Programm nie
+ * eine halbe Datei liest (proot öffnet bei jedem Zugriff den Pfad neu).
+ */
+class ChangedFiles {
+    private val last = HashMap<File, String>()
+
+    /** Liefert, ob geschrieben wurde. */
+    fun write(f: File, text: String): Boolean {
+        val before = last[f]
+        if (before == text) return false
+        if (before == null) f.parentFile?.mkdirs()
+        val tmp = File(f.parentFile, ".${f.name}.tmp")
+        val ok = runCatching {
+            tmp.writeText(text)
+            if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
+        }.isSuccess
+        if (ok) last[f] = text else last.remove(f)
+        return ok
+    }
+
+    /** [dir] wird gelöscht: beim nächsten Mal alles darin neu schreiben. */
+    fun forget(dir: File) { last.keys.removeAll { it.startsWith(dir) } }
+
+    /** Alles neu schreiben, falls inzwischen jemand Dateien entfernt hat. */
+    fun forgetAll() = last.clear()
+}
+
+/**
+ * Eine Zahl aus /sys, immer wieder gelesen: die Datei bleibt offen, gelesen wird ab Anfang in denselben Puffer.
+ * Jede Sekunde alles neu zu öffnen, kostete mehr als das Rechnen und hielt die Speicherbereinigung wach.
+ */
+class SysNumber(private val file: File) {
+    private var open: java.io.RandomAccessFile? = null
+    private val buf = ByteArray(32)
+
+    /** -1 = nicht lesbar. */
+    fun read(): Long = try {
+        val f = open ?: java.io.RandomAccessFile(file, "r").also { open = it }
+        f.seek(0)
+        number(buf, f.read(buf))
+    } catch (_: java.io.IOException) {
+        close()
+        -1
+    }
+
+    fun close() {
+        runCatching { open?.close() }
+        open = null
+    }
+
+    companion object {
+        /** Ziffern am Anfang von [b]; -1, wenn dort keine stehen. */
+        fun number(b: ByteArray, n: Int): Long {
+            var v = 0L
+            var i = 0
+            while (i < n && b[i] in '0'.code..'9'.code) v = v * 10 + (b[i++] - '0'.code)
+            return if (i == 0) -1 else v
+        }
+    }
+}
+
+/**
+ * Schreibt die echten Werte in [procDir], solange [start] läuft: jede Sekunde, wenn der Launcher zu sehen ist,
+ * sonst alle [HIDDEN_MS]. Die Zähler wachsen nur, darum geht dazwischen nichts verloren.
  */
 class LiveProcWriter(private val procDir: File, private val sysDir: File, private val cpus: Int, private val uptime: () -> Double) {
     private val live = LiveProc(cpus)
     private val disk = DiskIo()
+    private val files = ChangedFiles()
     @Volatile private var thread: Thread? = null
 
+    private val idleTimes: List<List<SysNumber>> by lazy {
+        (0 until cpus).map { cpu ->
+            File("/sys/devices/system/cpu/cpu$cpu/cpuidle").listFiles { f -> f.name.startsWith("state") }.orEmpty().map { SysNumber(File(it, "time")) }
+        }
+    }
+    private val onlineFlags by lazy { (0 until cpus).map { SysNumber(File("/sys/devices/system/cpu/cpu$it/online")) } }
+
     private fun idleUs(cpu: Int): Long? {
-        val dir = File("/sys/devices/system/cpu/cpu$cpu/cpuidle")
-        val states = dir.listFiles { f -> f.name.startsWith("state") } ?: return null
         var sum = 0L
         var any = false
-        for (s in states) {
-            val v = runCatching { File(s, "time").readText().trim().toLong() }.getOrNull() ?: continue
-            sum += v
-            any = true
+        for (s in idleTimes[cpu]) {
+            val v = s.read()
+            if (v >= 0) { sum += v; any = true }
         }
         return if (any) sum else null
     }
 
-    private fun online(cpu: Int): Boolean =
-        runCatching { File("/sys/devices/system/cpu/cpu$cpu/online").readText().trim() != "0" }.getOrDefault(true)
+    /** Aktive Schnittstellen. Danach zu fragen ist teuer (Handys haben über 40), darum nur ab und zu. */
+    private var names = emptyList<String>()
+    private var namesAt = Double.NEGATIVE_INFINITY
 
+    /** [all]: auch schreiben, was sich nicht geändert hat. */
     @Synchronized
-    fun refresh() {
-        live.step(uptime(), (0 until cpus).map(::idleUs), (0 until cpus).map(::online))
-        val tasks = File("/proc").list()?.count { it.all(Char::isDigit) } ?: 1
+    fun refresh(all: Boolean = false) {
+        if (all) { files.forgetAll(); namesAt = Double.NEGATIVE_INFINITY }
+        val now = uptime()
+        live.step(now, (0 until cpus).map(::idleUs), (0 until cpus).map { onlineFlags[it].read() != 0L })
+        val pids = File("/proc").list().orEmpty().mapNotNull { it.toIntOrNull() }
         write("stat", live.stat())
         write("uptime", live.uptime())
-        write("loadavg", live.loadavg(tasks))
-        runCatching { writeNet() }
-        runCatching { writeDisk() }
+        write("loadavg", live.loadavg(pids.size.coerceAtLeast(1)))
+        runCatching { writeNet(now) }
+        runCatching { writeDisk(pids) }
     }
 
     /** /proc/net/dev und /sys/class/net/<name>/statistics (btop liest letzteres), beides gesperrt. */
-    private fun writeNet() {
+    private fun writeNet(now: Double) {
         fun v(f: () -> Long) = f().coerceAtLeast(0)
         val total = LiveProc.Net(v(android.net.TrafficStats::getTotalRxBytes), v(android.net.TrafficStats::getTotalRxPackets),
             v(android.net.TrafficStats::getTotalTxBytes), v(android.net.TrafficStats::getTotalTxPackets))
         val mobile = LiveProc.Net(v(android.net.TrafficStats::getMobileRxBytes), v(android.net.TrafficStats::getMobileRxPackets),
             v(android.net.TrafficStats::getMobileTxBytes), v(android.net.TrafficStats::getMobileTxPackets))
-        val names = java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
-            .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }.map { it.name }.distinct()
+        val net = File(sysDir, "class/net")
+        if (now - namesAt >= NAMES_SEC) {
+            names = java.net.NetworkInterface.getNetworkInterfaces()?.toList().orEmpty()
+                .filter { runCatching { it.isUp && !it.isLoopback }.getOrDefault(false) }.map { it.name }.distinct()
+            namesAt = now
+            net.listFiles()?.filter { it.name !in names && it.name != "lo" }?.forEach { files.forget(it); art.faeartz.kittylauncher.files.Trees.delete(it) }
+        }
         val ifaces = LiveProc.splitNet(names, total, mobile)
         write("net/dev", LiveProc.netDev(ifaces))
-        val net = File(sysDir, "class/net")
-        net.listFiles()?.filter { it.name !in ifaces && it.name != "lo" }?.forEach { art.faeartz.kittylauncher.files.Trees.delete(it) }
         for ((n, c) in ifaces + ("lo" to LiveProc.Net(0, 0, 0, 0))) {
             val d = File(net, n)
-            File(d, "statistics").mkdirs()
-            writeAbs(File(d, "operstate"), "up\n")
-            writeAbs(File(d, "statistics/rx_bytes"), "${c.rxBytes}\n")
-            writeAbs(File(d, "statistics/tx_bytes"), "${c.txBytes}\n")
-            writeAbs(File(d, "statistics/rx_packets"), "${c.rxPackets}\n")
-            writeAbs(File(d, "statistics/tx_packets"), "${c.txPackets}\n")
+            files.write(File(d, "operstate"), "up\n")
+            files.write(File(d, "statistics/rx_bytes"), "${c.rxBytes}\n")
+            files.write(File(d, "statistics/tx_bytes"), "${c.txBytes}\n")
+            files.write(File(d, "statistics/rx_packets"), "${c.rxPackets}\n")
+            files.write(File(d, "statistics/tx_packets"), "${c.txPackets}\n")
         }
     }
 
-    private fun writeDisk() {
-        disk.step(DiskIo.ownProcesses())
+    private fun writeDisk(pids: List<Int>) {
+        disk.step(DiskIo.ownProcesses(pids))
         write("diskstats", DiskIo.diskstats(disk.stat()))
-        writeAbs(File(sysDir, "block/${DiskIo.DEVICE}/stat"), disk.stat() + "\n")
+        files.write(File(sysDir, "block/${DiskIo.DEVICE}/stat"), disk.stat() + "\n")
     }
 
-    private fun write(name: String, text: String) = writeAbs(File(procDir, name), text)
-
-    private fun writeAbs(f: File, text: String) {
-        f.parentFile?.mkdirs()
-        val tmp = File(f.parentFile, ".${f.name}.tmp")
-        runCatching {
-            tmp.writeText(text)
-            if (!tmp.renameTo(f)) { f.writeText(text); tmp.delete() }
-        }
-    }
+    private fun write(name: String, text: String) = files.write(File(procDir, name), text)
 
     fun start() {
         if (thread != null) return
         thread = Thread({
-            while (!Thread.currentThread().isInterrupted) {
-                refresh()
-                try { Thread.sleep(1000) } catch (_: InterruptedException) { break }
-            }
+            try {
+                while (true) {
+                    refresh()
+                    pause()
+                }
+            } catch (_: InterruptedException) {}
         }, "live-proc").apply { isDaemon = true; start() }
     }
 
     fun stop() {
         thread?.interrupt()
         thread = null
+    }
+
+    companion object {
+        private const val SHOWN_MS = 1_000L
+        private const val HIDDEN_MS = 10_000L
+        private const val NAMES_SEC = 10.0
+        private val lock = Object()
+        private var shown = false
+
+        /** Ob gerade ein Fenster des Launchers zu sehen ist. Beim Zurückkommen sind sofort frische Werte da. */
+        fun setShown(now: Boolean) = synchronized(lock) {
+            if (shown != now) { shown = now; if (now) lock.notifyAll() }
+        }
+
+        private fun pause() = synchronized(lock) { lock.wait(if (shown) SHOWN_MS else HIDDEN_MS) }
     }
 }
