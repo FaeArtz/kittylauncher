@@ -20,8 +20,8 @@ enum class Agent(val id: String, val label: String, val binary: String, val npmP
     fun installAndRun(prompt: String, installed: Boolean): String {
         val run = command(prompt)
         if (installed) return run
-        return "echo '→ installiere $label…' && pacman -S --needed --noconfirm nodejs npm && " +
-            "npm install -g $npmPackage && $run"
+        return "echo '→ installiere $label…' && pacman -Syu --needed --noconfirm nodejs npm && " +
+            "npm install -g --allow-scripts=$npmPackage $npmPackage && $run"
     }
 
     companion object {

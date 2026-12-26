@@ -18,8 +18,10 @@ class AgentsTest {
 
     @Test fun installiertBeiBedarf() {
         val s = Agent.Codex.installAndRun("hallo", installed = false)
-        assertTrue(s.contains("pacman -S --needed --noconfirm nodejs npm"))
-        assertTrue(s.contains("npm install -g @openai/codex"))
+        // npm führt Installationsskripte nur noch mit Erlaubnis aus; ohne startet opencode nicht
+        assertTrue(s.contains("npm install -g --allow-scripts=@openai/codex @openai/codex"))
+        // -S ohne -yu wäre ein Teil-Upgrade: neues Node gegen altes openssl
+        assertTrue(s.contains("pacman -Syu --needed --noconfirm nodejs npm"))
         assertTrue(s.endsWith("codex 'hallo'"))
         assertEquals("codex 'hallo'", Agent.Codex.installAndRun("hallo", installed = true))
     }
