@@ -214,7 +214,7 @@ class HomeActivity : ComponentActivity() {
         LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1_000) } }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Palette.lilac, fontFamily = Mono, fontSize = 72.sp)
-            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM")), color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)
+            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", UI_LOCALE)), color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)
         }
     }
 

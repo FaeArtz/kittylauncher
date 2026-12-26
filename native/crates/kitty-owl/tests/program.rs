@@ -296,7 +296,7 @@ fn mitgelieferte_widgets_laufen() {
                     rt.set_source_value(&s.name, v);
                     continue;
                 }
-                (SourceKind::Http, _) => r#"{"current_condition":[{"temp_C":"7","weatherDesc":[{"value":"Nebel"}]}],"weather":[{"date":"2027-01-14","mintempC":"0","maxtempC":"2"},{"date":"2027-01-15","mintempC":"1","maxtempC":"6"}]}"#.to_string(),
+                (SourceKind::Http, _) => r#"{"current_condition":[{"temp_C":"7","weatherDesc":[{"value":"Mist"}],"lang_de":[{"value":"Nebel"}]}],"weather":[{"date":"2027-01-14","mintempC":"0","maxtempC":"2"},{"date":"2027-01-15","mintempC":"1","maxtempC":"6"}]}"#.to_string(),
                 (_, "mem") => "2100 7800".into(),
                 (_, "disk") => "41%".into(),
                 (_, "load") => "0.42".into(),

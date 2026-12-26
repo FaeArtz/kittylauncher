@@ -24,7 +24,7 @@ widget "wetter" {
       Spacer { weight: 1 }
       Text { text: cur == null ? (w != null && !w.ok ? "offline" : "…") : "${cur.temp_C}°"; style: title; color: magenta }
     }
-    Text { text: cur == null ? "" : cur.weatherDesc[0].value; style: small; color: muted; maxLines: 1 }
+    Text { text: cur == null ? "" : (cur["lang_${lang()}"] ?? cur.weatherDesc)[0].value; style: small; color: muted; maxLines: 1 }
     Row {
       gap: 10
       for d in days {

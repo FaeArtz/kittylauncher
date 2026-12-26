@@ -14,7 +14,6 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.ZoneId
-import java.util.Locale
 
 /**
  * Ein laufendes Widget: lädt es in die Engine, fragt Quellen ab, tickt Trigger und hält den Baum aktuell.
@@ -76,7 +75,7 @@ class WidgetHost(
         val offset = ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds
         return JSONObject()
             .put("theme", OwlTheme.json())
-            .put("lang", Locale.getDefault().language)
+            .put("lang", art.faeartz.kittylauncher.UI_LOCALE.language)
             .put("now", now)
             .put("time", (System.nanoTime() - started) / 1e9)
             .put("utcOffset", offset)
