@@ -21,12 +21,14 @@ enum class Mode(val id: String, val label: String) {
 }
 
 /** Wann etwas dran ist. Beide Einstellungen bleiben beim Umschalten erhalten. [times] in Minuten seit Mitternacht. */
-data class Plan(val mode: Mode, val hours: Int = 8, val times: List<Int> = listOf(7 * 60, 18 * 60)) {
-    fun json(): JSONObject = JSONObject().put("mode", mode.id).put("hours", hours).put("times", JSONArray(times))
+data class Plan(val mode: Mode, val hours: Int = 8, val times: List<Int> = listOf(7 * 60, 18 * 60), val since: Long = 0) {
+    /** [since]: wann der Plan zuletzt geändert wurde (0 = unbekannt); feste Zeiten davor gelten nicht als verpasst. */
+    fun json(): JSONObject = JSONObject().put("mode", mode.id).put("hours", hours).put("times", JSONArray(times)).apply { if (since > 0) put("since", since) }
     companion object {
         fun from(j: JSONObject?, fallback: Plan): Plan = if (j == null) fallback else Plan(
             Mode.of(j.optString("mode")), j.optInt("hours", fallback.hours).coerceIn(1, 24 * 30),
             j.optJSONArray("times")?.let { a -> (0 until a.length()).map { a.getInt(it).coerceIn(0, 1439) }.distinct().sorted() } ?: fallback.times,
+            j.optLong("since", 0),
         )
     }
 }

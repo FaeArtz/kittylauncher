@@ -27,7 +27,9 @@ object CatLogic {
             val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
             val slots = (-2L..2L).flatMap { d -> plan.times.sorted().map { today.plusDays(d).atTime(it / 60, it % 60).atZone(zone).toInstant().toEpochMilli() } }
             val current = slots.indexOfLast { it <= now }
-            if (last == null) slots[current + 1]
+            // Noch kein Eintrag: die laufende Zeit ist offen, wenn es den Plan da schon gab. Sonst wäre im Moment des
+            // Weckers immer schon die nächste dran, und es käme nie eine Erinnerung.
+            if (last == null) slots[if (slots[current] > plan.since) current else current + 1]
             else (current..slots.lastIndex).firstOrNull { i -> last < slots[i] - minOf(2 * HOUR, (slots[i] - slots[i - 1]) / 2) }?.let { slots[it] }
         }
     }

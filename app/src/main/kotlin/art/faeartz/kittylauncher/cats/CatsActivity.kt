@@ -312,7 +312,8 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     }
 
     @Composable
-    private fun PlanEditor(plan: Plan, onChange: (Plan) -> Unit) {
+    private fun PlanEditor(plan: Plan, onPlan: (Plan) -> Unit) {
+        val onChange = { p: Plan -> if (p != plan) onPlan(p.copy(since = System.currentTimeMillis())) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
             for (m in Mode.entries) {
                 Text(m.label, color = if (plan.mode == m) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 14.sp,

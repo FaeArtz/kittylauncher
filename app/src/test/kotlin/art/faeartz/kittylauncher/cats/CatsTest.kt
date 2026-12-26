@@ -32,7 +32,18 @@ class CatsTest {
         // verpasstes verfällt mit der nächsten Zeit
         assertEquals(t(26, 18), CatLogic.due(times, t(24, 18), t(26, 19), zone))
         // noch nie: die nächste Zeit, nicht sofort überfällig
-        assertEquals(t(26, 18), CatLogic.due(times, null, t(26, 8), zone))
+        assertEquals(t(26, 18), CatLogic.due(times.copy(since = t(26, 7, 30)), null, t(26, 8), zone))
+    }
+
+    /** Neue Katze ohne Eintrag: im Moment des Weckers muss die Zeit fällig sein, nicht schon die nächste. */
+    @Test fun festeZeitenOhneErstenEintrag() {
+        val plan = times.copy(since = t(26, 17, 40))
+        assertEquals(t(26, 18), CatLogic.due(plan, null, t(26, 17, 59), zone))
+        assertEquals(t(26, 18), CatLogic.due(plan, null, t(26, 18), zone))
+        assertEquals(t(26, 18), CatLogic.due(plan, null, t(26, 23), zone))
+        assertEquals("verpasst verfällt mit der nächsten", t(27, 7), CatLogic.due(plan, null, t(27, 7), zone))
+        assertEquals("alter Stand ohne since", t(26, 7), CatLogic.due(times, null, t(26, 8), zone))
+        assertEquals(plan, Plan.from(plan.json(), Plan(Mode.OFF)))
         assertNull(CatLogic.due(times.copy(times = emptyList()), t(26, 7), t(26, 8), zone))
     }
 
@@ -171,6 +182,6 @@ class CatsTest {
         assertEquals("3 days ago", CatLogic.ago(0, 73 * 3_600_000L))
         assertEquals("since 07:00", CatLogic.foodLine(fed(t(25, 18), lil.copy(food = times)), lil.copy(food = times), t(26, 8), zone))
         assertEquals("ok until 18:00", CatLogic.foodLine(fed(t(26, 7), lil.copy(food = times)), lil.copy(food = times), t(26, 8), zone))
-        assertEquals("at 18:00", CatLogic.foodLine(CatsState(listOf(lil)), lil.copy(food = times), t(26, 8), zone))
+        assertEquals("at 18:00", CatLogic.foodLine(CatsState(listOf(lil)), lil.copy(food = times.copy(since = t(26, 7, 30))), t(26, 8), zone))
     }
 }
