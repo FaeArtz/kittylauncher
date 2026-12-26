@@ -26,6 +26,7 @@ import art.faeartz.kittylauncher.cats.CatsTile
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
+import art.faeartz.kittylauncher.ui.Tile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -142,9 +143,8 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
             menu = { currentMenu() },
         )
     }
-    Box(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Palette.surface.copy(alpha = 0.85f))
-            .border(1.dp, Palette.surfaceHigh, RoundedCornerShape(8.dp))
+    val title = remember(host) { app.widgets.catalog.source(p.widget)?.let { Catalog.title(it, "") } }
+    Tile(title, Modifier.fillMaxSize()
             .pointerInput(p.instance) { detectTapGestures(onLongPress = { onMenu() }) },
     ) {
         tree?.let { OwlTree(OwlNode(it), ctx) }

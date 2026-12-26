@@ -5,6 +5,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.ui.Backdrop
+import art.faeartz.kittylauncher.ui.Look
+import art.faeartz.kittylauncher.ui.Pet
+import art.faeartz.kittylauncher.ui.Style
 
 /** Einstellungen als Compose-State, gespeichert in SharedPreferences. */
 class Prefs(context: Context) {
@@ -16,6 +20,16 @@ class Prefs(context: Context) {
     var layout by mutableStateOf(sp.getString("layout", null) ?: if (java.util.Locale.getDefault().language == "de") "de" else "us"); private set
     var theme by mutableStateOf(sp.getString("theme", "finn-term")!!); private set
     fun chooseTheme(id: String) { theme = id; sp.edit().putString("theme", id).apply() }
+    /** Aussehen: Form, Hintergrund, App-Icons und Pixeltier (siehe ui/Look.kt). */
+    var look by mutableStateOf(Look.byId(sp.getString("look", null))); private set
+    var backdrop by mutableStateOf(sp.getString("backdrop", Backdrop.LOOK)!!); private set
+    var monoIcons by mutableStateOf(sp.getBoolean("monoIcons", false)); private set
+    var pet by mutableStateOf(Pet.byId(sp.getString("pet", null))); private set
+    init { Style.look = look; Style.monoIcons = monoIcons; Style.pet = pet }
+    fun chooseLook(l: Look) { look = l; Style.look = l; sp.edit().putString("look", l.id).apply() }
+    fun chooseBackdrop(b: String) { backdrop = b; sp.edit().putString("backdrop", b).apply() }
+    fun chooseMonoIcons(on: Boolean) { monoIcons = on; Style.monoIcons = on; sp.edit().putBoolean("monoIcons", on).apply() }
+    fun choosePet(p: Pet) { pet = p; Style.pet = p; sp.edit().putString("pet", p.id).apply() }
     /** Tastatur- und Gamepad-Kürzel. */
     var shortcuts by mutableStateOf(sp.getBoolean("shortcuts", true)); private set
     fun chooseShortcuts(on: Boolean) { shortcuts = on; sp.edit().putBoolean("shortcuts", on).apply() }

@@ -35,7 +35,11 @@ import androidx.compose.ui.unit.sp
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.Native
 import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.ui.Backdrop
+import art.faeartz.kittylauncher.ui.Look
 import art.faeartz.kittylauncher.ui.Mono
+import art.faeartz.kittylauncher.ui.Pet
+import art.faeartz.kittylauncher.ui.PetView
 import art.faeartz.kittylauncher.ui.Palette
 
 class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
@@ -53,6 +57,17 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 Text("settings", color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.padding(bottom = 16.dp))
 
                 Section("look")
+                for (l in Look.entries) Choice(l.label, l.about, p.look == l) { p.chooseLook(l) }
+                if (p.look == Look.TERMINAL || p.look == Look.PIXEL) {
+                    Section("pixel pet")
+                    PetSection(app)
+                }
+
+                Section("background")
+                BackgroundSection(app)
+
+                Section("app icons")
+                if (p.showIcons) Toggle("one color", "all icons in the colors of your theme", p.monoIcons) { p.chooseMonoIcons(it) }
                 Toggle("show app icons", "off = plain text list, terminal style", p.showIcons) { p.chooseIcons(it) }
 
                 Section("theme")
@@ -142,6 +157,50 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     }
 
     /** Fertige Themes und das aus dem Hintergrundbild, jeweils mit seinen Farben daneben. */
+    @OptIn(ExperimentalLayoutApi::class)
+    @Composable private fun PetSection(app: KittyApp) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (pet in Pet.entries) {
+                val on = app.prefs.pet == pet
+                Column(
+                    Modifier.border(1.dp, if (on) Palette.pink else Palette.selection, RoundedCornerShape(8.dp)).clickable { app.prefs.choosePet(pet) }.padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    PetView(pet, 72.dp)
+                    Text(pet.label, color = if (on) Palette.pink else Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                }
+            }
+        }
+    }
+
+    @Composable private fun BackgroundSection(app: KittyApp) {
+        val p = app.prefs
+        val scope = rememberCoroutineScope()
+        var error by remember { mutableStateOf<String?>(null) }
+        // Die Bildauswahl von Android: der Launcher sieht nur das eine gewählte Bild, ohne Berechtigung
+        fun take(uri: android.net.Uri?) {
+            if (uri != null) scope.launch {
+                error = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { Backdrop.take(app, uri) } }.exceptionOrNull()?.let { "that picture did not work: ${it.message}" }
+                if (error == null) p.chooseBackdrop(Backdrop.PICTURE)
+            }
+        }
+        val gallery = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia()) { take(it) }
+        val files = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { take(it) }
+        // Nicht jedes Gerät hat die Bildauswahl, dann die Dateiauswahl
+        fun choose() {
+            runCatching { gallery.launch(androidx.activity.result.PickVisualMediaRequest(androidx.activity.result.contract.ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+                .recoverCatching { files.launch(arrayOf("image/*")) }
+                .onFailure { error = "this phone has no app to pick pictures" }
+        }
+        Choice("from the look", "night sky and pixel bring their own, the others are plain", p.backdrop == Backdrop.LOOK) { p.chooseBackdrop(Backdrop.LOOK) }
+        Choice("plain", "only the color of your theme", p.backdrop == Backdrop.NONE) { p.chooseBackdrop(Backdrop.NONE) }
+        Choice("your picture", "darkened a little so text stays readable", p.backdrop == Backdrop.PICTURE) {
+            if (Backdrop.file(app).isFile) p.chooseBackdrop(Backdrop.PICTURE) else choose()
+        }
+        if (p.backdrop == Backdrop.PICTURE) Link("choose another picture") { choose() }
+        error?.let { Text(it, color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp) }
+    }
+
     @Composable private fun ThemeSection(app: KittyApp) {
         val wall = remember { app.themes.wallpaper() }
         for (t in Themes.ready + listOfNotNull(wall)) {

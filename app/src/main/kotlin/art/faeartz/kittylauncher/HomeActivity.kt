@@ -65,6 +65,8 @@ import androidx.compose.ui.semantics.semantics
 import art.faeartz.kittylauncher.ui.KittyUi
 import art.faeartz.kittylauncher.ui.AppIcon
 import art.faeartz.kittylauncher.ui.LinuxMark
+import art.faeartz.kittylauncher.ui.Look
+import art.faeartz.kittylauncher.ui.frame
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
@@ -201,6 +203,7 @@ class HomeActivity : KittyActivity() {
         // Agent fehlt im Arch: erst fragen, dann installieren (nichts ungefragt)
         var pendingInstall by remember { mutableStateOf<Pair<Agent, String>?>(null) }
         var reload by remember { mutableIntStateOf(0) }
+        var firstRows by remember { mutableIntStateOf(0) }
         var addOnPage by remember { mutableStateOf<Int?>(null) }
         var resumed by remember { mutableStateOf(true) }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { resumed = false }
@@ -213,10 +216,10 @@ class HomeActivity : KittyActivity() {
         LaunchedEffect(reload) {
             items = if (reload <= 1 && firstLoad != null) firstLoad!!.await().also { firstLoad = null } else withContext(Dispatchers.IO) { repo.items() }
         }
-        LaunchedEffect(items) {
+        LaunchedEffect(items, prefs.monoIcons) {
             hints = duplicateHints(items)
             // Alle Icons vorab, damit beim Wischen keins mehr geladen werden muss
-            withContext(Dispatchers.IO) { items.forEach { repo.icon(it) } }
+            withContext(Dispatchers.IO) { items.forEach { if (prefs.monoIcons) repo.monoIcon(it) else repo.icon(it) } }
         }
 
         var lastEnter by remember { mutableLongStateOf(0L) }
@@ -295,9 +298,11 @@ class HomeActivity : KittyActivity() {
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
         val compact = art.faeartz.kittylauncher.ui.Compact.now()
+        art.faeartz.kittylauncher.ui.Backdrop.View(this, prefs.backdrop)
+        art.faeartz.kittylauncher.ui.Backdrop.Veil { if (query.isNotBlank()) 1f else sheet.progress }
         Column(
             // displayCutout: außen am Flip ragen die Kameras ins Bild
-            Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().displayCutoutPadding().imePadding()
+            Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding().imePadding()
                 .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 12.dp)
                 .draggable(rememberDraggableState { if (query.isBlank()) sheet.drag(it) }, Orientation.Vertical, onDragStopped = { if (query.isBlank()) sheet.settle(it) }),
         ) {
@@ -319,12 +324,20 @@ class HomeActivity : KittyActivity() {
                     val pager = rememberPagerState { pages }
                     LaunchedEffect(homePresses) { if (homePresses > 0) pager.animateScrollToPage(0) }
                     LaunchedEffect(pager) { pageFlips.collect { pager.animateScrollToPage((pager.targetPage + it).coerceIn(0, pager.pageCount - 1)) } }
+                    val chips = prefs.look == Look.TERMINAL
+                    if (chips) PageChips(pages, pager.currentPage, onPage = { scope.launch { pager.animateScrollToPage(it) } }) { sheet.go(true) }
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
-                                Spacer(Modifier.weight(1f))
-                                Clock(compact)
-                                Spacer(Modifier.weight(1f))
+                                val seen = pager.currentPage == 0 && resumed && homeShown
+                                // Kacheln auf der ersten Seite: außer im schlichten Look immer angeboten, dort nur, wenn welche da sind
+                                val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
+                                if (!grid) Spacer(Modifier.weight(1f))
+                                HomeClock(compact, seen)
+                                if (grid) Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp).onSizeChanged {
+                                    firstRows = art.faeartz.kittylauncher.owl.gridRows(it.width / density, it.height / density)
+                                }) { art.faeartz.kittylauncher.owl.WidgetPage(app, 0, visible = seen) { addOnPage = 0 } }
+                                else Spacer(Modifier.weight(1f))
                                 Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, compact, ::open) { menuFor = it }
                             }
                         } else {
@@ -332,11 +345,12 @@ class HomeActivity : KittyActivity() {
                         }
                     }
                     // Wenig Höhe: Punkte und Hinweis teilen sich eine Zeile, die auch antippbar ist
-                    if (compact) Box(Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    if (chips) Spacer(Modifier.height(8.dp))
+                    else if (compact) Box(Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                         PageDots(pages, pager.currentPage)
-                        Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd))
+                        Text("⌃ apps", color = faint(), fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd))
                     } else PageDots(pages, pager.currentPage)
-                    if (!compact) Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    if (!compact && !chips) Text("⌃ apps", color = faint(), fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 8.dp))
                 }
                 if (drawerReady || drawerShown) Drawer(items, tabs, tabPager, sheet, prefs.showIcons, ::open, { menuFor = it },
@@ -361,7 +375,7 @@ class HomeActivity : KittyActivity() {
 
         addOnPage?.let { page ->
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
-                val rows = art.faeartz.kittylauncher.owl.gridRows(maxWidth.value, maxHeight.value * 0.8f)
+                val rows = if (page == 0 && firstRows > 0) firstRows else art.faeartz.kittylauncher.owl.gridRows(maxWidth.value, maxHeight.value * 0.8f)
                 art.faeartz.kittylauncher.owl.AddWidgetDialog(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }) { addOnPage = null }
             }
         }
@@ -389,6 +403,9 @@ class HomeActivity : KittyActivity() {
     }
 
     // ---- Teile ----
+
+    /** Nebensächliche Schrift auf der Startseite; über einem Bild heller, sonst geht sie unter. */
+    private fun faint() = if (art.faeartz.kittylauncher.ui.Backdrop.shown) Palette.foreground.copy(alpha = 0.75f) else Palette.dim
 
     /** Kopf im Termux-Reiter: liest ~/.shortcuts beim Öffnen neu, zeigt, was fehlt. */
     @Composable
@@ -424,12 +441,57 @@ class HomeActivity : KittyActivity() {
         }
     }
 
+    /** Statusleiste im Terminal-Look: Seiten wie Arbeitsflächen, rechts die App-Liste. */
+    @Composable
+    private fun PageChips(count: Int, current: Int, onPage: (Int) -> Unit, onApps: () -> Unit) {
+        Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            repeat(count) { i ->
+                Text("${i + 1}", color = if (i == current) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 12.sp,
+                    modifier = Modifier.background(if (i == current) Palette.lilac else Palette.surface, RoundedCornerShape(6.dp)).clickable { onPage(i) }.padding(horizontal = 10.dp, vertical = 4.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            Text("⌃ apps", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
+                modifier = Modifier.background(Palette.surface, RoundedCornerShape(6.dp)).clickable(onClick = onApps).padding(horizontal = 10.dp, vertical = 4.dp))
+        }
+    }
+
+    /** Die Uhr im gewählten Look, im Terminal- und Pixel-Look mit dem Pixeltier daneben. */
+    @Composable
+    private fun HomeClock(compact: Boolean, seen: Boolean) {
+        val look = app.prefs.look
+        if (look == Look.CLASSIC || look == Look.NIGHT) {
+            if (look == Look.NIGHT && !compact) Spacer(Modifier.height(48.dp))
+            Clock(compact)
+            return
+        }
+        var now by remember { mutableStateOf(LocalDateTime.now()) }
+        LaunchedEffect(seen) { while (seen) { now = LocalDateTime.now(); delay(1_000) } }
+        val pixel = look == Look.PIXEL
+        val size = if (compact) 34.sp else 58.sp
+        val body = @Composable {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    val style = TextStyle(fontFamily = Mono, fontSize = size, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
+                        shadow = if (pixel) androidx.compose.ui.graphics.Shadow(Palette.pink.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(10f, 10f), 0.1f) else null)
+                    Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = if (pixel) Palette.foreground else Palette.lilac, style = style, maxLines = 1, softWrap = false)
+                    Text(now.format(DateTimeFormatter.ofPattern("EEE d MMMM", UI_LOCALE)).lowercase(), color = if (pixel) Palette.foreground else Palette.pink, fontFamily = Mono, fontSize = if (compact) 12.sp else 15.sp,
+                        style = if (pixel) TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Palette.background, androidx.compose.ui.geometry.Offset(4f, 4f), 6f)) else TextStyle.Default)
+                }
+                art.faeartz.kittylauncher.ui.PetView(app.prefs.pet, if (compact) 56.dp else if (pixel) 120.dp else 96.dp, awake = seen)
+            }
+        }
+        if (pixel) { if (!compact) Spacer(Modifier.height(28.dp)); body() }
+        else art.faeartz.kittylauncher.ui.Tile("clock", Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(if (compact) 84.dp else 150.dp),
+            info = "week ${now.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", strong = true) { Box(Modifier.align(Alignment.Center)) { body() } }
+    }
+
     @Composable
     private fun Clock(compact: Boolean) {
         var now by remember { mutableStateOf(LocalDateTime.now()) }
         LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1_000) } }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Palette.lilac, fontFamily = Mono, fontSize = if (compact) 36.sp else 72.sp)
+            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = if (app.prefs.look == Look.NIGHT) Palette.foreground else Palette.lilac, fontFamily = Mono, fontSize = if (compact) 36.sp else 72.sp,
+                style = if (app.prefs.look == Look.NIGHT) TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Palette.lilac, blurRadius = 40f)) else TextStyle.Default)
             Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", UI_LOCALE)), color = Palette.pink, fontFamily = Mono, fontSize = if (compact) 13.sp else 16.sp)
         }
     }
@@ -438,7 +500,7 @@ class HomeActivity : KittyActivity() {
     @Composable
     private fun Favorites(favs: List<LaunchItem>, icons: Boolean, compact: Boolean, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit) {
         if (favs.isEmpty()) {
-            Text("long press an app to pin it here", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp,
+            Text("long press an app to pin it here", color = faint(), fontFamily = Mono, fontSize = 11.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(8.dp))
             return
         }
@@ -587,9 +649,8 @@ class HomeActivity : KittyActivity() {
 
     @Composable
     private fun Bar(query: String, onQuery: (String) -> Unit, agent: Agent?, onEnter: () -> Unit, onAgent: () -> Unit, onMic: () -> Unit, focusRequester: FocusRequester) {
-        val shape = RoundedCornerShape(10.dp)
         Row(
-            Modifier.fillMaxWidth().background(Palette.surface, shape).border(1.dp, Palette.selection, shape).padding(start = 14.dp, end = 6.dp),
+            Modifier.fillMaxWidth().frame(strong = true, corner = if (app.prefs.look == Look.NIGHT) 24.dp else 10.dp).padding(start = 14.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text("❯ ", color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)

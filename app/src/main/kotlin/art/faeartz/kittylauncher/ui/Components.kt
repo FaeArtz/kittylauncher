@@ -30,6 +30,7 @@ val Mono = FontFamily.Monospace
 /** Icon einer App, im Hintergrund geladen; bis dahin (oder ohne Icon) der erste Buchstabe. */
 @Composable
 fun AppIcon(item: LaunchItem, repo: AppRepository, size: Dp = 44.dp) {
+    if (Style.monoIcons) { MonoAppIcon(item, repo, size); return }
     // Schon geladen: ohne Umweg über einen Hintergrund-Thread, das zählt beim Scrollen
     val cached = remember(item.key) { repo.cachedIcon(item) }
     val icon = cached ?: produceState<ImageBitmap?>(null, item.key) { value = withContext(Dispatchers.IO) { repo.icon(item) } }.value
@@ -43,6 +44,17 @@ fun AppIcon(item: LaunchItem, repo: AppRepository, size: Dp = 44.dp) {
                 Text(item.label.take(1).uppercase(), color = Palette.lilac, fontFamily = Mono, fontSize = (size.value * 0.45f).sp)
             }
         }
+    }
+}
+
+/** Einfarbig in den Farben des Themes, auf einer Fläche im gewählten Look. */
+@Composable
+private fun MonoAppIcon(item: LaunchItem, repo: AppRepository, size: Dp) {
+    val cached = remember(item.key) { repo.cachedMono(item) }
+    val icon = cached ?: produceState<ImageBitmap?>(null, item.key) { value = withContext(Dispatchers.IO) { repo.monoIcon(item) } }.value
+    Box(Modifier.size(size).frame(corner = size / 4), contentAlignment = Alignment.Center) {
+        if (icon != null) Image(icon, contentDescription = null, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(Palette.lilac), modifier = Modifier.fillMaxSize(0.82f))
+        else Text(item.label.take(1).uppercase(), color = Palette.lilac, fontFamily = Mono, fontSize = (size.value * 0.45f).sp)
     }
 }
 

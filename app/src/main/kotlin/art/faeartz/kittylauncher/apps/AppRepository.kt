@@ -11,6 +11,7 @@ import android.os.Build
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import art.faeartz.kittylauncher.KittyApp
@@ -115,6 +116,27 @@ class AppRepository(private val context: Context) {
         }.getOrNull() ?: return null
         bmp.prepareToDraw() // gleich auf die Grafikkarte, nicht erst beim ersten Zeichnen
         return bmp.asImageBitmap().also { icons.put(item.key, it) }
+    }
+
+    fun cachedMono(item: LaunchItem): ImageBitmap? = icons.get("mono:${item.key}")
+
+    /** Icon als Schablone zum Einfärben: das einfarbige der App (Android 13), sonst aus dem bunten abgeleitet (IO). */
+    fun monoIcon(item: LaunchItem): ImageBitmap? {
+        cachedMono(item)?.let { return it }
+        val own = if (android.os.Build.VERSION.SDK_INT >= 33 && item is LaunchItem.AndroidApp) runCatching {
+            (pm.getActivityIcon(ComponentName(item.packageName, item.activity)) as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome
+        }.getOrNull() else null
+        val bmp = if (own != null) Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888).also {
+            // Ebenen sind 108 Einheiten groß, zu sehen sind die mittleren 72
+            val edge = iconPx / 4
+            own.setBounds(-edge, -edge, iconPx + edge, iconPx + edge)
+            own.draw(Canvas(it))
+        } else icon(item)?.let { full ->
+            val b = full.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+            val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+            Bitmap.createBitmap(MonoIcon.mask(px, b.width, b.height), b.width, b.height, Bitmap.Config.ARGB_8888)
+        }
+        return bmp?.asImageBitmap()?.also { icons.put("mono:${item.key}", it) }
     }
 
     /** Icon einer Android-App nach Paketname, für `Image { src: "app:org.pkg" }` in Widgets (IO). */

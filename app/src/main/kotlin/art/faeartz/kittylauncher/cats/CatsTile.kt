@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.sp
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.Palette
+import art.faeartz.kittylauncher.ui.frame
 import kotlinx.coroutines.delay
 import java.time.ZoneId
 
@@ -104,8 +105,7 @@ fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().clip(RoundedCornerShape(8.dp)).background(Palette.surface.copy(alpha = 0.85f))
-            .border(1.dp, Palette.surfaceHigh, RoundedCornerShape(8.dp))
+        Modifier.fillMaxSize().frame()
             .pointerInput(Unit) {
                 detectTapGestures(onLongPress = { menu() }, onTap = { context.startActivity(CatsActivity.intent(context, null)) })
             }
