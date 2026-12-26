@@ -39,13 +39,17 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         /** Läuft als root, bevor die Shell zum Benutzer wechselt (Installieren auch ohne sudo). */
         const val EXTRA_ROOT_COMMAND = "rootCommand"
 
+        /** So viele Spalten müssen passen (btop & Co.), sonst wird die Schrift kleiner. */
+        const val EXTRA_COLUMNS = "columns"
+
         /** Eigene Task pro Befehl, damit jeder Agent seine Karte in den Recents hat. */
-        fun intent(context: android.content.Context, command: String? = null, title: String? = null, rootCommand: String? = null): android.content.Intent =
+        fun intent(context: android.content.Context, command: String? = null, title: String? = null, rootCommand: String? = null, columns: Int = 0): android.content.Intent =
             android.content.Intent(context, TerminalActivity::class.java).apply {
                 if (command != null || rootCommand != null) {
                     putExtra(EXTRA_COMMAND, command)
                     putExtra(EXTRA_ROOT_COMMAND, rootCommand)
                     putExtra(EXTRA_TITLE, title)
+                    putExtra(EXTRA_COLUMNS, columns)
                     data = android.net.Uri.parse("kitty://terminal/${System.nanoTime()}")
                     addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
                 }
@@ -113,8 +117,11 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 AndroidView(
                     factory = { ctx ->
-                        TerminalView(ctx).also { v ->
+                        TerminalView(ctx, app.prefs.termFont).also { v ->
                             v.setPadding(12, 8, 12, 8)
+                            v.fitColumns = intent.getIntExtra(EXTRA_COLUMNS, 0)
+                            // In einem eingepassten Fenster gilt die Änderung nur dort
+                            if (v.fitColumns == 0) v.onFontSize = { app.prefs.termFont = it }
                             v.onModsConsumed = { ctrl = false; alt = false }
                             v.onExit = { code -> exited = code }
                             view = v
@@ -140,6 +147,8 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 onAlt = { alt = !alt; view?.stickyAlt = alt },
                 onKey = { view?.sendKey(it) },
                 onText = { view?.sendText(it) },
+                onZoom = { d -> view?.let { it.chooseFontSize(TermFont.step(it.shownSize + d)) } },
+                onWide = { view?.let { it.fitColumns = if (it.fitColumns == 0) TermFont.WIDE else 0 } },
                 onPaste = {
                     getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)
                         ?.coerceToText(this@TerminalActivity)?.toString()?.let { view?.paste(it) }
@@ -152,7 +161,7 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     private fun ExtraKeys(
         ctrl: Boolean, alt: Boolean,
         onCtrl: () -> Unit, onAlt: () -> Unit,
-        onKey: (Key) -> Unit, onText: (String) -> Unit, onPaste: () -> Unit,
+        onKey: (Key) -> Unit, onText: (String) -> Unit, onZoom: (Float) -> Unit, onWide: () -> Unit, onPaste: () -> Unit,
     ) {
         @Composable
         fun K(label: String, active: Boolean = false, action: () -> Unit) {
@@ -180,6 +189,9 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             K("/") { onText("/") }
             K("-") { onText("-") }
             K("ins", action = onPaste)
+            K("A−") { onZoom(-1f) }
+            K("A+") { onZoom(1f) }
+            K("80 cols", action = onWide)
         }
     }
 

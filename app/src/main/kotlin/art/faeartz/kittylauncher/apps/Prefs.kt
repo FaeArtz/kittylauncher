@@ -41,6 +41,10 @@ class Prefs(context: Context) {
     /** Linux-Fenster auf dem Grafikchip rechnen (nur Adreno, siehe linux/Gpu.kt). */
     var gpu by mutableStateOf(sp.getBoolean("gpu", false)); private set
     fun chooseGpu(on: Boolean) { gpu = on; sp.edit().putBoolean("gpu", on).apply() }
+    /** Schriftgröße im Terminal (sp). */
+    var termFont: Float
+        get() = sp.getFloat("termFont", art.faeartz.kittylauncher.terminal.TermFont.DEFAULT)
+        set(v) { sp.edit().putFloat("termFont", v).apply() }
     /** Zugeklappte Gruppen im Drawer, als "tab:Gruppe". */
     var collapsed by mutableStateOf(sp.getStringSet("collapsed", emptySet())!!.toSet()); private set
 

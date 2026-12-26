@@ -23,7 +23,7 @@ import kotlin.math.max
  * als mit Compose-Textfeldern.
  */
 @SuppressLint("ViewConstructor")
-class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View(context), Choreographer.FrameCallback {
+class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : View(context), Choreographer.FrameCallback {
 
     var session: TerminalSession? = null
         set(value) {
@@ -40,21 +40,61 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
     var onModsConsumed: () -> Unit = {}
     var onExit: (Int) -> Unit = {}
 
+    /** Von Hand gewählte Größe in sp. */
+    var fontSize = TermFont.clamp(fontSizeSp); private set
+    /** Mindestens so viele Spalten zeigen, notfalls mit kleinerer Schrift; 0 = egal. */
+    var fitColumns = 0
+        set(value) { field = value; applyFont() }
+    /** Größe von Hand geändert (Zoomen, Tasten). */
+    var onFontSize: (Float) -> Unit = {}
+
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
         typeface = Typeface.MONOSPACE
-        // Folgt der Schriftgröße aus den Android-Einstellungen, auch der nichtlinearen ab Android 14
-        textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, fontSizeSp, resources.displayMetrics)
+        textSize = px(fontSize)
     }
     private val bgPaint = Paint()
-    private val cellW = paint.measureText("M")
-    private val cellH = (paint.fontMetrics.descent - paint.fontMetrics.ascent).let { kotlin.math.ceil(it) }
-    private val baseline = -paint.fontMetrics.ascent
+    private var cellW = paint.measureText("M")
+    private var cellH = kotlin.math.ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent)
+    private var baseline = -paint.fontMetrics.ascent
     private val regular = Typeface.MONOSPACE
     private val bold = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
     private val italic = Typeface.create(Typeface.MONOSPACE, Typeface.ITALIC)
     private val boldItalic = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD_ITALIC)
 
-    private val symbols = NerdSymbols(context, cellW, cellH)
+    private var symbols = NerdSymbols(context, cellW, cellH)
+
+    // Folgt der Schriftgröße aus den Android-Einstellungen, auch der nichtlinearen ab Android 14
+    private fun px(sp: Float) = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
+
+    /** Größe von Hand; hebt [fitColumns] auf. */
+    fun chooseFontSize(sp: Float) {
+        val new = TermFont.clamp(sp)
+        if (new == fontSize && fitColumns == 0) return
+        fontSize = new
+        fitColumns = 0
+        onFontSize(new)
+    }
+
+    /** Was gerade zu sehen ist, in sp: beim Einpassen kleiner als [fontSize]. */
+    val shownSize get() = if (fitColumns > 0) TermFont.clamp(fontSize * paint.textSize / px(fontSize)) else fontSize
+
+    private fun applyFont() {
+        fun measure(size: Float) {
+            paint.typeface = regular
+            paint.textSize = size
+            cellW = paint.measureText("M")
+        }
+        measure(px(fontSize))
+        val room = width - paddingLeft - paddingRight
+        if (fitColumns > 0 && room > 0) while (cols() < fitColumns && paint.textSize > 4f) {
+            measure(minOf(paint.textSize - 0.1f, paint.textSize * room / (cellW * fitColumns)))
+        }
+        cellH = kotlin.math.ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent)
+        baseline = -paint.fontMetrics.ascent
+        symbols = NerdSymbols(context, cellW, cellH)
+        sizeChanged = true
+        invalidate()
+    }
 
     private val background get() = theme.background or OPAQUE
     private val cursorChars = CharArray(2)
@@ -109,6 +149,7 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         sizeChanged = true
+        if (fitColumns > 0 && w != oldw) applyFont()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -328,7 +369,19 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
         return super.onKeyDown(keyCode, event)
     }
 
-    // ---- Touch: Tippen = Tastatur, Ziehen = Scrollback ----
+    // ---- Touch: Tippen = Tastatur, Ziehen = Scrollback, zwei Finger = Schriftgröße ----
+
+    private var pinched = false
+    private var pinchSize = 0f
+    private val pinch = android.view.ScaleGestureDetector(context, object : android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        override fun onScaleBegin(d: android.view.ScaleGestureDetector): Boolean { pinchSize = shownSize; return true }
+        override fun onScale(d: android.view.ScaleGestureDetector): Boolean {
+            pinchSize *= d.scaleFactor
+            // In halben Schritten: jede Änderung lässt das Programm darin neu zeichnen
+            TermFont.step(pinchSize).let { if (it != shownSize) chooseFontSize(it) }
+            return true
+        }
+    }).apply { isQuickScaleEnabled = false }
 
     private var downY = 0f
     private var lastY = 0f
@@ -336,6 +389,11 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        pinch.onTouchEvent(e)
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) pinched = false
+        if (e.pointerCount > 1) pinched = true
+        // Bis alle Finger oben sind, sonst scrollt der übrig gebliebene oder öffnet die Tastatur
+        if (pinched) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downY = e.y; lastY = e.y; scrolling = false }
             MotionEvent.ACTION_MOVE -> {

@@ -168,7 +168,7 @@ class AppRepository(private val context: Context) {
     private fun launchLinux(from: Context, entry: DesktopEntry) {
         val command = entry.argv().joinToString(" ") { art.faeartz.kittylauncher.agent.Shell.quote(it) }
         if (entry.terminal) {
-            from.startActivity(TerminalActivity.intent(from, command, entry.name))
+            from.startActivity(TerminalActivity.intent(from, command, entry.name, columns = art.faeartz.kittylauncher.terminal.TermFont.columnsFor(entry.argv())), direct(from))
             return
         }
         // Ohne Schrift beenden sich foot & Co. still. Das Image bringt keine mit; installiert wird nur nach
