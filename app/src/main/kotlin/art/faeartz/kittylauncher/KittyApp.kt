@@ -21,8 +21,16 @@ class KittyApp : Application() {
             afterPrepare = {
                 art.faeartz.kittylauncher.purr.PurrAgents.write(it)
                 handy.applyLinks()
+                // Nach einem App-Update kann ein neuer Treiber beiliegen
+                if (prefs.gpu) installGpu(it.rootfs)
             },
+            gpu = { prefs.gpu },
         )
+    }
+    /** Nicht jede Fassung bringt den Treiber mit (F-Droid). */
+    val gpuVersion: String? by lazy { runCatching { assets.open("gpu/version").bufferedReader().use { it.readText() } }.getOrNull() }
+    fun installGpu(rootfs: File) {
+        art.faeartz.kittylauncher.linux.Gpu.install(rootfs, gpuVersion ?: return) { assets.open("gpu/$it") }
     }
     val bootstrap by lazy { Bootstrap(proot, cacheDir) }
     /** Die Paketauswahl (assets/packages.json, scripts/package-sizes.py). */

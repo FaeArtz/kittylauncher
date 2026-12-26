@@ -89,6 +89,10 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 if (app.proot.installed) {
                     Section("linux packages")
                     LinuxPackages(app)
+                    if (app.gpuVersion != null && art.faeartz.kittylauncher.linux.Gpu.possible()) {
+                        Section("linux graphics")
+                        GpuSection(app)
+                    }
                 }
 
                 Section("termux")
@@ -134,6 +138,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     companion object {
         const val SHOW_HANDY = "handy"
         const val SHOW_UPDATE = "update"
+        private const val CHECKING = "asking the graphics chip…"
     }
 
     /** Fertige Themes und das aus dem Hintergrundbild, jeweils mit seinen Farben daneben. */
@@ -476,6 +481,33 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                     val command = "pacman -Sy && " + Packages.command(add, remove, groups, confirm = true)
                     startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, "packages", rootCommand = command))
                 }
+            }
+        }
+    }
+
+    @Composable private fun GpuSection(app: KittyApp) {
+        val gpu = art.faeartz.kittylauncher.linux.Gpu
+        var status by remember { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
+        Toggle("use the graphics chip", status ?: "experimental: 3D, videos and browsers in linux windows run on the phone's GPU. restart open linux apps after changing it", app.prefs.gpu) { on ->
+            if (!on) { app.prefs.chooseGpu(false); status = null; return@Toggle }
+            if (status == CHECKING) return@Toggle
+            status = CHECKING
+            scope.launch {
+                val packages = withContext(Dispatchers.IO) { gpu.packagesInstalled(app.proot.rootfs) }
+                if (!packages) {
+                    status = "needs ${gpu.PACKAGES.joinToString(" and ")} in linux, switch it on again when they are installed"
+                    startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, "graphics",
+                        rootCommand = "pacman -Syu --needed ${gpu.PACKAGES.joinToString(" ")}"))
+                    return@launch
+                }
+                // Erst wenn der Treiber den Chip wirklich findet: sonst starteten manche Apps gar nicht mehr
+                val r = withContext(Dispatchers.IO) {
+                    runCatching { app.installGpu(app.proot.rootfs); app.proot.prepare(); gpu.check(app.proot) }
+                        .getOrElse { art.faeartz.kittylauncher.linux.Gpu.Check(false, it.message ?: "could not install the driver") }
+                }
+                app.prefs.chooseGpu(r.ok)
+                status = if (r.ok) "on: ${r.text}. restart open linux apps" else "stays off: ${r.text}"
             }
         }
     }

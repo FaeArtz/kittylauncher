@@ -56,6 +56,7 @@ class LinuxWindowActivity : art.faeartz.kittylauncher.keys.KittyActivity(), Surf
             layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { setMargins(4, 0, 4, 0) }
         })
         key("⌨") { input.toggleKeyboard() }
+        key("touch", "touch") { input.directTouch = !input.directTouch; paintMods(); app.prefs.setDirectTouch(appId, input.directTouch) }
         key("esc") { input.tap(Evdev.KEY_ESC) }
         key("tab") { input.tap(Evdev.KEY_TAB) }
         key("ctrl", "ctrl") { input.stickyCtrl = !input.stickyCtrl; paintMods() }
@@ -86,10 +87,15 @@ class LinuxWindowActivity : art.faeartz.kittylauncher.keys.KittyActivity(), Surf
             WindowInsetsCompat.CONSUMED
         }
         setContentView(root)
+        input.directTouch = app.prefs.directTouch(appId)
+        paintMods()
         updateTitle()
     }
 
+    private val appId get() = app.wayland.windows[id]?.appId.orEmpty()
+
     private fun paintMods() {
+        keys.findViewWithTag<TextView>("touch")?.setBackgroundColor(if (input.directTouch) PINK else SURFACE)
         ctrlLabel?.setBackgroundColor(if (input.stickyCtrl) PINK else SURFACE)
         altLabel?.setBackgroundColor(if (input.stickyAlt) PINK else SURFACE)
     }

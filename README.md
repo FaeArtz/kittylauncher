@@ -25,6 +25,7 @@ Once a day the app checks GitHub for a new version. It only installs one when yo
 Swipe up for all apps. They are sorted into groups like social, money or games, and if one is in the wrong place, long
 press it and pick another group. Up to six favorites stay on the home screen. You can show icons or a plain text list.
 There are several themes, or the colors come from your wallpaper.
+On a Galaxy Z Flip, add the kittylauncher widget to the cover screen, a tap opens the launcher out there.
 
 The bar at the bottom opens apps after a few letters. Whole sentences go to a coding agent if you set one up: Claude
 Code, opencode or Codex. The microphone takes dictation, with the speech recognition of your phone or offline with
@@ -39,8 +40,9 @@ them pixel by pixel. If two people feed the same cats, both phones can share the
 ### Linux
 
 Arch Linux ARM runs in proot, so no root and no unlocked bootloader. The setup asks who you want to be (root or your own
-user) and which packages you want, nothing is preselected. There is a terminal, and every Linux window gets its own card
-in Android's recent apps.
+user) and which packages you want, nothing is preselected. There is a terminal with Nerd Font icons, and every Linux
+window gets its own card in Android's recent apps. One finger is the mouse, two or more reach the app as fingers, so you
+can pinch. On phones with an Adreno chip there is an experimental switch for running 3D on it.
 
 Inside Linux, the `purr` command talks to the phone: battery, notifications, clipboard, files, location, calendar and more.
 With `purr screen` an agent can read the screen, tap and type, either only in apps you pick or in all of them. A

@@ -9,3 +9,4 @@ keystore.properties
 *.jks
 native/third_party/
 dist/
+app/src/main/assets/gpu/

@@ -94,7 +94,7 @@ class LiveProc(private val cpus: Int) {
     companion object {
         const val HZ = 100
         /** Diese Dateien schreibt LiveProc; FakeProc legt sie nur einmal an. */
-        val FILES = setOf("stat", "uptime", "loadavg", "net/dev")
+        val FILES = setOf("stat", "uptime", "loadavg", "net/dev", "diskstats")
         private const val US_PER_JIFFY = 1_000_000L / HZ
 
         private val MOBILE = Regex("^(rmnet|ccmni|seth|pdp|v4-rmnet|rev_rmnet|wwan).*")
@@ -131,6 +131,7 @@ class LiveProc(private val cpus: Int) {
  */
 class LiveProcWriter(private val procDir: File, private val sysDir: File, private val cpus: Int, private val uptime: () -> Double) {
     private val live = LiveProc(cpus)
+    private val disk = DiskIo()
     @Volatile private var thread: Thread? = null
 
     private fun idleUs(cpu: Int): Long? {
@@ -157,6 +158,7 @@ class LiveProcWriter(private val procDir: File, private val sysDir: File, privat
         write("uptime", live.uptime())
         write("loadavg", live.loadavg(tasks))
         runCatching { writeNet() }
+        runCatching { writeDisk() }
     }
 
     /** /proc/net/dev und /sys/class/net/<name>/statistics (btop liest letzteres), beides gesperrt. */
@@ -181,6 +183,12 @@ class LiveProcWriter(private val procDir: File, private val sysDir: File, privat
             writeAbs(File(d, "statistics/rx_packets"), "${c.rxPackets}\n")
             writeAbs(File(d, "statistics/tx_packets"), "${c.txPackets}\n")
         }
+    }
+
+    private fun writeDisk() {
+        disk.step(DiskIo.ownProcesses())
+        write("diskstats", DiskIo.diskstats(disk.stat()))
+        writeAbs(File(sysDir, "block/${DiskIo.DEVICE}/stat"), disk.stat() + "\n")
     }
 
     private fun write(name: String, text: String) = writeAbs(File(procDir, name), text)

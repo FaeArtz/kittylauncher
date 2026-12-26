@@ -19,7 +19,8 @@ import kotlin.math.hypot
  * Liegt durchsichtig über der Surface eines Linux-Fensters und übersetzt Eingaben:
  * Finger → Maus (Tippen = Linksklick, ziehen = scrollen, lange drücken und ziehen = markieren
  * bzw. ziehen mit gedrückter Taste, lange drücken und loslassen = Rechtsklick),
- * echte Maus und Hardware-Tastatur direkt, Bildschirmtastatur als Text.
+ * echte Maus und Hardware-Tastatur direkt, Bildschirmtastatur als Text. Ab zwei Fingern gehen sie als Finger an
+ * die App (zoomen, drehen, siehe [TouchRouter]).
  */
 @SuppressLint("ViewConstructor")
 class WaylandInputView(context: Context, private val windowId: Int, private val scale: () -> Int) : View(context) {
@@ -157,6 +158,34 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
         }
     }
 
+    private val router = TouchRouter(object : TouchSink {
+        override fun down(slot: Int, x: Float, y: Float) = Native.waylandTouchDown(windowId, slot, x.toDouble(), y.toDouble())
+        override fun motion(slot: Int, x: Float, y: Float) = Native.waylandTouchMotion(windowId, slot, x.toDouble(), y.toDouble())
+        override fun up(slot: Int) = Native.waylandTouchUp(slot)
+        override fun frame() = Native.waylandTouchFrame()
+        override fun cancel() = Native.waylandTouchCancel()
+        override fun dropMouse() = dropMouseGesture()
+    })
+
+    /** Schon der erste Finger geht als Finger an die App, statt Maus zu sein. */
+    var directTouch by router::direct
+
+    private fun dropMouseGesture() {
+        removeCallbacks(longRunnable)
+        if (dragging) Native.waylandButton(windowId, LinuxWindowActivity.BTN_LEFT, false)
+        armed = false; dragging = false; scrolling = false
+    }
+
+    private fun fingers(e: MotionEvent) = (0 until e.pointerCount).map { TouchRouter.Finger(e.getPointerId(it), e.getX(it), e.getY(it)) }
+
+    private fun routed(e: MotionEvent): Boolean = when (e.actionMasked) {
+        MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> router.down(fingers(e))
+        MotionEvent.ACTION_MOVE -> router.move(fingers(e))
+        MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP -> router.up(e.getPointerId(e.actionIndex))
+        MotionEvent.ACTION_CANCEL -> router.cancel()
+        else -> false
+    }
+
     private fun motion(x: Float, y: Float) = Native.waylandPointer(windowId, x.toDouble(), y.toDouble())
 
     private fun click(button: Int) {
@@ -167,6 +196,7 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         if (e.isFromSource(InputDevice.SOURCE_MOUSE)) return mouse(e)
+        if (routed(e)) return true
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = e.x; downY = e.y; lastX = e.x; lastY = e.y
@@ -209,9 +239,7 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
                 armed = false; dragging = false
             }
             MotionEvent.ACTION_CANCEL -> {
-                removeCallbacks(longRunnable)
-                if (dragging) Native.waylandButton(windowId, LinuxWindowActivity.BTN_LEFT, false)
-                armed = false; dragging = false
+                dropMouseGesture()
             }
         }
         return true

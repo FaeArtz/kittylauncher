@@ -5,3 +5,6 @@
 - Agents can use the screen, only in apps you pick (off by default)
 - Keyboard and gamepad shortcuts
 - Fixed: reminders for new cats never came
+- Nerd Font icons in the terminal
+- Pinch and other gestures in Linux windows
+- Layout and widget for the cover screen of flip phones

@@ -6,6 +6,7 @@ use smithay::backend::renderer::utils::{RendererSurfaceStateUserData, on_commit_
 use smithay::desktop::{PopupKind, PopupManager, Window, WindowSurfaceType, find_popup_root_surface};
 use smithay::input::keyboard::{FilterResult, Keycode, XkbConfig};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, CursorImageStatus, MotionEvent};
+use smithay::input::touch::{DownEvent, MotionEvent as TouchMotionEvent, UpEvent};
 use smithay::input::{Seat, SeatHandler, SeatState};
 use smithay::output::{Mode as OutputMode, Output, PhysicalProperties, Scale, Subpixel};
 use smithay::reexports::calloop::LoopSignal;
@@ -23,8 +24,8 @@ use smithay::wayland::compositor::{
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::seat::WaylandFocus;
 use smithay::wayland::selection::data_device::{
-    ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler, request_data_device_client_selection,
-    set_data_device_focus,
+    ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler,
+    request_data_device_client_selection, set_data_device_focus,
 };
 use smithay::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
 use smithay::wayland::shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState};
@@ -96,6 +97,8 @@ pub struct State {
     pub text_inputs: crate::text_input::TextInputs,
     /// Zum Popup-Schließen geschluckter Klick: das zugehörige Loslassen auch schlucken.
     swallow_release: bool,
+    /// Dasselbe für Finger: diese Slots haben nur ein Popup geschlossen.
+    swallow_touch: Vec<u32>,
     /// Zuletzt von Android bekommener bzw. an Android gemeldeter Text: kein Hin und Her.
     last_clip: String,
     /// Eine App hat Text kopiert, noch abzuholen (Format).
@@ -103,7 +106,13 @@ pub struct State {
 }
 
 /// Textformate, die Linux-Apps für Text anbieten bzw. annehmen, das liebste zuerst.
-const TEXT_MIMES: [&str; 5] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING"];
+const TEXT_MIMES: [&str; 5] = [
+    "text/plain;charset=utf-8",
+    "UTF8_STRING",
+    "text/plain",
+    "TEXT",
+    "STRING",
+];
 /// Mehr nimmt Androids Zwischenablage ohnehin nicht gern.
 const CLIP_MAX: usize = 1 << 20;
 
@@ -155,6 +164,7 @@ impl State {
         seat.add_keyboard(xkb_config(&layout), 400, 30)
             .map_err(|e| format!("Tastatur: {e:?}"))?;
         seat.add_pointer();
+        seat.add_touch();
 
         let output = Output::new(
             "kitty-0".into(),
@@ -199,6 +209,7 @@ impl State {
             xkb_include,
             text_inputs: Default::default(),
             swallow_release: false,
+            swallow_touch: Vec::new(),
             last_clip: String::new(),
             clip_mime: None,
         })
@@ -381,23 +392,13 @@ impl State {
         if !pressed && std::mem::take(&mut self.swallow_release) {
             return;
         }
-        if pressed && self.dismiss_popups_outside(id) {
+        let under = self.seat.get_pointer().and_then(|p| p.current_focus());
+        if pressed && self.dismiss_popups_outside(id, under) {
             self.swallow_release = true;
             return;
         }
-        if pressed
-            && self
-                .seat
-                .get_keyboard()
-                .and_then(|k| k.current_focus())
-                .is_none_or(|f| {
-                    self.wins
-                        .iter()
-                        .find(|w| w.id == id)
-                        .is_none_or(|w| w.toplevel().wl_surface() != &f)
-                })
-        {
-            self.focus(Some(id));
+        if pressed {
+            self.focus_if_needed(id);
         }
         let Some(pointer) = self.seat.get_pointer() else { return };
         let state = if pressed {
@@ -418,16 +419,102 @@ impl State {
         pointer.frame(self);
     }
 
-    /// Schließt die Popups von Fenster `id`, wenn der Zeiger nicht auf einem davon liegt. `true`: es gab welche.
-    fn dismiss_popups_outside(&mut self, id: u32) -> bool {
-        let Some(root) = self.wins.iter().find(|w| w.id == id).and_then(|w| w.window.wl_surface()) else {
+    /// Tastatur auf Fenster `id`, falls sie woanders ist.
+    fn focus_if_needed(&mut self, id: u32) {
+        let current = self.seat.get_keyboard().and_then(|k| k.current_focus());
+        let has = self
+            .wins
+            .iter()
+            .any(|w| w.id == id && current.as_ref() == Some(w.toplevel().wl_surface()));
+        if !has {
+            self.focus(Some(id));
+        }
+    }
+
+    // ---- Finger als Finger (wl_touch), für Gesten mit mehreren ----
+
+    pub fn touch_down(&mut self, id: u32, slot: u32, x: f64, y: f64) {
+        let Some((i, p)) = self.window_point(id, x, y) else {
+            return;
+        };
+        let focus = self.wins[i]
+            .window
+            .surface_under(p, WindowSurfaceType::ALL)
+            .map(|(s, origin)| (s, origin.to_f64()));
+        if self.dismiss_popups_outside(id, focus.as_ref().map(|f| f.0.clone())) {
+            self.swallow_touch.push(slot);
+            return;
+        }
+        self.focus_if_needed(id);
+        let Some(touch) = self.seat.get_touch() else { return };
+        let event = DownEvent {
+            slot: Some(slot).into(),
+            location: p,
+            serial: SERIAL_COUNTER.next_serial(),
+            time: self.now_ms(),
+        };
+        touch.down(self, focus, &event);
+    }
+
+    pub fn touch_motion(&mut self, id: u32, slot: u32, x: f64, y: f64) {
+        if self.swallow_touch.contains(&slot) {
+            return;
+        }
+        let Some((_, p)) = self.window_point(id, x, y) else {
+            return;
+        };
+        let Some(touch) = self.seat.get_touch() else { return };
+        let event = TouchMotionEvent {
+            slot: Some(slot).into(),
+            location: p,
+            time: self.now_ms(),
+        };
+        // Ein Finger bleibt bei der Fläche, auf der er aufgesetzt hat
+        touch.motion(self, None, &event);
+    }
+
+    pub fn touch_up(&mut self, slot: u32) {
+        if let Some(i) = self.swallow_touch.iter().position(|s| *s == slot) {
+            self.swallow_touch.remove(i);
+            return;
+        }
+        let Some(touch) = self.seat.get_touch() else { return };
+        let event = UpEvent {
+            slot: Some(slot).into(),
+            serial: SERIAL_COUNTER.next_serial(),
+            time: self.now_ms(),
+        };
+        touch.up(self, &event);
+    }
+
+    pub fn touch_frame(&mut self) {
+        if let Some(touch) = self.seat.get_touch() {
+            touch.frame(self);
+        }
+    }
+
+    pub fn touch_cancel(&mut self) {
+        self.swallow_touch.clear();
+        if let Some(touch) = self.seat.get_touch() {
+            touch.cancel(self);
+        }
+    }
+
+    /// Schließt die Popups von Fenster `id`, wenn `under` (Fläche unter Zeiger oder Finger) zu keinem gehört.
+    /// `true`: es gab welche.
+    fn dismiss_popups_outside(&mut self, id: u32, under: Option<WlSurface>) -> bool {
+        let Some(root) = self
+            .wins
+            .iter()
+            .find(|w| w.id == id)
+            .and_then(|w| w.window.wl_surface())
+        else {
             return false;
         };
         let popups: Vec<PopupKind> = PopupManager::popups_for_surface(&root).map(|(p, _)| p).collect();
         if popups.is_empty() {
             return false;
         }
-        let under = self.seat.get_pointer().and_then(|p| p.current_focus());
         let on_popup = under.is_some_and(|s| {
             let mut top = s.clone();
             while let Some(parent) = get_parent(&top) {
@@ -450,8 +537,12 @@ impl State {
     /// Popup so verschieben/spiegeln, dass es ins Fenster passt (das ist bei uns der ganze Bildschirm).
     fn unconstrain_popup(&self, popup: &PopupSurface) {
         let kind = PopupKind::Xdg(popup.clone());
-        let Ok(root) = find_popup_root_surface(&kind) else { return };
-        let Some(i) = self.win_index_for_root(&root) else { return };
+        let Ok(root) = find_popup_root_surface(&kind) else {
+            return;
+        };
+        let Some(i) = self.win_index_for_root(&root) else {
+            return;
+        };
         let w = &self.wins[i];
         // Ziel relativ zur Fenstergeometrie des Elternteils, so wie die Positioner-Angaben
         let mut target = smithay::utils::Rectangle::from_size(self.logical_size(w.px));
@@ -806,7 +897,10 @@ impl SelectionHandler for State {
         }
         let Some(source) = source else { return };
         let offered = source.mime_types();
-        self.clip_mime = TEXT_MIMES.iter().find(|m| offered.iter().any(|o| o == *m)).map(|m| m.to_string());
+        self.clip_mime = TEXT_MIMES
+            .iter()
+            .find(|m| offered.iter().any(|o| o == *m))
+            .map(|m| m.to_string());
     }
 
     /// Linux-App fügt ein, was wir anbieten: in die Pipe schreiben (eigener Thread, die Pipe kann voll sein).

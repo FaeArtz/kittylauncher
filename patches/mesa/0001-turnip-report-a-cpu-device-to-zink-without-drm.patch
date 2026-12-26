@@ -1,0 +1,19 @@
+turnip: let zink pick the kgsl device when Mesa runs its "software" path
+
+Android has no /dev/dri, so EGL on Wayland can only start through the path meant
+for software rendering (LIBGL_ALWAYS_SOFTWARE=1). There zink looks for a device of
+type CPU. Report that type when the variable is set, the GPU still does the work.
+
+--- a/src/freedreno/vulkan/tu_device.cc
++++ b/src/freedreno/vulkan/tu_device.cc
+@@ -1331,7 +1331,9 @@
+    props->vendorID = pdevice->instance->drirc.debug.force_vk_vendor != 0 ?
+                      pdevice->instance->drirc.debug.force_vk_vendor : 0x5143;
+    props->deviceID = pdevice->dev_id.chip_id;
+-   props->deviceType = VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
++   props->deviceType = debug_get_bool_option("LIBGL_ALWAYS_SOFTWARE", false)
++      ? VK_PHYSICAL_DEVICE_TYPE_CPU
++      : VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
+ 
+    /* Vulkan 1.4 */
+    props->dynamicRenderingLocalReadDepthStencilAttachments = true;

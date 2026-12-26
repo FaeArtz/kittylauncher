@@ -15,7 +15,9 @@ object FakeProc {
         "uptime" to "%.2f %.2f\n".format(java.util.Locale.ROOT, uptimeSec, uptimeSec * cpus * 0.9),
         "version" to "Linux version $kernel (kittylauncher@android) (clang) #1 SMP PREEMPT\n",
         "vmstat" to VMSTAT,
-        "diskstats" to "",
+        "diskstats" to DiskIo.diskstats(DiskIo().stat()),
+        // btop zeigt ohne diese Liste gar keine Laufwerke
+        "filesystems" to "nodev\tsysfs\nnodev\ttmpfs\nnodev\tproc\n\text4\n\tf2fs\n\tvfat\n",
         "net/dev" to NET_DEV,
         "sys/kernel/cap_last_cap" to "40\n",
         "sys/fs/inotify/max_user_watches" to "4096\n",

@@ -14,6 +14,7 @@ kittylauncher itself is MIT, see [LICENSE](LICENSE). It builds on and ships thes
 | [Smithay](https://github.com/Smithay/smithay) | MIT | Wayland compositor |
 | [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with ggml | MIT | offline speech recognition, `libkitty_speech*.so` (`native/speech`) |
 | [Nerd Fonts](https://github.com/ryanoasis/nerd-fonts), symbols only | MIT and OFL-1.1, the icon sets have their own licenses (see their license audit) | `assets/fonts`, icons in the terminal |
+| [Mesa](https://mesa3d.org) (Turnip), patched with `patches/mesa` | MIT | `assets/gpu`, Vulkan driver for Linux windows, not in the F-Droid version |
 | [AndroidSVG](https://github.com/BigBadaboom/androidsvg) | Apache-2.0 | icons of Linux apps |
 | AndroidX, Jetpack Compose, Kotlin | Apache-2.0 | the app |
 

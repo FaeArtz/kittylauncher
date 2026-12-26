@@ -81,6 +81,25 @@ pub enum Command {
         dx: f64,
         dy: f64,
     },
+    /// Finger `slot` im Fenster `id` aufgesetzt (Android-Pixel).
+    TouchDown {
+        id: u32,
+        slot: u32,
+        x: f64,
+        y: f64,
+    },
+    TouchMotion {
+        id: u32,
+        slot: u32,
+        x: f64,
+        y: f64,
+    },
+    TouchUp {
+        slot: u32,
+    },
+    /// Alle Finger dieses Augenblicks sind gemeldet.
+    TouchFrame,
+    TouchCancel,
     SetScale(i32),
     SetLayout(String),
     /// Android-Zwischenablage hat neuen Text: Linux-Apps bekommen ihn beim Einfügen.
@@ -265,6 +284,11 @@ fn apply(state: &mut State, cmd: Command) {
         Command::PointerMotion { id, x, y } => state.pointer_motion(id, x, y),
         Command::PointerButton { id, button, pressed } => state.pointer_button(id, button, pressed),
         Command::Scroll { dx, dy } => state.pointer_scroll(dx, dy),
+        Command::TouchDown { id, slot, x, y } => state.touch_down(id, slot, x, y),
+        Command::TouchMotion { id, slot, x, y } => state.touch_motion(id, slot, x, y),
+        Command::TouchUp { slot } => state.touch_up(slot),
+        Command::TouchFrame => state.touch_frame(),
+        Command::TouchCancel => state.touch_cancel(),
         Command::SetScale(s) => state.set_scale(s),
         Command::SetLayout(l) => state.set_layout(l),
         Command::Clipboard(text) => state.offer_clipboard(text),

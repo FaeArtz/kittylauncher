@@ -16,6 +16,8 @@ class Proot(
     private val guestScripts: () -> Map<String, String> = { emptyMap() },
     /** Am Ende von [prepare], z. B. die purr-Anleitung für Agents. */
     private val afterPrepare: (Proot) -> Unit = {},
+    /** Linux-Fenster auf dem Grafikchip rechnen ([Gpu]). */
+    private val gpu: () -> Boolean = { false },
 ) {
     val rootfs = File(filesDir, "arch")
     val tmpDir = File(filesDir, "tmp")
@@ -46,7 +48,9 @@ class Proot(
     /** Einmal pro Prozess geprüft: welche /proc-Dateien gesperrt sind, die bekommen den Ersatz. */
     private val procBinds: List<String> by lazy {
         FakeProc.files(1, 0.0, "").keys.filter { !FakeProc.readable("/proc/$it") }
-            .flatMap { listOf("-b", "${File(procDir, it).path}:/proc/$it") }
+            .flatMap { listOf("-b", "${File(procDir, it).path}:/proc/$it") } +
+            // "!" = die Datei selbst überdecken, nicht das Ziel des Links (/proc/self/mounts)
+            if (FakeProc.readable("/proc/diskstats")) emptyList() else listOf("-b", "${File(procDir, "mtab").path}:/etc/mtab!")
     }
     /** Ziel der Hardlink-Ersatzdateien (--link2symlink, Patch 0004), im Rootfs, geht mit ihm weg. */
     val linkStore = File(rootfs, "var/lib/proot/l2s")
@@ -98,6 +102,7 @@ class Proot(
             f.parentFile?.mkdirs()
             if (!f.isFile || (name !in LiveProc.FILES && f.readText() != text)) f.writeText(text)
         }
+        File(procDir, "mtab").let { if (!it.isFile || it.readText() != DiskIo.MTAB) it.writeText(DiskIo.MTAB) }
         if (procBinds.isNotEmpty()) liveProc.refresh()
         if (rootfs.isDirectory) {
             linkStore.mkdirs()
@@ -154,7 +159,7 @@ class Proot(
         "TERM=xterm-256color",
         "COLORTERM=truecolor",
         "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:$GUEST_HOME/.local/bin",
-        // Wayland: unser Compositor; GPU kommt später, bis dahin rendert Mesa auf der CPU (wl_shm).
+        // Wayland: unser Compositor. Ohne [Gpu] rendert Mesa auf der CPU.
         "XDG_RUNTIME_DIR=$guestRuntimeDir",
         "WAYLAND_DISPLAY=${waylandSocket.name}",
         "XDG_SESSION_TYPE=wayland",
@@ -167,7 +172,7 @@ class Proot(
         // Agents und Node-Tools wollen sich selbst aktualisieren; unter proot geht das schief, pacman/npm machen das
         "DISABLE_AUTOUPDATER=1",
         "OPENCODE_DISABLE_AUTOUPDATE=1",
-    )
+    ) + if (gpu()) Gpu.ENV.map { (k, v) -> "$k=$v" } else emptyList()
 
     /** Umgebung für proot selbst (Host-Seite). */
     fun hostEnv(): Map<String, String> = buildMap {
@@ -220,7 +225,8 @@ class Proot(
         const val USER_FILE = "var/lib/kittylauncher/user"
         /** Bleibt bei `su -l` stehen: ohne sie finden Apps den Compositor nicht. */
         const val KEEP_ENV = "LANG,TZ,COLORTERM,XDG_RUNTIME_DIR,WAYLAND_DISPLAY,XDG_SESSION_TYPE,GDK_BACKEND,QT_QPA_PLATFORM," +
-            "SDL_VIDEODRIVER,MOZ_ENABLE_WAYLAND,ELECTRON_OZONE_PLATFORM_HINT,LIBGL_ALWAYS_SOFTWARE,DISABLE_AUTOUPDATER,OPENCODE_DISABLE_AUTOUPDATE"
+            "SDL_VIDEODRIVER,MOZ_ENABLE_WAYLAND,ELECTRON_OZONE_PLATFORM_HINT,LIBGL_ALWAYS_SOFTWARE,DISABLE_AUTOUPDATER,OPENCODE_DISABLE_AUTOUPDATE," +
+            "VK_DRIVER_FILES,MESA_LOADER_DRIVER_OVERRIDE,MESA_VK_WSI_DEBUG"
 
         fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
     }

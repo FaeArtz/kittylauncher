@@ -11,6 +11,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 source scripts/env.sh
 [ -f keystore.properties ] || { echo "keystore.properties fehlt (storeFile, storePassword, keyAlias)" >&2; exit 1; }
+# Liegt nicht in git; ohne ihn fehlt der Schalter für den Grafikchip in der veröffentlichten App
+[ -f app/src/main/assets/gpu/version ] || { echo "Grafiktreiber fehlt: erst scripts/build-turnip.sh" >&2; exit 1; }
 VERSION="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
 DIST="$ROOT/dist"
 APK="$DIST/kittylauncher-$VERSION.apk"

@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 
 use kitty_compositor::{Command, Compositor, Config, Host, Target, blit::Dst};
 use wayland_client::protocol::{
-    wl_buffer, wl_compositor, wl_keyboard, wl_registry, wl_seat, wl_shm, wl_shm_pool, wl_surface,
+    wl_buffer, wl_compositor, wl_keyboard, wl_registry, wl_seat, wl_shm, wl_shm_pool, wl_surface, wl_touch,
 };
 use wayland_client::{Connection, Dispatch, EventQueue, QueueHandle, WEnum};
 use wayland_protocols::xdg::shell::client::{xdg_surface, xdg_toplevel, xdg_wm_base};
@@ -59,6 +59,7 @@ struct App {
     pending: Option<(i32, i32)>,
     keys: Vec<(u32, bool)>,
     keyboard_entered: bool,
+    touches: Vec<String>,
     closed: bool,
 }
 
@@ -144,6 +145,8 @@ impl Dispatch<wl_seat::WlSeat, ()> for App {
             && c.contains(wl_seat::Capability::Keyboard)
         {
             seat.get_keyboard(qh, ());
+            assert!(c.contains(wl_seat::Capability::Touch));
+            seat.get_touch(qh, ());
         }
     }
 }
@@ -166,6 +169,26 @@ impl Dispatch<wl_keyboard::WlKeyboard, ()> for App {
             } => app.keys.push((key, s == wl_keyboard::KeyState::Pressed)),
             _ => {}
         }
+    }
+}
+
+impl Dispatch<wl_touch::WlTouch, ()> for App {
+    fn event(
+        app: &mut Self,
+        _: &wl_touch::WlTouch,
+        ev: wl_touch::Event,
+        _: &(),
+        _: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        app.touches.push(match ev {
+            wl_touch::Event::Down { id, x, y, .. } => format!("down {id} {x} {y}"),
+            wl_touch::Event::Motion { id, x, y, .. } => format!("motion {id} {x} {y}"),
+            wl_touch::Event::Up { id, .. } => format!("up {id}"),
+            wl_touch::Event::Frame => "frame".into(),
+            wl_touch::Event::Cancel => "cancel".into(),
+            _ => return,
+        });
     }
 }
 
@@ -313,6 +336,30 @@ fn fenster_auf_inhalt_tastatur_zu() {
             (42, false)
         ]
     );
+
+    // Zwei Finger gleichzeitig, Android-Pixel → logisch (Skalierung 2)
+    let at = |slot, x, y| Command::TouchDown { id: 1, slot, x, y };
+    comp.send(at(0, 20.0, 40.0));
+    comp.send(at(1, 120.0, 40.0));
+    comp.send(Command::TouchFrame);
+    comp.send(Command::TouchMotion {
+        id: 1,
+        slot: 1,
+        x: 160.0,
+        y: 60.0,
+    });
+    comp.send(Command::TouchFrame);
+    comp.send(Command::TouchUp { slot: 1 });
+    comp.send(Command::TouchUp { slot: 0 });
+    comp.send(Command::TouchFrame);
+    pump(&conn, &mut queue, &mut app, |a| {
+        a.touches.iter().filter(|t| *t == "frame").count() >= 3
+    });
+    let ids: Vec<&str> = app.touches.iter().map(|s| s.as_str()).collect();
+    assert_eq!(ids[0], "down 0 10 20");
+    assert_eq!(ids[1], "down 1 60 20");
+    assert_eq!(ids[2..5], ["frame", "motion 1 80 30", "frame"]);
+    assert_eq!(ids[5..], ["up 1", "up 0", "frame"]);
 
     // Nutzer wischt das Fenster weg → Client bekommt close
     comp.send(Command::Close { id: 1 });

@@ -30,6 +30,17 @@ class Prefs(context: Context) {
     fun chooseVoiceModel(v: String) { voiceModel = v; sp.edit().putString("voiceModel", v).apply() }
     fun chooseVoiceLanguage(v: String) { voiceLanguage = v; sp.edit().putString("voiceLanguage", v).apply() }
     fun chooseVoiceSend(v: Boolean) { voiceSend = v; sp.edit().putBoolean("voiceSend", v).apply() }
+    /** Linux-Apps (App-ID), die schon den ersten Finger als Finger bekommen statt als Maus. */
+    private var touchApps = sp.getStringSet("directTouch", emptySet())!!.toSet()
+    fun directTouch(appId: String) = appId in touchApps
+    fun setDirectTouch(appId: String, on: Boolean) {
+        if (appId.isEmpty()) return
+        touchApps = if (on) touchApps + appId else touchApps - appId
+        sp.edit().putStringSet("directTouch", touchApps).apply()
+    }
+    /** Linux-Fenster auf dem Grafikchip rechnen (nur Adreno, siehe linux/Gpu.kt). */
+    var gpu by mutableStateOf(sp.getBoolean("gpu", false)); private set
+    fun chooseGpu(on: Boolean) { gpu = on; sp.edit().putBoolean("gpu", on).apply() }
     /** Zugeklappte Gruppen im Drawer, als "tab:Gruppe". */
     var collapsed by mutableStateOf(sp.getStringSet("collapsed", emptySet())!!.toSet()); private set
 

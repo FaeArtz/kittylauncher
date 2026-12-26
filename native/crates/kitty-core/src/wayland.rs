@@ -221,6 +221,11 @@ simple!(Java_art_faeartz_kittylauncher_Native_waylandKey(evdev: jint, pressed: j
 simple!(Java_art_faeartz_kittylauncher_Native_waylandPointer(id: jint, x: jdouble, y: jdouble) => Command::PointerMotion { id: id as u32, x, y });
 simple!(Java_art_faeartz_kittylauncher_Native_waylandButton(id: jint, button: jint, pressed: jboolean) => Command::PointerButton { id: id as u32, button: button as u32, pressed: pressed != 0 });
 simple!(Java_art_faeartz_kittylauncher_Native_waylandScroll(dx: jdouble, dy: jdouble) => Command::Scroll { dx, dy });
+simple!(Java_art_faeartz_kittylauncher_Native_waylandTouchDown(id: jint, slot: jint, x: jdouble, y: jdouble) => Command::TouchDown { id: id as u32, slot: slot as u32, x, y });
+simple!(Java_art_faeartz_kittylauncher_Native_waylandTouchMotion(id: jint, slot: jint, x: jdouble, y: jdouble) => Command::TouchMotion { id: id as u32, slot: slot as u32, x, y });
+simple!(Java_art_faeartz_kittylauncher_Native_waylandTouchUp(slot: jint) => Command::TouchUp { slot: slot as u32 });
+simple!(Java_art_faeartz_kittylauncher_Native_waylandTouchFrame() => Command::TouchFrame);
+simple!(Java_art_faeartz_kittylauncher_Native_waylandTouchCancel() => Command::TouchCancel);
 simple!(Java_art_faeartz_kittylauncher_Native_waylandScale(scale: jint) => Command::SetScale(scale));
 
 #[unsafe(no_mangle)]

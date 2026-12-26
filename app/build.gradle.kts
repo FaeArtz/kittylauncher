@@ -58,6 +58,8 @@ android {
     buildFeatures { compose = true; buildConfig = true }
     // Der Block ist für Google verschlüsselt, sonst kann niemand hineinsehen; F-Droid lehnt ihn ab
     dependenciesInfo { includeInApk = false; includeInBundle = false }
+    // Der Adreno-Treiber ist ein fertiges Programm (scripts/build-turnip.sh), das baut F-Droid nicht mit
+    if (foss) androidResources.ignoreAssetsPattern = "!gpu:" + (androidResources.ignoreAssetsPattern ?: "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~")
     if (foss) sourceSets.getByName("release").manifest.srcFile("src/foss/AndroidManifest.xml")
     packaging { jniLibs { useLegacyPackaging = true } }
 }

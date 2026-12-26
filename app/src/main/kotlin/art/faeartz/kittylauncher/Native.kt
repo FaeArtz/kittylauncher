@@ -40,6 +40,12 @@ object Native {
     @JvmStatic external fun waylandPointer(id: Int, x: Double, y: Double)
     @JvmStatic external fun waylandButton(id: Int, button: Int, pressed: Boolean)
     @JvmStatic external fun waylandScroll(dx: Double, dy: Double)
+    /** Finger als Finger (Gesten mit mehreren); nach jedem Schwung [waylandTouchFrame]. */
+    @JvmStatic external fun waylandTouchDown(id: Int, slot: Int, x: Double, y: Double)
+    @JvmStatic external fun waylandTouchMotion(id: Int, slot: Int, x: Double, y: Double)
+    @JvmStatic external fun waylandTouchUp(slot: Int)
+    @JvmStatic external fun waylandTouchFrame()
+    @JvmStatic external fun waylandTouchCancel()
     @JvmStatic external fun waylandScale(scale: Int)
     @JvmStatic external fun waylandLayout(layout: String)
     /** Android-Zwischenablage → Linux-Apps (beim Einfügen). */
