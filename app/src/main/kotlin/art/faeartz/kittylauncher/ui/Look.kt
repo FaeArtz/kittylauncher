@@ -30,6 +30,9 @@ enum class Look(val id: String, val label: String, val about: String) {
     NIGHT("night", "night sky", "stars, hills and frosted tiles"),
     PIXEL("pixel", "pixel", "a pixel city at night and chunky frames");
 
+    /** Zeigt das Pixeltier neben der Uhr. */
+    val hasPet get() = this == TERMINAL || this == PIXEL
+
     companion object {
         fun byId(id: String?) = entries.firstOrNull { it.id == id } ?: CLASSIC
     }

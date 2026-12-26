@@ -226,7 +226,7 @@ private fun LinuxStep(app: KittyApp, onDone: () -> Unit) {
     if (app.proot.installed) {
         State(true, "arch linux is already set up", "")
         Spacer(Modifier.height(8.dp))
-        Body("change packages: settings → linux packages.", dim = true)
+        Body("change packages: settings → linux.", dim = true)
         return
     }
     Body("arch linux arm, in proot. about 830 MB to download, 3 GB of free space, best on wi-fi.")

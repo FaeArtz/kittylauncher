@@ -4,6 +4,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
@@ -17,10 +18,13 @@ import art.faeartz.kittylauncher.screen.ScreenService
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import art.faeartz.kittylauncher.ui.frame
 import androidx.lifecycle.repeatOnLifecycle
 import art.faeartz.kittylauncher.linux.Packages
 import art.faeartz.kittylauncher.ui.OutlineButton
@@ -43,37 +47,105 @@ import art.faeartz.kittylauncher.ui.PetView
 import art.faeartz.kittylauncher.ui.Palette
 
 class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
-    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         val app = application as KittyApp
         setContent { KittyUi {
-            val p = app.prefs
-            Column(
-                Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().verticalScroll(rememberScrollState())
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-            ) {
-                Text("settings", color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.padding(bottom = 16.dp))
+            var page by rememberSaveable { mutableStateOf(SettingsPage.byId(intent.getStringExtra(PAGE))) }
+            val index = rememberScrollState()
+            Box(Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().displayCutoutPadding().imePadding(), contentAlignment = Alignment.TopCenter) {
+                val now = page
+                if (now == null) Column(Modifier.widthIn(max = 640.dp).fillMaxSize().verticalScroll(index).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                    Text("settings", color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp)
+                    for ((group, pages) in SettingsPage.entries.groupBy { it.group }) {
+                        Section(group)
+                        Column(Modifier.fillMaxWidth().frame()) { for (to in pages) PageRow(to, app) { page = to } }
+                    }
+                } else {
+                    BackHandler { page = null }
+                    // key: jede Seite fängt oben an
+                    key(now) {
+                        Column(Modifier.widthIn(max = 640.dp).fillMaxSize().padding(horizontal = 20.dp)) {
+                            Row(Modifier.fillMaxWidth().clickable { page = null }.padding(top = 16.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "back" }.padding(end = 14.dp))
+                                Text(now.label, color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp)
+                            }
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { Page(now, app) }
+                        }
+                    }
+                }
+            }
+        } }
+    }
 
-                Section("look")
+    companion object {
+        /** Welche Seite gleich aufgeht, eine [SettingsPage.id]. */
+        const val PAGE = "page"
+        private const val CHECKING = "asking the graphics chip…"
+        fun intent(from: android.content.Context, page: SettingsPage? = null): Intent =
+            Intent(from, SettingsActivity::class.java).apply { page?.let { putExtra(PAGE, it.id) } }
+    }
+
+    /** Zeile der Übersicht: worum es geht und was gerade eingestellt ist. */
+    @Composable private fun PageRow(page: SettingsPage, app: KittyApp, go: () -> Unit) {
+        val news = page == SettingsPage.UPDATES && app.updates.available != null || page == SettingsPage.FILES && app.handy.questions.isNotEmpty()
+        Row(Modifier.fillMaxWidth().clickable(onClick = go).padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(page.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
+                Text(summary(page, app), color = if (news) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 11.sp, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+            }
+            Text("›", color = Palette.violet, fontFamily = Mono, fontSize = 18.sp, modifier = Modifier.padding(start = 10.dp))
+        }
+    }
+
+    private fun summary(page: SettingsPage, app: KittyApp): String {
+        val p = app.prefs
+        purrTick; termuxTick // nach dem Zurückkommen aus Androids Einstellungen neu lesen
+        return when (page) {
+            SettingsPage.LOOK -> listOfNotNull(p.look.label, p.pet.label.takeIf { p.look.hasPet },
+                when (p.backdrop) { Backdrop.PICTURE -> "your picture"; Backdrop.NONE -> "plain background"; else -> null }).joinToString(" · ")
+            SettingsPage.COLORS -> (if (p.theme == Themes.WALLPAPER) "from wallpaper" else Themes.byId(p.theme)?.label ?: p.theme) + " · " +
+                if (!p.showIcons) "no app icons" else if (p.monoIcons) "icons in one color" else "colorful icons"
+            SettingsPage.AGENT -> p.agent?.label ?: "ask every time"
+            SettingsPage.MICROPHONE -> if (p.voiceEngine == Voice.OFFLINE) "offline (whisper)" else "from your phone"
+            SettingsPage.KEYBOARD -> (if (p.layout == "de") "german" else "english (us)") + if (p.shortcuts) " · shortcuts on" else " · shortcuts off"
+            SettingsPage.LINUX -> if (!app.proot.installed) "not set up yet" else if (gpuPossible(app)) "packages · graphics chip ${if (p.gpu) "on" else "off"}" else "packages"
+            SettingsPage.TERMUX -> if (!app.termux.installed) "not installed" else if (app.termux.permitted) "connected" else "permission missing"
+            SettingsPage.FILES -> if (app.handy.questions.isNotEmpty()) "files are missing: delete or bring back?" else when (app.handy.mode) {
+                art.faeartz.kittylauncher.files.StorageMode.OFF -> "off"
+                art.faeartz.kittylauncher.files.StorageMode.FOLDERS -> "single folders"
+                art.faeartz.kittylauncher.files.StorageMode.ALL -> "whole storage"
+            }
+            SettingsPage.PURR -> art.faeartz.kittylauncher.purr.Area.entries.filter { app.purrPrefs.allowed(it) }.let { on ->
+                if (on.isEmpty()) "linux may not use your phone" else "linux may use: " + on.joinToString(", ") { it.label }
+            }
+            SettingsPage.UPDATES -> app.updates.available?.let { "${it.tag} is out" } ?: "installed: ${app.updates.current}"
+            SettingsPage.LAUNCHER -> "default launcher, welcome screens, licenses"
+        }
+    }
+
+    private fun gpuPossible(app: KittyApp) = app.gpuVersion != null && art.faeartz.kittylauncher.linux.Gpu.possible()
+
+    @Composable private fun Page(page: SettingsPage, app: KittyApp) {
+        val p = app.prefs
+        when (page) {
+            SettingsPage.LOOK -> {
                 for (l in Look.entries) Choice(l.label, l.about, p.look == l) { p.chooseLook(l) }
-                if (p.look == Look.TERMINAL || p.look == Look.PIXEL) {
+                if (p.look.hasPet) {
                     Section("pixel pet")
                     PetSection(app)
                 }
-
                 Section("background")
                 BackgroundSection(app)
-
-                Section("app icons")
-                if (p.showIcons) Toggle("one color", "all icons in the colors of your theme", p.monoIcons) { p.chooseMonoIcons(it) }
-                Toggle("show app icons", "off = plain text list, terminal style", p.showIcons) { p.chooseIcons(it) }
-
-                Section("theme")
+            }
+            SettingsPage.COLORS -> {
                 ThemeSection(app)
-
-                Section("agent")
+                Section("app icons")
+                Toggle("show app icons", "off = plain text list, terminal style", p.showIcons) { p.chooseIcons(it) }
+                if (p.showIcons) Toggle("one color", "all icons in the colors of your theme", p.monoIcons) { p.chooseMonoIcons(it) }
+            }
+            SettingsPage.AGENT -> {
                 for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
                 Choice("ask every time", "no default", p.agent == null) { p.chooseAgent(null) }
                 p.agent?.let { a ->
@@ -82,60 +154,35 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                             rootCommand = "echo '→ reinstalling ${a.label}…' && ${a.install}"))
                     }
                 }
-
-                Section("microphone")
-                VoiceSection(app)
-
-                Section("keyboard and gamepad")
+            }
+            SettingsPage.MICROPHONE -> VoiceSection(app)
+            SettingsPage.KEYBOARD -> {
                 Toggle("shortcuts", "for a real keyboard or a gamepad. super works everywhere in kittylauncher, alt on the home screen", p.shortcuts) { p.chooseShortcuts(it) }
                 if (p.shortcuts) Link("show all shortcuts") {
                     startActivity(Intent(this@SettingsActivity, art.faeartz.kittylauncher.HomeActivity::class.java)
                         .putExtra(SHORTCUT, art.faeartz.kittylauncher.keys.ShortcutAction.Help.name).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 }
-
-                Section("linux keyboard")
+                Section("keyboard layout in linux windows")
                 for ((id, label) in listOf("de" to "german", "us" to "english (us)")) {
                     Choice(label, null, p.layout == id) {
                         p.chooseLayout(id)
                         runCatching { Native.waylandLayout(id) }
                     }
                 }
-
-                if (app.proot.installed) {
-                    Section("linux packages")
-                    LinuxPackages(app)
-                    if (app.gpuVersion != null && art.faeartz.kittylauncher.linux.Gpu.possible()) {
-                        Section("linux graphics")
-                        GpuSection(app)
-                    }
-                }
-
-                Section("termux")
-                TermuxSection(app)
-
-                // Aus der Rückfrage-Benachrichtigung: gleich dorthin blättern
-                val handySpot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                LaunchedEffect(Unit) {
-                    if (intent.getBooleanExtra(SHOW_HANDY, false)) { kotlinx.coroutines.delay(300); handySpot.bringIntoView() }
-                }
-                Column(Modifier.bringIntoViewRequester(handySpot)) {
-                    Section("phone files in linux")
-                    HandySection(app)
-                }
-
-                Section("purr (phone command)")
-                PurrSection(app)
-
-                val updateSpot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
-                LaunchedEffect(Unit) {
-                    if (intent.getBooleanExtra(SHOW_UPDATE, false)) { kotlinx.coroutines.delay(300); updateSpot.bringIntoView() }
-                }
-                Column(Modifier.bringIntoViewRequester(updateSpot)) {
-                    Section("updates")
-                    UpdateSection(app)
-                }
-
-                Section("android")
+            }
+            SettingsPage.LINUX -> if (!app.proot.installed) {
+                Text("arch linux runs inside the launcher, without root. the setup asks before it downloads anything.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(bottom = 12.dp))
+                OutlineButton("set up linux") { app.apps.launch(this, LaunchItem.Terminal) }
+            } else {
+                if (gpuPossible(app)) { Section("graphics"); GpuSection(app) }
+                Section("packages")
+                LinuxPackages(app)
+            }
+            SettingsPage.TERMUX -> TermuxSection(app)
+            SettingsPage.FILES -> HandySection(app)
+            SettingsPage.PURR -> PurrSection(app)
+            SettingsPage.UPDATES -> UpdateSection(app)
+            SettingsPage.LAUNCHER -> {
                 Link("choose default launcher") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                 Link("show the welcome screens again") {
                     p.showWelcomeAgain()
@@ -147,16 +194,9 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 }
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
             }
-        } }
+        }
     }
 
-    companion object {
-        const val SHOW_HANDY = "handy"
-        const val SHOW_UPDATE = "update"
-        private const val CHECKING = "asking the graphics chip…"
-    }
-
-    /** Fertige Themes und das aus dem Hintergrundbild, jeweils mit seinen Farben daneben. */
     @OptIn(ExperimentalLayoutApi::class)
     @Composable private fun PetSection(app: KittyApp) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -201,6 +241,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         error?.let { Text(it, color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp) }
     }
 
+    /** Fertige Themes und das aus dem Hintergrundbild, jeweils mit seinen Farben daneben. */
     @Composable private fun ThemeSection(app: KittyApp) {
         val wall = remember { app.themes.wallpaper() }
         for (t in Themes.ready + listOfNotNull(wall)) {
@@ -393,6 +434,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         super.onResume()
         // Zurück aus Androids "alle Dateien"-Seite: Recht neu prüfen, ~/handy anpassen
         purrTick++
+        termuxTick++
         handyChanged()
     }
 

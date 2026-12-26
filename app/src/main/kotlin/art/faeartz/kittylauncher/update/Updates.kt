@@ -161,7 +161,7 @@ class Updates(private val app: KittyApp) {
     private fun tell(r: Release) {
         val nm = app.getSystemService(NotificationManager::class.java)
         nm.createNotificationChannel(NotificationChannel(CHANNEL, "updates", NotificationManager.IMPORTANCE_LOW))
-        val open = PendingIntent.getActivity(app, 0, Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.SHOW_UPDATE, true)
+        val open = PendingIntent.getActivity(app, 0, SettingsActivity.intent(app, art.faeartz.kittylauncher.apps.SettingsPage.UPDATES)
             .setAction("update").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         runCatching {
             nm.notify(CHANNEL, 1, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_kitty).setContentTitle("kittylauncher ${r.tag} is out")

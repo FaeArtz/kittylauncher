@@ -146,8 +146,8 @@ class HandyFiles(private val app: KittyApp) {
         if (!fresh || !nm.areNotificationsEnabled()) return
         nm.createNotificationChannel(android.app.NotificationChannel(TAG, "Phone files: questions", android.app.NotificationManager.IMPORTANCE_DEFAULT))
         val open = android.app.PendingIntent.getActivity(app, 0,
-            android.content.Intent(app, art.faeartz.kittylauncher.apps.SettingsActivity::class.java)
-                .putExtra(art.faeartz.kittylauncher.apps.SettingsActivity.SHOW_HANDY, true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            art.faeartz.kittylauncher.apps.SettingsActivity.intent(app, art.faeartz.kittylauncher.apps.SettingsPage.FILES)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
             android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         val text = asked.entries.joinToString("\n") { (name, q) -> "$name: ${q.text}" }
         nm.notify(TAG, 0, androidx.core.app.NotificationCompat.Builder(app, TAG)

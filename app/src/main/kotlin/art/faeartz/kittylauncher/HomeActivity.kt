@@ -298,6 +298,7 @@ class HomeActivity : KittyActivity() {
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
         val compact = art.faeartz.kittylauncher.ui.Compact.now()
+        val settings = { open(LaunchItem.Settings) }
         art.faeartz.kittylauncher.ui.Backdrop.View(this, prefs.backdrop)
         art.faeartz.kittylauncher.ui.Backdrop.Veil { if (query.isNotBlank()) 1f else sheet.progress }
         Column(
@@ -325,7 +326,7 @@ class HomeActivity : KittyActivity() {
                     LaunchedEffect(homePresses) { if (homePresses > 0) pager.animateScrollToPage(0) }
                     LaunchedEffect(pager) { pageFlips.collect { pager.animateScrollToPage((pager.targetPage + it).coerceIn(0, pager.pageCount - 1)) } }
                     val chips = prefs.look == Look.TERMINAL
-                    if (chips) PageChips(pages, pager.currentPage, onPage = { scope.launch { pager.animateScrollToPage(it) } }) { sheet.go(true) }
+                    if (chips) PageChips(pages, pager.currentPage, onPage = { scope.launch { pager.animateScrollToPage(it) } }, onSettings = settings) { sheet.go(true) }
                     HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
@@ -347,11 +348,15 @@ class HomeActivity : KittyActivity() {
                     // Wenig Höhe: Punkte und Hinweis teilen sich eine Zeile, die auch antippbar ist
                     if (chips) Spacer(Modifier.height(8.dp))
                     else if (compact) Box(Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        GearIcon(faint(), Modifier.align(Alignment.CenterStart).clickable(onClick = settings).padding(6.dp).size(16.dp))
                         PageDots(pages, pager.currentPage)
                         Text("⌃ apps", color = faint(), fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd))
                     } else PageDots(pages, pager.currentPage)
-                    if (!compact && !chips) Text("⌃ apps", color = faint(), fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 8.dp))
+                    if (!compact && !chips) Box(Modifier.fillMaxWidth()) {
+                        Text("⌃ apps", color = faint(), fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 8.dp))
+                        GearIcon(faint(), Modifier.align(Alignment.CenterEnd).clickable(onClick = settings).padding(horizontal = 10.dp, vertical = 6.dp).size(18.dp))
+                    }
                 }
                 if (drawerReady || drawerShown) Drawer(items, tabs, tabPager, sheet, prefs.showIcons, ::open, { menuFor = it },
                     Modifier.fillMaxSize().stage({ drawerShown }) {
@@ -424,7 +429,7 @@ class HomeActivity : KittyActivity() {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("↻ reload", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.clickable { tick++ }.padding(vertical = 6.dp))
                 if (status != null) Text("→ set up", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
-                    modifier = Modifier.clickable { startActivity(Intent(this@HomeActivity, art.faeartz.kittylauncher.apps.SettingsActivity::class.java)) }.padding(vertical = 6.dp))
+                    modifier = Modifier.clickable { startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(this@HomeActivity, art.faeartz.kittylauncher.apps.SettingsPage.TERMUX)) }.padding(vertical = 6.dp))
             }
             Text("scripts from ~/.shortcuts, the ones in tasks/ run in the background. \"tx command\" in the bar runs a command in termux.",
                 color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
@@ -443,7 +448,7 @@ class HomeActivity : KittyActivity() {
 
     /** Statusleiste im Terminal-Look: Seiten wie Arbeitsflächen, rechts die App-Liste. */
     @Composable
-    private fun PageChips(count: Int, current: Int, onPage: (Int) -> Unit, onApps: () -> Unit) {
+    private fun PageChips(count: Int, current: Int, onPage: (Int) -> Unit, onSettings: () -> Unit, onApps: () -> Unit) {
         Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             repeat(count) { i ->
                 Text("${i + 1}", color = if (i == current) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 12.sp,
@@ -452,6 +457,7 @@ class HomeActivity : KittyActivity() {
             Spacer(Modifier.weight(1f))
             Text("⌃ apps", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
                 modifier = Modifier.background(Palette.surface, RoundedCornerShape(6.dp)).clickable(onClick = onApps).padding(horizontal = 10.dp, vertical = 4.dp))
+            GearIcon(Palette.cyan, Modifier.background(Palette.surface, RoundedCornerShape(6.dp)).clickable(onClick = onSettings).padding(horizontal = 9.dp, vertical = 4.dp).size(16.dp))
         }
     }
 
@@ -528,13 +534,15 @@ class HomeActivity : KittyActivity() {
     ) {
         val scope = rememberCoroutineScope()
         Column(modifier) {
-            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 tabs.forEachIndexed { i, t ->
                     val active = i == pager.currentPage
                     Text(t.label, color = if (active) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 15.sp,
                         modifier = (if (active) Modifier.focusRequester(drawerFocus) else Modifier).background(if (active) Palette.pink else Palette.surface, RoundedCornerShape(8.dp))
                             .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
+                Spacer(Modifier.weight(1f))
+                GearIcon(Palette.cyan, Modifier.clickable { open(LaunchItem.Settings) }.padding(9.dp).size(20.dp))
             }
             HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().nestedScroll(sheet.nested), beyondViewportPageCount = 1, pageSpacing = 16.dp, key = { tabs[it].name }) { i ->
                 DrawerTab(items, tabs[i], active = sheet.open && pager.settledPage == i, icons, open, menu, onTermuxRefreshed)
@@ -702,6 +710,20 @@ class HomeActivity : KittyActivity() {
             drawArc(color, 0f, 180f, false, at(4f, 3.5f), androidx.compose.ui.geometry.Size(12 * u, 12 * u), style = line)
             drawLine(color, at(10f, 15.5f), at(10f, 18.5f), 1.8f * u, androidx.compose.ui.graphics.StrokeCap.Round)
             drawLine(color, at(7f, 18.5f), at(13f, 18.5f), 1.8f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+        }
+    }
+
+    /** Zahnrad zu den Einstellungen des Launchers. */
+    @Composable
+    private fun GearIcon(color: Color, modifier: Modifier) {
+        androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "settings" }) {
+            val u = size.width / 20f
+            drawCircle(color, 5.6f * u, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2.4f * u))
+            repeat(8) { i ->
+                val a = i * Math.PI / 4
+                val to = androidx.compose.ui.geometry.Offset(kotlin.math.cos(a).toFloat(), kotlin.math.sin(a).toFloat())
+                drawLine(color, center + to * (6.4f * u), center + to * (9.4f * u), 3f * u)
+            }
         }
     }
 
