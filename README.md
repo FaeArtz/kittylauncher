@@ -72,11 +72,10 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
 3. ~~Rust-Compositor (Smithay): Linux-Fenster als eigene Android-Tasks~~ (gebaut, Gerätetest offen)
 4. ~~Home-Screen, Drawer, Agent-Leiste~~ (gebaut, Gerätetest offen)
 5. OWL-Widgets und eigener Store
-6. Setup mit Paketauswahl: beim Einrichten selbst wählen, was installiert wird (nichts ungefragt).
-   Aus Ashleys Test (26.12.) mit hinein: eine Schrift (ttf-dejavu), Kernel/Firmware/mkinitcpio aus dem Image
-   entfernen, Fortschritt und Abbrechen bei der Signaturprüfung, Archiv erst nach `configure` löschen,
-   CancellationException nicht schlucken, Rückfrage vor der ersten Agent-Installation, gleiche App-Namen
-   unterscheidbar, Startfehler von Linux-Apps anzeigen, `scripts/env.sh` und Build-Abhängigkeiten im README
+6. Setup mit Paketauswahl: beim Einrichten selbst wählen, was installiert wird (nichts ungefragt),
+   darunter eine Schrift, root oder eigener Benutzer, sudo mit/ohne Passwort, yay/paru.
+   Aus Ashleys Test (26.12.) noch offen: Compositor (Emoji über die Tastatur, Popups am Bildschirmrand,
+   Zwischenablage, Text markieren statt nur scrollen), Startzeit und Hänger im Debug-Build, Autoupdate
 7. Termux als zusätzliches, wählbares Backend neben Arch (Wunsch von Ashley; Arch bleibt Standard)
 
 Zielgerät zum Testen: Galaxy Z Flip5 (Snapdragon 8 Gen 2, Adreno 740), auch das Cover-Display.
