@@ -2,7 +2,6 @@ package art.faeartz.kittylauncher.wayland
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.text.InputType
 import android.view.InputDevice
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -87,7 +86,7 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         // Kein Passwortfeld (sonst sperren Tastaturen Emoji), aber ohne Vorschläge und Autokorrektur
-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outAttrs.inputType = art.faeartz.kittylauncher.ui.KeyboardType.raw(context)
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI
         composing = ""
         return object : BaseInputConnection(this, false) {

@@ -5,7 +5,6 @@ import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Typeface
-import android.text.InputType
 import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -245,7 +244,7 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         // Kein Passwortfeld: sonst sperren Tastaturen (z. B. Samsung) die Emoji. Ohne Vorschläge; falls die
         // Tastatur trotzdem komponiert, geht nur der Unterschied raus.
-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        outAttrs.inputType = art.faeartz.kittylauncher.ui.KeyboardType.raw(context)
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NONE
         composing = ""
         return object : BaseInputConnection(this, false) {

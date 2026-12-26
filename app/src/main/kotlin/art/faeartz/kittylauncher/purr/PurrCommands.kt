@@ -256,9 +256,9 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
         val dest = args.getOrNull(0) ?: return Reply.Usage("usage: purr put <datei>... <ordner[/pfad]>")
         val parts = Purr.splitPath(dest) ?: return Reply.Usage("purr put: \"..\" geht nicht im ziel")
         if (parts.isEmpty() || parts[0] !in prefs.folders) return Reply.None("kein freigegebener ordner: ${parts.firstOrNull() ?: dest} (freigegeben: ${prefs.folders.keys.joinToString().ifEmpty { "nichts" }})")
-        val target = folders.ensureDir(dest) ?: return Reply.Error("ziel ist kein ordner: $dest")
+        val (target, path) = folders.ensureDir(dest) ?: return Reply.Error("ziel ist kein ordner: $dest")
         val written = inDir.listFiles().orEmpty().sortedBy { it.name }.flatMap { folders.copyIn(it, target) }
-        return Reply.Ok(written.joinToString("\n") { "${dest.trimEnd('/')}/$it" })
+        return Reply.Ok(written.joinToString("\n") { "$path/$it" })
     }
 
     private suspend fun pick(outDir: File): Reply {

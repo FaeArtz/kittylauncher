@@ -38,6 +38,16 @@ class HandyFiles(private val app: KittyApp) {
     var status by mutableStateOf<String?>(null); private set
     var running by mutableStateOf(false); private set
 
+    /** Angehaltene Löschung in einem Ordner: wartet auf die Antwort in den Einstellungen. */
+    data class Question(val missingLocal: Int, val missingRemote: Int, val examples: List<String>) {
+        val count get() = missingLocal + missingRemote
+        val text get() = listOfNotNull(
+            "$missingRemote dateien fehlen auf dem handy".takeIf { missingRemote > 0 },
+            "$missingLocal dateien fehlen in linux".takeIf { missingLocal > 0 },
+        ).joinToString(", ") + " (z. b. ${examples.joinToString()})"
+    }
+    var questions by mutableStateOf<Map<String, Question>>(emptyMap()); private set
+
     private val lock = Mutex()
     private var loop: Job? = null
     private val stateDir = File(app.filesDir, "sync")
@@ -51,6 +61,7 @@ class HandyFiles(private val app: KittyApp) {
     fun choose(m: StorageMode) {
         mode = m
         sp.edit().putString("mode", m.id).apply()
+        if (m != StorageMode.FOLDERS) ask(emptyMap())
         app.scope.launch(Dispatchers.IO) { applyLinks(); if (m == StorageMode.FOLDERS) syncNow() }
     }
 
@@ -87,7 +98,7 @@ class HandyFiles(private val app: KittyApp) {
     }
 
     /** Alle freigegebenen Ordner einmal abgleichen. */
-    suspend fun syncNow() = withContext(Dispatchers.IO) {
+    suspend fun syncNow(answers: Map<String, FolderSync.Answer> = emptyMap()) = withContext(Dispatchers.IO) {
         if (mode != StorageMode.FOLDERS || !app.proot.installed) return@withContext
         lock.withLock {
             running = true
@@ -98,6 +109,7 @@ class HandyFiles(private val app: KittyApp) {
                 // Stand von nicht mehr freigegebenen Ordnern vergessen (die Kopie in Linux bleibt)
                 stateDir.listFiles()?.filter { it.nameWithoutExtension !in names }?.forEach { it.delete() }
                 val parts = ArrayList<String>()
+                val asked = LinkedHashMap<String, Question>()
                 var errors = 0
                 for (name in names) {
                     val root = folders.root(name)
@@ -105,20 +117,41 @@ class HandyFiles(private val app: KittyApp) {
                     val stFile = File(stateDir, "$name.state")
                     val state = if (stFile.isFile) FolderSync.State.decode(stFile.readText()) else FolderSync.State()
                     val r = runCatching {
-                        FolderSync(File(home(), "handy/$name"), SafRemote(app.contentResolver, folders, root), state).run()
-                    }.getOrElse { parts += "$name: ${it.message}"; null } ?: continue
+                        FolderSync(File(home(), "handy/$name"), SafRemote(app.contentResolver, folders, root), state).run(answers[name])
+                    }.getOrElse { parts += "$name: ${it.message}"; questions[name]?.let { q -> asked[name] = q }; null } ?: continue
                     stFile.writeText(state.encode())
                     errors += r.errors.size
                     r.errors.firstOrNull()?.let { parts += "$name/$it" + if (r.errors.size > 1) " (und ${r.errors.size - 1} weitere)" else "" }
                     val moved = r.down + r.up + r.deletedLocal + r.deletedRemote
-                    if (r.guarded) parts += "$name: viele dateien fehlen auf einer seite, nichts gelöscht (prüfen!)"
+                    if (r.guarded) { asked[name] = Question(r.missingLocal, r.missingRemote, r.examples); parts += "$name: wartet auf deine antwort, nichts gelöscht" }
                     else if (r.conflicts.isNotEmpty()) parts += "$name: ${r.conflicts.size} konflikt(e), handy-version liegt als \"(vom handy)\" daneben"
                     else if (moved > 0) parts += "$name: ${r.down} geholt, ${r.up} hochgeladen, ${r.deletedLocal + r.deletedRemote} gelöscht"
                 }
+                ask(asked)
                 val time = java.time.LocalTime.now().withNano(0).toString()
                 status = "zuletzt $time" + (if (errors > 0) ", $errors fehler" else "") + (if (parts.isEmpty()) ", alles gleich" else "\n" + parts.joinToString("\n"))
             } finally { running = false }
         }
+    }
+
+    /** Fragen merken und bei einer neuen (oder wenn mehr fehlt) einmal benachrichtigen, nicht jede Minute. */
+    private fun ask(asked: Map<String, Question>) {
+        val nm = app.getSystemService(android.app.NotificationManager::class.java)
+        val fresh = asked.any { (name, q) -> q.count > (questions[name]?.count ?: 0) }
+        questions = asked
+        if (asked.isEmpty()) { nm.cancel(TAG, 0); return }
+        if (!fresh || !nm.areNotificationsEnabled()) return
+        nm.createNotificationChannel(android.app.NotificationChannel(TAG, "Handy-Dateien: Rückfragen", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        val open = android.app.PendingIntent.getActivity(app, 0,
+            android.content.Intent(app, art.faeartz.kittylauncher.apps.SettingsActivity::class.java)
+                .putExtra(art.faeartz.kittylauncher.apps.SettingsActivity.SHOW_HANDY, true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+            android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
+        val text = asked.entries.joinToString("\n") { (name, q) -> "$name: ${q.text}" }
+        nm.notify(TAG, 0, androidx.core.app.NotificationCompat.Builder(app, TAG)
+            .setSmallIcon(art.faeartz.kittylauncher.R.drawable.ic_kitty)
+            .setContentTitle("viele dateien fehlen: löschen oder zurückholen?")
+            .setContentText(text).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(open).setAutoCancel(true).build())
     }
 
     /** Solange Linux läuft: alle [INTERVAL_MS] abgleichen. */
@@ -134,5 +167,8 @@ class HandyFiles(private val app: KittyApp) {
 
     fun stopLoop() { loop?.cancel(); loop = null }
 
-    companion object { const val INTERVAL_MS = 60_000L }
+    companion object {
+        const val INTERVAL_MS = 60_000L
+        private const val TAG = "handy-files"
+    }
 }

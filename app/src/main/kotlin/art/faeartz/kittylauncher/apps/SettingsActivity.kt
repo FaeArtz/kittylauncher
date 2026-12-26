@@ -10,6 +10,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
@@ -31,6 +32,7 @@ import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.Palette
 
 class SettingsActivity : ComponentActivity() {
+    @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
@@ -72,8 +74,15 @@ class SettingsActivity : ComponentActivity() {
                 Section("termux")
                 TermuxSection(app)
 
-                Section("handy-dateien im linux")
-                HandySection(app)
+                // Aus der Rückfrage-Benachrichtigung: gleich dorthin blättern
+                val handySpot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                LaunchedEffect(Unit) {
+                    if (intent.getBooleanExtra(SHOW_HANDY, false)) { kotlinx.coroutines.delay(300); handySpot.bringIntoView() }
+                }
+                Column(Modifier.bringIntoViewRequester(handySpot)) {
+                    Section("handy-dateien im linux")
+                    HandySection(app)
+                }
 
                 Section("purr (handy-befehl)")
                 PurrSection(app)
@@ -89,6 +98,8 @@ class SettingsActivity : ComponentActivity() {
             }
         }
     }
+
+    companion object { const val SHOW_HANDY = "handy" }
 
     /** Bereich, der nach der Android-Erlaubnis eingeschaltet werden soll. */
     private var purrPending: art.faeartz.kittylauncher.purr.Area? = null
@@ -194,6 +205,17 @@ class SettingsActivity : ComponentActivity() {
             if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) {
                 Text("entfernte ordner: die kopie in ~/handy bleibt liegen, wird aber nicht mehr abgeglichen.",
                     color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
+                for ((name, q) in h.questions) {
+                    Text("$name: ${q.text}. nichts wurde gelöscht.", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                    Box(Modifier.padding(start = 16.dp)) {
+                        Link("stimmt so, auch auf der anderen seite löschen (${q.count})") {
+                            if (!h.running) scope.launch { h.syncNow(mapOf(name to art.faeartz.kittylauncher.files.FolderSync.Answer.Delete(q.count))) }
+                        }
+                    }
+                    Box(Modifier.padding(start = 16.dp)) {
+                        Link("nein, zurückholen") { if (!h.running) scope.launch { h.syncNow(mapOf(name to art.faeartz.kittylauncher.files.FolderSync.Answer.Restore)) } }
+                    }
+                }
                 h.status?.let { Text(it, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp)) }
                 Box(Modifier.padding(start = 16.dp)) {
                     Link(if (h.running) "gleicht ab …" else "jetzt abgleichen") { if (!h.running) scope.launch { h.syncNow() } }

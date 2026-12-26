@@ -51,22 +51,26 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
         return cur
     }
 
-    /** Wie [find], legt fehlende Unterordner aber an. */
-    fun ensureDir(path: String): Entry? {
+    /** Wie [find], legt fehlende Unterordner aber an. Dazu der Pfad, wie er auf dem Handy wirklich heißt. */
+    fun ensureDir(path: String): Pair<Entry, String>? {
         val parts = Purr.splitPath(path) ?: return null
         if (parts.isEmpty()) return null
         var cur = root(parts[0]) ?: return null
+        val real = arrayListOf(parts[0])
         for (p in parts.drop(1)) {
             cur = children(cur).firstOrNull { it.name == p }
                 ?: create(cur, p, Document.MIME_TYPE_DIR) ?: return null
             if (!cur.dir) return null
+            real += cur.name
         }
-        return cur
+        return cur to real.joinToString("/")
     }
 
     private fun create(parent: Entry, name: String, mime: String): Entry? {
         val uri = DocumentsContract.createDocument(resolver, parent.uri, mime, name) ?: return null
-        return Entry(parent.tree, DocumentsContract.getDocumentId(uri), name, mime, 0, 0)
+        // Android ändert manche Namen still (q"x → q_x, a.txt neben A.txt → a (1).txt): mit dem echten weiterarbeiten
+        val actual = resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
+        return Entry(parent.tree, DocumentsContract.getDocumentId(uri), actual ?: name, mime, 0, 0)
     }
 
     /** Handy → Linux: Datei oder Ordner rekursiv nach [dest] (ein Name im Austauschordner). */
@@ -80,7 +84,7 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
         }
     }
 
-    /** Linux → Handy: [src] in den Ordner [parent]; vorhandene Dateien gleichen Namens werden überschrieben. */
+    /** Linux → Handy: [src] in den Ordner [parent]; vorhandene Dateien gleichen Namens werden überschrieben. Gibt die Namen zurück, wie sie auf dem Handy heißen. */
     fun copyIn(src: File, parent: Entry): List<String> {
         val written = ArrayList<String>()
         if (java.nio.file.Files.isSymbolicLink(src.toPath())) return written
@@ -88,14 +92,14 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
         if (src.isDirectory) {
             val dir = existing?.takeIf { it.dir } ?: create(parent, src.name, Document.MIME_TYPE_DIR)
                 ?: throw IOException("ordner anlegen ging nicht: ${src.name}")
-            written += src.name + "/"
-            for (c in src.listFiles().orEmpty().sortedBy { it.name }) written += copyIn(c, dir).map { "${src.name}/$it" }
+            written += dir.name + "/"
+            for (c in src.listFiles().orEmpty().sortedBy { it.name }) written += copyIn(c, dir).map { "${dir.name}/$it" }
         } else {
             val target = existing?.takeIf { !it.dir } ?: create(parent, src.name, mimeOf(src.name))
                 ?: throw IOException("datei anlegen ging nicht: ${src.name}")
             resolver.openOutputStream(target.uri, "wt")?.use { o -> src.inputStream().use { it.copyTo(o) } }
                 ?: throw IOException("schreiben ging nicht: ${src.name}")
-            written += src.name
+            written += target.name
         }
         return written
     }

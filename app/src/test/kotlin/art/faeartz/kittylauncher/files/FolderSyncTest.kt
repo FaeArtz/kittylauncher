@@ -45,8 +45,8 @@ class FolderSyncTest {
 
     @After fun weg() { tmp.deleteRecursively() }
 
-    private fun sync(): FolderSync.Report {
-        val r = FolderSync(local, remote, state).run()
+    private fun sync(answer: FolderSync.Answer? = null): FolderSync.Report {
+        val r = FolderSync(local, remote, state).run(answer)
         // Stand muss gespeichert und wieder gelesen genauso funktionieren
         state = FolderSync.State.decode(state.encode())
         return r
@@ -232,6 +232,50 @@ class FolderSyncTest {
         val r = sync()
         assertFalse(r.guarded)
         assertEquals(12, phone.list()!!.size)
+    }
+
+    private fun vieleFehlen() {
+        for (i in 1..200) put(phone, "f$i.txt", "$i")
+        sync()
+        for (i in 1..60) File(phone, "f$i.txt").delete()
+    }
+
+    @Test fun abFuenfzigWirdGefragt() {
+        vieleFehlen()
+        val r = sync()
+        assertTrue(r.guarded)
+        assertEquals(60, r.missingRemote); assertEquals(0, r.missingLocal)
+        assertEquals(200, local.list()!!.size)
+        // unbeantwortet bleibt es dabei
+        assertTrue(sync().guarded)
+        for (i in 61..61) File(phone, "f$i.txt").delete()
+        assertEquals(61, sync().missingRemote)
+    }
+
+    @Test fun antwortLoeschen() {
+        vieleFehlen(); sync()
+        val r = sync(FolderSync.Answer.Delete(60))
+        assertFalse(r.guarded)
+        assertEquals(60, r.deletedLocal)
+        assertEquals(140, local.list()!!.size)
+        assertFalse(sync().guarded)
+    }
+
+    @Test fun antwortGiltNurFuerDieGezeigteZahl() {
+        vieleFehlen(); sync()
+        File(phone, "f99.txt").delete()
+        assertTrue(sync(FolderSync.Answer.Delete(60)).guarded)
+        assertEquals(200, local.list()!!.size)
+    }
+
+    @Test fun antwortZurueckholen() {
+        vieleFehlen(); sync()
+        val r = sync(FolderSync.Answer.Restore)
+        assertFalse(r.guarded)
+        assertEquals(60, r.up)
+        assertEquals("7", read(phone, "f7.txt"))
+        assertEquals(200, phone.list()!!.size)
+        assertEquals(0, sync().let { it.up + it.down + it.deletedLocal + it.deletedRemote })
     }
 
     @Test fun namenDieAndroidNichtKann() {

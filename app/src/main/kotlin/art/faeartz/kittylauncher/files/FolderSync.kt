@@ -16,8 +16,9 @@ import java.io.File
  * - zum ersten Mal auf einer Seite → auf die andere kopieren
  * - fehlt die Linux-Kopie ganz (Linux neu installiert, Modus gewechselt), gilt das nie als Löschen: der alte
  *   Stand wird vergessen und alles neu geholt
- * Sicherung: ist eine Seite plötzlich ganz leer oder würde ein Durchlauf mehr als die Hälfte (und über [DELETE_GUARD_MIN]) löschen, löscht er
- * nichts und meldet das. So räumt ein leer gewordener Ordner (Karte raus, Freigabe weg) nicht die Kopie leer.
+ * Sicherung: ist eine Seite plötzlich ganz leer oder würde ein Durchlauf mehr als die Hälfte (und über [DELETE_GUARD_MIN])
+ * oder mehr als [DELETE_GUARD_MAX] Dateien löschen, löscht er nichts und fragt ([Answer]). So räumt ein leer gewordener
+ * Ordner (Karte raus, Freigabe weg) nicht die Kopie leer.
  */
 class FolderSync(private val local: File, private val remote: Remote, private val state: State) {
     data class Meta(val dir: Boolean, val size: Long, val mtime: Long)
@@ -54,9 +55,19 @@ class FolderSync(private val local: File, private val remote: Remote, private va
         }
     }
 
+    /** Antwort auf eine angehaltene Löschung. */
+    sealed interface Answer {
+        /** Ja, löschen; gilt nur bis zu so vielen Dateien, wie gezeigt wurden. */
+        data class Delete(val upTo: Int) : Answer
+        /** Nein: was auf einer Seite fehlt, von der anderen zurückholen. */
+        data object Restore : Answer
+    }
+
     data class Report(
         val down: Int = 0, val up: Int = 0, val deletedLocal: Int = 0, val deletedRemote: Int = 0,
         val conflicts: List<String> = emptyList(), val guarded: Boolean = false, val errors: List<String> = emptyList(),
+        /** Bei [guarded]: so viele Dateien fehlen in Linux bzw. auf dem Handy, dazu ein paar Namen. */
+        val missingLocal: Int = 0, val missingRemote: Int = 0, val examples: List<String> = emptyList(),
     )
 
     /** Symlinks in Linux: werden nicht abgeglichen, zählen aber auch nicht als gelöscht. */
@@ -81,7 +92,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
 
     private fun same(a: Meta, b: Meta) = a.dir == b.dir && (a.dir || (a.size == b.size && a.mtime == b.mtime))
 
-    fun run(): Report {
+    fun run(answer: Answer? = null): Report {
         if (!local.isDirectory) state.entries.clear()
         local.mkdirs()
         val loc = localTree()
@@ -96,7 +107,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
         fun alive(side: Map<String, Meta>, other: Map<String, Meta>, last: (Pair<Meta, Meta>) -> Meta): Set<String> {
             val out = HashSet<String>()
             for ((p, m) in side) {
-                if (p in other || old[p]?.let { same(m, last(it)) } == true) continue
+                if (p in other || answer != Answer.Restore && old[p]?.let { same(m, last(it)) } == true) continue
                 var q = p
                 while (out.add(q) && '/' in q) q = q.substringBeforeLast('/')
             }
@@ -109,9 +120,12 @@ class FolderSync(private val local: File, private val remote: Remote, private va
         val goneRemote = old.keys.filter { it in loc && it !in rem && it !in aliveLocal }   // auf dem Handy gelöscht → in Linux löschen
         val goneLocal = old.keys.filter { it in rem && it !in loc && it !in aliveRemote }   // in Linux gelöscht → auf dem Handy löschen
         val files = old.count { !it.value.first.dir }
-        fun tooMany(n: Collection<String>) = n.count { old[it]?.first?.dir == false } > maxOf(DELETE_GUARD_MIN, files / 2)
+        fun filesIn(n: Collection<String>) = n.filter { old[it]?.first?.dir == false }
+        val missing = filesIn(goneRemote) + filesIn(goneLocal)
+        fun tooMany(n: Collection<String>) = filesIn(n).size > maxOf(DELETE_GUARD_MIN, minOf(files / 2, DELETE_GUARD_MAX))
         fun emptied(side: Map<String, Meta>) = files > 1 && side.none { !it.value.dir }
-        val guarded = tooMany(goneRemote) || tooMany(goneLocal) || emptied(loc) || emptied(rem)
+        val guarded = missing.isNotEmpty() && (tooMany(goneRemote) || tooMany(goneLocal) || emptied(loc) || emptied(rem)) &&
+            !(answer is Answer.Delete && missing.size <= answer.upTo)
 
         fun fileOf(p: String) = File(local, p)
 
@@ -193,7 +207,8 @@ class FolderSync(private val local: File, private val remote: Remote, private va
         }
         state.entries.clear()
         state.entries.putAll(next)
-        return Report(down, up, delL, delR, conflicts, guarded, errors)
+        return Report(down, up, delL, delR, conflicts, guarded, errors,
+            if (guarded) filesIn(goneLocal).size else 0, if (guarded) filesIn(goneRemote).size else 0, if (guarded) missing.take(3) else emptyList())
     }
 
     private fun localMeta(p: String): Meta = File(local, p).let { Meta(it.isDirectory, if (it.isDirectory) -1 else it.length(), if (it.isDirectory) 0 else it.lastModified()) }
@@ -207,6 +222,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
 
     companion object {
         const val DELETE_GUARD_MIN = 10
+        const val DELETE_GUARD_MAX = 50
         private const val TMP = ".kitty-sync"
 
         fun conflictName(name: String): String {
