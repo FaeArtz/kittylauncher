@@ -2,6 +2,7 @@
 //! Android-Fenster. Läuft in einem eigenen Thread; gesteuert über [Compositor::send].
 
 pub mod blit;
+pub mod damage;
 pub mod keymap;
 mod state;
 mod text_input;
@@ -265,7 +266,7 @@ fn apply(state: &mut State, cmd: Command) {
         } => {
             if let Some(w) = state.win_mut(id) {
                 w.target = Some(target);
-                w.dirty = true;
+                w.redraw_all();
             }
             state.configure(id, (width, height));
         }

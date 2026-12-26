@@ -1,6 +1,8 @@
 //! Software-Compositing: wl_shm-Puffer (ARGB/XRGB8888, Speicher B,G,R,A) in einen Android-
 //! Puffer (RGBA_8888, Speicher R,G,B,A). Vormultipliziertes Alpha, wie Wayland es festlegt.
 
+use crate::damage::Rect;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Format {
     Argb8888,
@@ -23,72 +25,106 @@ pub struct Src<'a> {
     pub format: Format,
 }
 
-/// Füllt den ganzen Puffer mit einer Farbe (0xRRGGBB, deckend).
-pub fn clear(dst: &mut Dst, rgb: u32) {
+/// Füllt `clip` mit einer Farbe (0xRRGGBB, deckend).
+pub fn clear(dst: &mut Dst, rgb: u32, clip: &Rect) {
     let px = [(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8, 0xff];
-    for y in 0..dst.height as usize {
-        let row = &mut dst.data[y * dst.stride..y * dst.stride + dst.width as usize * 4];
+    let c = clip.intersect(&Rect::new(0, 0, dst.width, dst.height));
+    if c.is_empty() {
+        return;
+    }
+    for y in c.y0 as usize..c.y1 as usize {
+        let row = &mut dst.data[y * dst.stride + c.x0 as usize * 4..y * dst.stride + c.x1 as usize * 4];
         for p in row.as_chunks_mut::<4>().0 {
-            p.copy_from_slice(&px);
+            *p = px;
         }
     }
 }
 
+/// Wo `src` bei (x, y) mit `scale` landet, ungeclippt.
+pub fn target_rect(width: i32, height: i32, x: i32, y: i32, scale: f64) -> Rect {
+    let size = |v: i32| (v as f64 * scale).round() as i32;
+    Rect::new(x, y, x + size(width), y + size(height))
+}
+
 /// Zeichnet `src` mit linker oberer Ecke bei (x, y) in Zielpixeln, `scale` Zielpixel pro Quellpixel
-/// (Ausgabe-Skalierung / Puffer-Skalierung). Nächster Nachbar; geclippt an beiden Puffern.
-pub fn blit(dst: &mut Dst, src: &Src, x: i32, y: i32, scale: f64) {
+/// (Ausgabe-Skalierung / Puffer-Skalierung). Nächster Nachbar; geclippt an beiden Puffern und an `clip`.
+/// Welches Quellpixel wohin kommt, hängt nicht von `clip` ab: Stück für Stück ergibt dasselbe wie auf einmal.
+pub fn blit(dst: &mut Dst, src: &Src, x: i32, y: i32, scale: f64, clip: &Rect) {
     if scale <= 0.0 || src.width <= 0 || src.height <= 0 {
         return;
     }
-    let out_w = (src.width as f64 * scale).round() as i32;
-    let out_h = (src.height as f64 * scale).round() as i32;
-    let x0 = x.max(0);
-    let y0 = y.max(0);
-    let x1 = (x + out_w).min(dst.width);
-    let y1 = (y + out_h).min(dst.height);
-    if x0 >= x1 || y0 >= y1 {
+    let c = target_rect(src.width, src.height, x, y, scale)
+        .intersect(&Rect::new(0, 0, dst.width, dst.height))
+        .intersect(clip);
+    if c.is_empty() {
         return;
     }
-    let opaque = src.format == Format::Xrgb8888;
     let one_to_one = (scale - 1.0).abs() < 1e-9;
-    for dy in y0..y1 {
-        let sy = if one_to_one {
-            dy - y
+    let from = |d: i32, max: i32| {
+        if one_to_one {
+            d
         } else {
-            (((dy - y) as f64 + 0.5) / scale) as i32
+            ((d as f64 + 0.5) / scale) as i32
         }
-        .min(src.height - 1);
-        let srow = &src.data[sy as usize * src.stride..];
-        let drow = &mut dst.data[dy as usize * dst.stride..];
-        for dx in x0..x1 {
-            let sx = if one_to_one {
-                dx - x
+        .min(max - 1) as usize
+    };
+    let n = (c.x1 - c.x0) as usize;
+    // Spalten einmal ausrechnen statt für jedes Pixel
+    let cols: Vec<usize> = if one_to_one {
+        Vec::new()
+    } else {
+        (c.x0..c.x1).map(|dx| from(dx - x, src.width)).collect()
+    };
+    let first = from(c.x0 - x, src.width);
+    let opaque = src.format == Format::Xrgb8888;
+    for dy in c.y0..c.y1 {
+        let srow = &src.data[from(dy - y, src.height) * src.stride..][..src.width as usize * 4];
+        let srow = srow.as_chunks::<4>().0;
+        let at = dy as usize * dst.stride + c.x0 as usize * 4;
+        let drow = dst.data[at..at + n * 4].as_chunks_mut::<4>().0;
+        if one_to_one {
+            let srow = &srow[first..first + n];
+            if opaque {
+                drow.iter_mut()
+                    .zip(srow)
+                    .for_each(|(d, s)| *d = [s[2], s[1], s[0], 0xff]);
             } else {
-                (((dx - x) as f64 + 0.5) / scale) as i32
+                drow.iter_mut().zip(srow).for_each(|(d, s)| over(d, s));
             }
-            .min(src.width - 1);
-            let s = &srow[sx as usize * 4..sx as usize * 4 + 4];
-            let d = &mut drow[dx as usize * 4..dx as usize * 4 + 4];
-            let (b, g, r) = (s[0] as u32, s[1] as u32, s[2] as u32);
-            let a = if opaque { 255 } else { s[3] as u32 };
-            if a == 255 {
-                d.copy_from_slice(&[r as u8, g as u8, b as u8, 0xff]);
-            } else if a > 0 || (r | g | b) != 0 {
-                // vormultipliziert: out = src + dst·(1−a)
-                let inv = 255 - a;
-                let mix = |s: u32, d: u8| (s + (d as u32 * inv + 127) / 255).min(255) as u8;
-                d[0] = mix(r, d[0]);
-                d[1] = mix(g, d[1]);
-                d[2] = mix(b, d[2]);
-                d[3] = 0xff;
-            }
+        } else if opaque {
+            drow.iter_mut().zip(&cols).for_each(|(d, &sx)| {
+                let s = srow[sx];
+                *d = [s[2], s[1], s[0], 0xff];
+            });
+        } else {
+            drow.iter_mut().zip(&cols).for_each(|(d, &sx)| over(d, &srow[sx]));
         }
+    }
+}
+
+/// Vormultipliziert: out = src + dst·(1−a).
+#[inline(always)]
+fn over(d: &mut [u8; 4], s: &[u8; 4]) {
+    let [b, g, r, a] = *s;
+    if a == 255 {
+        *d = [r, g, b, 0xff];
+    } else if a > 0 || (r | g | b) != 0 {
+        let inv = 255 - a as u32;
+        let mix = |s: u8, d: u8| (s as u32 + (d as u32 * inv + 127) / 255).min(255) as u8;
+        *d = [mix(r, d[0]), mix(g, d[1]), mix(b, d[2]), 0xff];
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    const ALL: Rect = Rect {
+        x0: 0,
+        y0: 0,
+        x1: 9999,
+        y1: 9999,
+    };
 
     fn dst(w: i32, h: i32) -> Vec<u8> {
         vec![0u8; (w * h * 4) as usize]
@@ -108,7 +144,7 @@ mod tests {
             width: 4,
             height: 4,
         };
-        clear(&mut d, 0x060409);
+        clear(&mut d, 0x060409, &ALL);
         // 2×2 Quelle: B,G,R,A = reines Rot, deckend
         let src = [0, 0, 255, 255].repeat(4);
         blit(
@@ -123,6 +159,7 @@ mod tests {
             3,
             3,
             1.0,
+            &ALL,
         );
         assert_eq!(px(&out, 4, 3, 3), [255, 0, 0, 255]);
         assert_eq!(px(&out, 4, 2, 2), [6, 4, 9, 255]);
@@ -137,7 +174,7 @@ mod tests {
             width: 1,
             height: 1,
         };
-        clear(&mut d, 0xffffff);
+        clear(&mut d, 0xffffff, &ALL);
         // 50 % schwarz vormultipliziert = (0,0,0,128)
         blit(
             &mut d,
@@ -151,6 +188,7 @@ mod tests {
             0,
             0,
             1.0,
+            &ALL,
         );
         assert_eq!(px(&out, 1, 0, 0), [127, 127, 127, 255]);
     }
@@ -176,6 +214,7 @@ mod tests {
             0,
             0,
             1.0,
+            &ALL,
         );
         assert_eq!(px(&out, 1, 0, 0), [30, 20, 10, 255]);
     }
@@ -203,6 +242,7 @@ mod tests {
             0,
             0,
             2.0,
+            &ALL,
         );
         assert_eq!(px(&out, 4, 0, 0), [0, 0, 255, 255]);
         assert_eq!(px(&out, 4, 1, 1), [0, 0, 255, 255]);
@@ -231,7 +271,48 @@ mod tests {
             -5,
             9,
             1.0,
+            &ALL,
         );
         assert!(out.iter().all(|&b| b == 0));
+    }
+
+    /// In Stücken gezeichnet muss exakt dasselbe herauskommen, bei jeder Skalierung und mit Durchsicht.
+    #[test]
+    fn stueckweise_wie_auf_einmal() {
+        let (sw, sh) = (13, 11);
+        let data: Vec<u8> = (0..sw * sh * 4).map(|i| (i * 37 % 251) as u8).collect();
+        for format in [Format::Argb8888, Format::Xrgb8888] {
+            for scale in [1.0, 2.0, 1.5, 0.7] {
+                let src = Src {
+                    data: &data,
+                    stride: sw as usize * 4,
+                    width: sw,
+                    height: sh,
+                    format,
+                };
+                let paint = |clips: &[Rect]| {
+                    let mut out = dst(24, 20);
+                    for c in clips {
+                        let mut d = Dst {
+                            data: &mut out,
+                            stride: 96,
+                            width: 24,
+                            height: 20,
+                        };
+                        clear(&mut d, 0x204060, c);
+                        blit(&mut d, &src, -2, 3, scale, c);
+                    }
+                    out
+                };
+                // Stücke überlappen, sind krumm und ragen hinaus
+                let parts = [
+                    Rect::new(-5, -5, 7, 9),
+                    Rect::new(5, 0, 99, 9),
+                    Rect::new(0, 8, 11, 99),
+                    Rect::new(11, 7, 24, 20),
+                ];
+                assert!(paint(&[ALL]) == paint(&parts), "{format:?} {scale}");
+            }
+        }
     }
 }

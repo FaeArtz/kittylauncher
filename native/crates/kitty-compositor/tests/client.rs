@@ -49,6 +49,32 @@ impl Target for MemTarget {
     }
 }
 
+/// Wie Android: drei Puffer reihum. `shown` ist der zuletzt gezeigte.
+struct Ring {
+    buffers: Vec<Vec<u8>>,
+    frames: usize,
+    shown: Arc<Mutex<(usize, Vec<u8>)>>,
+}
+
+impl Target for Ring {
+    fn present(&mut self, draw: &mut dyn FnMut(&mut Dst)) -> bool {
+        let px = &mut self.buffers[self.frames % 3];
+        draw(&mut Dst {
+            data: px,
+            stride: 800,
+            width: 200,
+            height: 100,
+        });
+        self.frames += 1;
+        *self.shown.lock().unwrap() = (self.frames, px.clone());
+        // Markierung abseits der Stichprobe: bleibt stehen, solange hier niemand neu zeichnet
+        px[3 * 800 + 3 * 4..][..4].copy_from_slice(&MARK);
+        true
+    }
+}
+
+const MARK: [u8; 4] = [1, 2, 3, 4];
+
 #[derive(Default)]
 struct App {
     compositor: Option<wl_compositor::WlCompositor>,
@@ -371,4 +397,96 @@ fn fenster_auf_inhalt_tastatur_zu() {
     conn.flush().unwrap();
     wait(|| events.0.lock().unwrap().iter().any(|e| e == "closed 1"));
     drop(comp);
+}
+
+/// Kleine Änderungen, reihum in drei Puffer: Das Bild muss jedes Mal stimmen, der Rest unberührt bleiben.
+#[test]
+fn zeichnet_nur_geaendertes() {
+    use std::os::unix::fs::FileExt;
+    let tmp = tempfile::tempdir().unwrap();
+    let events = Events::default();
+    let comp = Compositor::start(
+        Config {
+            socket: tmp.path().join("xdg/wayland-0"),
+            xkb_root: tmp.path().join("xkb"),
+            scale: 2,
+            screen: (200, 100),
+            layout: "us".into(),
+        },
+        Box::new(events.clone()),
+    )
+    .unwrap();
+    let conn = Connection::from_socket(UnixStream::connect(tmp.path().join("xdg/wayland-0")).unwrap()).unwrap();
+    let mut queue = conn.new_event_queue::<App>();
+    let qh = queue.handle();
+    conn.display().get_registry(&qh, ());
+    let mut app = App::default();
+    pump(&conn, &mut queue, &mut app, |a| {
+        a.compositor.is_some() && a.shm.is_some() && a.wm.is_some()
+    });
+    let surface = app.compositor.as_ref().unwrap().create_surface(&qh, ());
+    let xdg = app.wm.as_ref().unwrap().get_xdg_surface(&surface, &qh, ());
+    let toplevel = xdg.get_toplevel(&qh, ());
+    toplevel.set_title("t".into());
+    surface.commit();
+    pump(&conn, &mut queue, &mut app, |a| a.configured.is_some());
+
+    // Puffer ohne eigene Skalierung: 100×50, der Compositor verdoppelt
+    let file = tempfile::tempfile().unwrap();
+    let red = [0u8, 0, 255, 255];
+    file.write_all_at(&red.repeat(5000), 0).unwrap();
+    let pool = app.shm.as_ref().unwrap().create_pool(file.as_fd(), 20000, &qh, ());
+    let buffer = pool.create_buffer(0, 100, 50, 400, wl_shm::Format::Argb8888, &qh, ());
+    surface.attach(Some(&buffer), 0, 0);
+    surface.damage_buffer(0, 0, i32::MAX, i32::MAX);
+    surface.commit();
+    conn.flush().unwrap();
+    wait(|| !events.0.lock().unwrap().is_empty());
+
+    let shown = Arc::new(Mutex::new((0, Vec::new())));
+    comp.send(Command::Attach {
+        id: 1,
+        target: Box::new(Ring {
+            buffers: vec![vec![0; 80000]; 3],
+            frames: 0,
+            shown: shown.clone(),
+        }),
+        width: 200,
+        height: 100,
+    });
+    wait(|| shown.lock().unwrap().0 >= 1);
+
+    let mut want = [255u8, 0, 0, 255].repeat(20000);
+    for i in 0..9usize {
+        let before = shown.lock().unwrap().0;
+        // Ein blaues Pixel bei (10·i+5, 20+i) → 2×2 im Ziel
+        let (x, y) = (10 * i + 5, 20 + i);
+        file.write_all_at(&[255, 0, 0, 255], ((y * 100 + x) * 4) as u64)
+            .unwrap();
+        surface.attach(Some(&buffer), 0, 0);
+        surface.damage_buffer(x as i32, y as i32, 1, 1);
+        surface.commit();
+        conn.flush().unwrap();
+        wait(|| shown.lock().unwrap().0 > before);
+        for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let at = ((y * 2 + dy) * 200 + x * 2 + dx) * 4;
+            want[at..at + 4].copy_from_slice(&[0, 0, 255, 255]);
+        }
+        let (n, mut got) = shown.lock().unwrap().clone();
+        let mark = 3 * 800 + 12;
+        // Ab dem vierten Bild war jeder Puffer schon einmal dran
+        if n > 3 {
+            assert_eq!(got[mark..mark + 4], MARK, "Bild {n} hat mehr gezeichnet als nötig");
+            got[mark..mark + 4].copy_from_slice(&want[mark..mark + 4]);
+        }
+        assert!(got == want, "Bild {n} stimmt nicht");
+    }
+
+    // Commit ohne Änderung: kein neues Bild
+    let before = shown.lock().unwrap().0;
+    surface.commit();
+    conn.flush().unwrap();
+    std::thread::sleep(Duration::from_millis(120));
+    assert_eq!(shown.lock().unwrap().0, before);
+    drop((toplevel, xdg, comp));
 }

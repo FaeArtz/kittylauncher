@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 
-use smithay::backend::renderer::utils::{RendererSurfaceStateUserData, on_commit_buffer_handler};
+use smithay::backend::renderer::utils::{CommitCounter, RendererSurfaceStateUserData, on_commit_buffer_handler};
 use smithay::desktop::{PopupKind, PopupManager, Window, WindowSurfaceType, find_popup_root_surface};
 use smithay::input::keyboard::{FilterResult, Keycode, XkbConfig};
 use smithay::input::pointer::{AxisFrame, ButtonEvent, CursorImageStatus, MotionEvent};
@@ -40,6 +40,7 @@ use smithay::{
 };
 
 use crate::blit::{self, Dst, Format, Src};
+use crate::damage::{BufferDamage, Rect, Region};
 use crate::keymap::{CharMap, KEY_LEFTSHIFT, KEY_RIGHTALT};
 use crate::{Host, Target};
 
@@ -53,6 +54,9 @@ pub struct Win {
     /// Größe des Android-Fensters in Pixeln.
     pub px: (i32, i32),
     pub dirty: bool,
+    /// Die Flächen des letzten gezeichneten Bilds; leer = nächstes Mal alles zeichnen.
+    layers: Vec<Layer>,
+    buffers: BufferDamage,
     pub title: String,
     pub app_id: String,
     pub announced: bool,
@@ -61,6 +65,13 @@ pub struct Win {
 impl Win {
     fn toplevel(&self) -> &ToplevelSurface {
         self.window.toplevel().expect("nur Wayland-Fenster")
+    }
+
+    /// Neues Android-Fenster: Von den alten Puffern gilt nichts mehr.
+    pub fn redraw_all(&mut self) {
+        self.dirty = true;
+        self.layers.clear();
+        self.buffers = BufferDamage::default();
     }
 }
 
@@ -588,12 +599,22 @@ impl State {
             let Some(target) = w.target.as_mut() else { continue };
             if w.dirty {
                 w.dirty = false;
-                let window = &w.window;
-                let ok = target.present(&mut |dst| draw_window(dst, window, scale));
+                let layers = layers(&w.window, scale);
+                let new = changed(&w.layers, &layers);
+                let buffers = &mut w.buffers;
+                // Hat sich nichts Sichtbares geändert, bleibt das alte Bild stehen
+                let ok = new.is_empty()
+                    || target.present(&mut |dst| {
+                        for clip in buffers.repaint(dst, &new).rects(dst.width, dst.height) {
+                            draw(dst, &layers, &clip);
+                        }
+                        buffers.drawn(dst);
+                    });
                 if !ok {
                     w.target = None;
                     continue;
                 }
+                w.layers = layers;
             }
             w.window
                 .send_frame(&output, elapsed, Some(Duration::ZERO), |_, _| Some(output.clone()));
@@ -609,20 +630,41 @@ fn enter_output(output: &Output, surface: &WlSurface, scale: i32) {
     });
 }
 
-/// Toplevel samt Unterflächen und Popups in einen Android-Puffer; Ursprung = Fenstergeometrie.
-fn draw_window(dst: &mut Dst, window: &Window, scale: i32) {
-    blit::clear(dst, BACKGROUND);
-    let Some(root) = window.wl_surface() else { return };
-    let geo = window.geometry();
-    let origin = Point::<i32, Logical>::from((0, 0)) - geo.loc;
-    draw_tree(dst, &root, origin, scale);
-    for (popup, loc) in PopupManager::popups_for_surface(&root) {
-        let offset = geo.loc + loc - popup.geometry().loc;
-        draw_tree(dst, popup.wl_surface(), origin + offset, scale);
+/// Eine sichtbare Fläche, wie sie im Android-Puffer liegt.
+struct Layer {
+    surface: WlSurface,
+    commit: CommitCounter,
+    /// Puffergröße, Ecke links oben und Zielpixel pro Pufferpixel (deckt buffer_scale und Viewporter ab).
+    size: (i32, i32),
+    at: (i32, i32),
+    scale: f64,
+}
+
+impl Layer {
+    fn rect(&self) -> Rect {
+        blit::target_rect(self.size.0, self.size.1, self.at.0, self.at.1, self.scale)
+    }
+
+    fn same_place(&self, o: &Layer) -> bool {
+        self.surface == o.surface && self.size == o.size && self.at == o.at && self.scale == o.scale
     }
 }
 
-fn draw_tree(dst: &mut Dst, surface: &WlSurface, location: Point<i32, Logical>, scale: i32) {
+/// Toplevel samt Unterflächen und Popups, von unten nach oben; Ursprung = Fenstergeometrie.
+fn layers(window: &Window, scale: i32) -> Vec<Layer> {
+    let mut out = Vec::new();
+    let Some(root) = window.wl_surface() else { return out };
+    let geo = window.geometry();
+    let origin = Point::<i32, Logical>::from((0, 0)) - geo.loc;
+    tree_layers(&mut out, &root, origin, scale);
+    for (popup, loc) in PopupManager::popups_for_surface(&root) {
+        let offset = geo.loc + loc - popup.geometry().loc;
+        tree_layers(&mut out, popup.wl_surface(), origin + offset, scale);
+    }
+    out
+}
+
+fn tree_layers(out: &mut Vec<Layer>, surface: &WlSurface, location: Point<i32, Logical>, scale: i32) {
     with_surface_tree_downward(
         surface,
         location,
@@ -634,7 +676,7 @@ fn draw_tree(dst: &mut Dst, surface: &WlSurface, location: Point<i32, Logical>, 
             Some(view) => TraversalAction::DoChildren(*loc + view.offset),
             None => TraversalAction::SkipChildren,
         },
-        |_, states, loc| {
+        |surface, states, loc| {
             let Some(data) = states.data_map.get::<RendererSurfaceStateUserData>() else {
                 return;
             };
@@ -642,7 +684,65 @@ fn draw_tree(dst: &mut Dst, surface: &WlSurface, location: Point<i32, Logical>, 
             let (Some(view), Some(buffer)) = (data.view(), data.buffer()) else {
                 return;
             };
+            let Ok(size) = with_buffer_contents(buffer, |_, _, bd| (bd.width, bd.height)) else {
+                return;
+            };
+            if size.0 <= 0 || size.1 <= 0 {
+                return;
+            }
             let loc = *loc + view.offset;
+            out.push(Layer {
+                surface: surface.clone(),
+                commit: data.current_commit(),
+                size,
+                at: (loc.x * scale, loc.y * scale),
+                scale: view.dst.w as f64 * scale as f64 / size.0 as f64,
+            });
+        },
+        |_, _, _| true,
+    );
+}
+
+/// Was sich zwischen zwei Bildern geändert hat. Kommt, geht oder bewegt sich eine Fläche: alles.
+fn changed(old: &[Layer], new: &[Layer]) -> Region {
+    if old.is_empty() || old.len() != new.len() || old.iter().zip(new).any(|(a, b)| !a.same_place(b)) {
+        return Region::Full;
+    }
+    let mut out = Region::default();
+    for (a, b) in old.iter().zip(new) {
+        let all = b.rect();
+        with_states(&b.surface, |states| {
+            let Some(data) = states.data_map.get::<RendererSurfaceStateUserData>() else {
+                return;
+            };
+            for d in data.lock().unwrap().damage_since(Some(a.commit)).iter() {
+                // Clients melden auch "alles" als i32::MAX. Ein Pixel Rand fängt das Runden beim Skalieren ab
+                let from = |v: i32, at: i32| (v as f64 * b.scale).floor() as i32 - 1 + at;
+                let to = |v: i32, len: i32, max: i32, at: i32| {
+                    (v.saturating_add(len).min(max) as f64 * b.scale).ceil() as i32 + 1 + at
+                };
+                let r = Rect::new(
+                    from(d.loc.x.clamp(0, b.size.0), b.at.0),
+                    from(d.loc.y.clamp(0, b.size.1), b.at.1),
+                    to(d.loc.x, d.size.w, b.size.0, b.at.0),
+                    to(d.loc.y, d.size.h, b.size.1, b.at.1),
+                );
+                out.add(r.intersect(&all));
+            }
+        });
+    }
+    out
+}
+
+fn draw(dst: &mut Dst, layers: &[Layer], clip: &Rect) {
+    blit::clear(dst, BACKGROUND, clip);
+    for l in layers {
+        with_states(&l.surface, |states| {
+            let Some(data) = states.data_map.get::<RendererSurfaceStateUserData>() else {
+                return;
+            };
+            let data = data.lock().unwrap();
+            let Some(buffer) = data.buffer() else { return };
             let _ = with_buffer_contents(buffer, |ptr, len, bd| {
                 let format = match bd.format {
                     wl_shm::Format::Argb8888 => Format::Argb8888,
@@ -651,7 +751,7 @@ fn draw_tree(dst: &mut Dst, surface: &WlSurface, location: Point<i32, Logical>, 
                 };
                 let start = bd.offset.max(0) as usize;
                 let needed = bd.stride as usize * bd.height as usize;
-                if bd.width <= 0 || bd.height <= 0 || start + needed > len {
+                if bd.width <= 0 || bd.height <= 0 || bd.stride < bd.width * 4 || start + needed > len {
                     return;
                 }
                 // SAFETY: Bereich liegt im gemappten Pool (oben geprüft), lesen genügt.
@@ -663,13 +763,10 @@ fn draw_tree(dst: &mut Dst, surface: &WlSurface, location: Point<i32, Logical>, 
                     height: bd.height,
                     format,
                 };
-                // Zielgröße in Pixeln / Puffergröße: deckt buffer_scale und Viewporter ab.
-                let s = view.dst.w as f64 * scale as f64 / bd.width as f64;
-                blit::blit(dst, &src, loc.x * scale, loc.y * scale, s);
+                blit::blit(dst, &src, l.at.0, l.at.1, l.scale, clip);
             });
-        },
-        |_, _, _| true,
-    );
+        });
+    }
 }
 
 // ---- Handler ----
@@ -762,6 +859,8 @@ impl XdgShellHandler for State {
             target: None,
             px: self.default_px,
             dirty: true,
+            layers: Vec::new(),
+            buffers: BufferDamage::default(),
             title: String::new(),
             app_id: String::new(),
             announced: false,

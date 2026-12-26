@@ -31,18 +31,28 @@ impl Host for Opened {
     }
 }
 
-struct Mem(Arc<Mutex<Vec<u8>>>);
+/// Drei Puffer reihum wie auf Android; der gezeigte wird kopiert, dazu die Zahl der Bilder.
+type Shown = Arc<Mutex<(usize, Vec<u8>)>>;
+
+#[derive(Default)]
+struct Mem {
+    ring: [Vec<u8>; 3],
+    shown: Shown,
+}
 
 impl Target for Mem {
     fn present(&mut self, draw: &mut dyn FnMut(&mut Dst)) -> bool {
-        let mut px = self.0.lock().unwrap();
+        let mut shown = self.shown.lock().unwrap();
+        let px = &mut self.ring[shown.0 % 3];
         px.resize((W * H * 4) as usize, 0);
         draw(&mut Dst {
-            data: &mut px,
+            data: px,
             stride: W as usize * 4,
             width: W,
             height: H,
         });
+        shown.0 += 1;
+        shown.1.clone_from(px);
         true
     }
 }
@@ -77,10 +87,13 @@ fn main() {
     let mut first_window: Option<Instant> = None;
     while Instant::now() < end {
         for (id, _) in opened.0.lock().unwrap().drain(..) {
-            let px = Arc::new(Mutex::new(Vec::new()));
+            let px = Shown::default();
             comp.send(Command::Attach {
                 id,
-                target: Box::new(Mem(px.clone())),
+                target: Box::new(Mem {
+                    shown: px.clone(),
+                    ..Default::default()
+                }),
                 width: W,
                 height: H,
             });
@@ -100,10 +113,24 @@ fn main() {
     }
     std::fs::create_dir_all(out).unwrap();
     for (id, px) in buffers {
-        let px = px.lock().unwrap();
+        let (frames, px) = px.lock().unwrap().clone();
         if px.is_empty() {
             continue;
         }
+        // Gegenprobe: ein frisches Fenster wird ganz gezeichnet und muss genauso aussehen (bei ruhigem Inhalt)
+        let fresh = Shown::default();
+        comp.send(Command::Attach {
+            id,
+            target: Box::new(Mem {
+                shown: fresh.clone(),
+                ..Default::default()
+            }),
+            width: W,
+            height: H,
+        });
+        std::thread::sleep(Duration::from_millis(200));
+        let same = fresh.lock().unwrap().1 == px;
+        println!("fenster {id}: {frames} Bilder, wie frisch gezeichnet: {same}");
         let path = format!("{out}/fenster-{id}.png");
         let mut enc = png::Encoder::new(std::fs::File::create(&path).unwrap(), W as u32, H as u32);
         enc.set_color(png::ColorType::Rgba);
