@@ -1,0 +1,2 @@
+- btop fits on the screen when you start it in a terminal, and the text goes back to your size afterwards
+- fixed: the stop bar covered the top of the app in "purr screen shot"
