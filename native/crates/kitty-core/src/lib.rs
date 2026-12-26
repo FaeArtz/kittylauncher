@@ -3,6 +3,7 @@
 
 mod bridge;
 pub mod owl;
+mod pets;
 pub mod pty;
 pub mod rootfs;
 pub mod term;

@@ -54,6 +54,28 @@ object Native {
     // ---- OWL-Widgets (kitty-owl, über src/owl.rs): JSON rein und raus, nur vom owl-Thread ----
     @JvmStatic external fun owl(op: String, id: Long, arg: String): String
 
+    // ---- Pixeltier (kitty-pet, über src/pets.rs): alles vom selben Thread ----
+    @JvmStatic external fun petNew(memory: String, seed: Long): Long
+    @JvmStatic external fun petClose(handle: Long)
+    /** [bits]: 1 Musik, 2 lädt, 4 Energiesparmodus, 8 man sieht wieder hin. */
+    @JvmStatic external fun petEnv(handle: Long, now: Long, day: Long, hour: Float, battery: Float, bits: Int)
+    /** Hintergrund, Fläche, Akzent, dunkler Akzent, zweite, dritte Farbe, Schrift. */
+    @JvmStatic external fun petTheme(handle: Long, colors: IntArray)
+    @JvmStatic external fun petSize(handle: Long, width: Int, height: Int)
+    /** [kind]: 0 liegt da das Tier?, 1 getippt, 2 gestreichelt, 3 losgelassen. */
+    @JvmStatic external fun petTouch(handle: Long, kind: Int, x: Float, y: Float): Boolean
+    @JvmStatic external fun petDo(handle: Long, what: String)
+    /** Rechnet [seconds] weiter und legt ein neues Bild in [out]. Bits: 1 neues Bild, 2 speichern, 4 vibrieren; ab Bit 8 die Pause in ms. */
+    @JvmStatic external fun petFrame(handle: Long, seconds: Float, out: IntArray): Int
+    @JvmStatic external fun petMemory(handle: Long): String
+    @JvmStatic external fun petDescribe(handle: Long): String
+    /** Porträt (64×48) in [out]; [tint] = drei Farben oder leer. */
+    @JvmStatic external fun petPortrait(species: String, tint: IntArray, out: IntArray)
+    /** Fundstück oder Futter (8×8) in [out]. */
+    @JvmStatic external fun petIcon(id: String, out: IntArray)
+    /** Was es gibt, als JSON: Tiere mit Vorlieben, Fundstücke, Futter, Stufen. */
+    @JvmStatic external fun petCatalog(): String
+
     /** Versionszeile des Kerns, oder ein Hinweis, falls die .so fehlt. */
     fun versionLine(): String = if (loaded) version() else "kitty-core not loaded"
 }

@@ -57,7 +57,7 @@ enum class Pet(val id: String, val label: String, sprite: String, second: String
         ...##########...
         ..+++###.+++....
     """),
-    /** Dieselbe wie im Widget pet.owl: Flügel oben und unten im Wechsel. */
+    /** Flügel oben und unten im Wechsel. */
     BAT("bat", "bat", """
         x....#.....#....x
         xx...##...##...xx

@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import art.faeartz.kittylauncher.cats.Cats
+import art.faeartz.kittylauncher.pet.Pets
 import art.faeartz.kittylauncher.terminal.TileTerminals
 
 /** In Kotlin gebaute Widgets: haben keinen Quelltext, aus dem sich das lesen ließe. */
@@ -16,6 +17,7 @@ data class NativeWidget(val id: String, val title: String, val category: String,
                 actions = listOf("reminders (off until you switch them on)")),
             NativeWidget(TileTerminals.WIDGET, "terminal", "linux", 4, 3, "A real terminal on your home screen, a shell or a program like btop. Tap to start it and to type, hold to pick the command",
                 commands = listOf("the shell or command you choose, once you tap the tile")),
+            NativeWidget(Pets.WIDGET, "pet", "games", 4, 2, "A pixel pet that lives on your home screen. Stroke it, feed it, throw a ball. It dances to your music, sleeps at night and never gets sick. Twelve animals, hold the tile to choose"),
         )
         fun of(id: String): NativeWidget? = ALL.firstOrNull { it.id == id }
     }
@@ -39,7 +41,7 @@ object Shelf {
     private val BUILT_IN = mapOf(
         "asset:notes.owl" to "daily", "asset:wetter.owl" to "daily", "asset:akku.owl" to "daily",
         "asset:calendar.owl" to "time", "asset:uhr.owl" to "time", "asset:song.owl" to "music & art",
-        "asset:system.owl" to "linux", "asset:updates.owl" to "linux", "asset:2048.owl" to "games", "asset:pet.owl" to "games",
+        "asset:system.owl" to "linux", "asset:updates.owl" to "linux", "asset:2048.owl" to "games",
     )
 
     fun of(local: List<CatalogEntry>, store: List<StoreEntry>, installedSha: (String) -> String?): List<ShelfItem> {

@@ -21,6 +21,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.cats.CatsTile
+import art.faeartz.kittylauncher.pet.PetDialog
+import art.faeartz.kittylauncher.pet.PetTile
+import art.faeartz.kittylauncher.pet.Pets
 import art.faeartz.kittylauncher.terminal.CommandDialog
 import art.faeartz.kittylauncher.terminal.TerminalTile
 import art.faeartz.kittylauncher.terminal.TileTerminals
@@ -64,6 +67,8 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
                 ) {
                     if (p.widget == TileTerminals.WIDGET) {
                         TerminalTile(app, p, visible) { drag.hold(p) }
+                    } else if (p.widget == Pets.WIDGET) {
+                        PetTile(app, p, visible) { drag.hold(p) }
                     } else if (native) {
                         CatsTile(app, visible) { own -> drag.hold(p, own) }
                     } else if (host == null) {
@@ -168,6 +173,11 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
 private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemove: () -> Unit, onResize: (Placement) -> Unit) {
     var showRights by remember { mutableStateOf(false) }
     var showCommand by remember { mutableStateOf(false) }
+    var showPet by remember { mutableStateOf(false) }
+    if (showPet) {
+        PetDialog(app, p.instance, onDismiss)
+        return
+    }
     if (showCommand) {
         CommandDialog(app, p.instance) { showCommand = false }
         return
@@ -193,6 +203,7 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
             Text("to move it, hold it and drag. the screen edge turns the page.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (p.widget == TileTerminals.WIDGET) OutlineButton("command") { showCommand = true }
+                if (p.widget == Pets.WIDGET) OutlineButton("pet") { showPet = true }
                 if (NativeWidget.of(p.widget) == null) OutlineButton("permissions") { showRights = true }
                 OutlineButton("remove", onClick = onRemove)
                 OutlineButton("done", onClick = onDismiss)

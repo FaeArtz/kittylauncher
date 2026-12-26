@@ -2,6 +2,7 @@ package art.faeartz.kittylauncher.owl
 
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.cats.Cats
+import art.faeartz.kittylauncher.pet.Pets
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -21,6 +22,10 @@ class Widgets(private val app: KittyApp) {
         if (store.placements.any { it.widget == Cats.OLD_WIDGET }) {
             app.cats
             store.placements = store.placements.map { if (it.widget == Cats.OLD_WIDGET) it.copy(widget = Cats.WIDGET) else it }
+        }
+        // Das Pixeltier auch; aus der Fledermaus wird eine Fledermaus, die mehr kann
+        if (store.placements.any { it.widget == Pets.OLD_WIDGET }) {
+            store.placements = store.placements.map { if (it.widget == Pets.OLD_WIDGET) it.copy(widget = Pets.WIDGET) else it }
         }
         // Launcher beendet, während eine Kachel noch zurückzuholen war: ihre Werte liegen sonst für immer herum
         store.forgetOthers(store.placements.map { it.instance }.toSet())
@@ -97,6 +102,7 @@ class Widgets(private val app: KittyApp) {
         if (_removed.value?.instance != p.instance) return
         _removed.value = null
         app.terminals.end(p.instance)
+        app.pets.end(p.instance)
         store.forget(p.instance)
     }
 
