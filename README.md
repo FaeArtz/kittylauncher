@@ -92,7 +92,7 @@ restarts, leave it off. Like everything here it comes without warranty.
 
 ## Known problems
 
-- Linux windows are drawn by the CPU, so games and videos are slow
+- Linux windows are drawn by the CPU, so games and videos are slow. On Adreno chips the [switch](#which-graphics-chips) helps
 - Some phones kill Linux in the background to save battery. The welcome screens show how to stop that
 - Synced folders take up their space twice
 

@@ -13,7 +13,7 @@ body:
     attributes:
       label: kittylauncher version
       description: Settings, at the very bottom under updates
-      placeholder: 0.1.0-beta.2
+      placeholder: 0.1.0-beta.3
     validations:
       required: true
   - type: input
