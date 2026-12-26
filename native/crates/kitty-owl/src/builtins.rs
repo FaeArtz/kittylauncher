@@ -208,7 +208,41 @@ fn strict(name: &str) -> bool {
     )
 }
 
+/// Abkürzung für das, was Zeichnungen hundertfach je Bild rufen: sonst wird der Name mit jeder Funktion verglichen.
+/// Nur der gewöhnliche Fall; alles andere (null, falsche Anzahl) entscheidet [call].
+fn quick(name: &str, args: &[Arg]) -> Option<Value> {
+    if let [Arg::V(v)] = args {
+        if name == "len" {
+            return if let Value::List(l) = v { Some(n(l.len() as f64)) } else { None };
+        }
+        let Value::Num(x) = v else { return None };
+        return Some(n(match name {
+            "floor" => x.floor(),
+            "ceil" => x.ceil(),
+            "abs" => x.abs(),
+            "sin" => x.sin(),
+            "cos" => x.cos(),
+            "sqrt" => x.sqrt(),
+            _ => return None,
+        }));
+    }
+    if name == "hash" && !args.is_empty() && args.len() <= 16 {
+        return Some(n(hash_of(args.iter().map(|x| if let Arg::V(v) = x { v } else { &Value::Null }))));
+    }
+    if let [Arg::V(Value::Num(x)), Arg::V(Value::Num(y))] = args {
+        return match name {
+            "min" => Some(n(x.min(*y))),
+            "max" => Some(n(x.max(*y))),
+            _ => None,
+        };
+    }
+    None
+}
+
 pub fn call<'e>(ev: &'e Ev<'_>, name: &str, args: Vec<Arg<'e>>) -> R<Value> {
+    if let Some(v) = quick(name, &args) {
+        return Ok(v);
+    }
     let Some((lo, hi)) = arity(name) else {
         if ACTIONS.contains(&name) {
             return err(format!(
@@ -692,7 +726,7 @@ pub fn call<'e>(ev: &'e Ev<'_>, name: &str, args: Vec<Arg<'e>>) -> R<Value> {
             }
         }
         "lang" => s(ev.globals.lang()),
-        "hash" => n(hash(&(0..a.len()).map(|i| a.v(i)).collect::<Vec<_>>())),
+        "hash" => n(hash_of(a.args.iter().map(|x| if let Arg::V(v) = x { v } else { &Value::Null }))),
         "keys" => match a.v(0) {
             Value::Map(m) => lst(m.iter().map(|(k, _)| s(k)).collect()),
             _ => Value::list(Vec::new()),
@@ -985,10 +1019,36 @@ fn fmt_num(x: f64, digits: Option<i32>, compact: bool, sign: bool, lang: &str) -
 
 /** FNV-1a über die Texte (UTF-16 wie Kotlin), mit murmur3-Mix; gleiche Werte wie upstream. */
 pub fn hash(values: &[Value]) -> f64 {
+    hash_of(values.iter())
+}
+
+fn hash_of<'a>(values: impl Iterator<Item = &'a Value>) -> f64 {
     let mut h: u32 = 0x811c9dc5;
-    for (i, v) in values.iter().enumerate() {
+    for (i, v) in values.enumerate() {
         if i > 0 {
             h = h.wrapping_mul(0x01000193);
+        }
+        // Ganze Zahlen ohne Umweg über einen Text: Zeichnungen fragen das hundertfach je Bild
+        if let Value::Num(x) = v
+            && *x == x.trunc()
+            && x.abs() < 1e15
+        {
+            let (mut digits, mut at, mut left) = ([0u8; 16], 16, x.abs() as u64);
+            loop {
+                at -= 1;
+                digits[at] = b'0' + (left % 10) as u8;
+                left /= 10;
+                if left == 0 {
+                    break;
+                }
+            }
+            if *x < 0.0 {
+                h = (h ^ b'-' as u32).wrapping_mul(0x01000193);
+            }
+            for d in &digits[at..] {
+                h = (h ^ *d as u32).wrapping_mul(0x01000193);
+            }
+            continue;
         }
         for c in v.to_string().encode_utf16() {
             h = (h ^ c as u32).wrapping_mul(0x01000193);

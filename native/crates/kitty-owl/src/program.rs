@@ -12,7 +12,7 @@ use std::rc::Rc;
 
 use crate::ast::{Body, Call, Decl, Expr, Handler, Item, Stmt, Widget};
 use crate::builtins::{ACTIONS, color_of, iterable};
-use crate::eval::{Ev, Globals, R, Scope, WidgetError, err};
+use crate::eval::{intern, Ev, Globals, R, Scope, WidgetError, err};
 use crate::value::{Map, Value};
 
 /** Höchstens so viele Knoten pro Baum, wie upstream. */
@@ -1550,7 +1550,9 @@ impl Runtime {
             .with("width", Value::Num(width))
             .with("height", Value::Num(height));
         let mut count = 0;
-        self.draw_items(&ev, &items, &scope, &mut count, 0)
+        let mut out = Vec::new();
+        self.draw_items(&ev, &items, &scope, &mut count, 0, &mut out)?;
+        Ok(out)
     }
 
     /** Wie [Runtime::draw] für den Zeitpunkt `time`; dazu, ob das nächste Bild anders aussehen kann. */
@@ -1564,11 +1566,10 @@ impl Runtime {
         Ok((ops, self.saw_time.get()))
     }
 
-    fn draw_items(&self, ev: &Ev, items: &[Item], scope: &Scope, count: &mut usize, depth: usize) -> R<Vec<DrawOp>> {
+    fn draw_items(&self, ev: &Ev, items: &[Item], scope: &Scope, count: &mut usize, depth: usize, out: &mut Vec<DrawOp>) -> R<()> {
         if depth > 32 {
             return err("drawing groups nest too deep");
         }
-        let mut out = Vec::new();
         let mut scope = scope.clone();
         for it in items {
             match it {
@@ -1580,9 +1581,9 @@ impl Runtime {
                     cond, then, or_else, ..
                 } => {
                     if ev.eval(cond, &scope)?.truthy() {
-                        out.extend(self.draw_items(ev, &then.items, &scope, count, depth + 1)?);
+                        self.draw_items(ev, &then.items, &scope, count, depth + 1, out)?;
                     } else if let Some(b) = or_else {
-                        out.extend(self.draw_items(ev, &b.items, &scope, count, depth + 1)?);
+                        self.draw_items(ev, &b.items, &scope, count, depth + 1, out)?;
                     }
                 }
                 Item::For {
@@ -1592,12 +1593,13 @@ impl Runtime {
                     body,
                     ..
                 } => {
+                    let (name, index) = (intern(name), index.as_deref().map(intern));
                     for (i, v) in iterable(&ev.eval(list, &scope)?).into_iter().enumerate() {
-                        let mut s = scope.with(name, v);
-                        if let Some(ix) = index {
-                            s = s.with(ix, Value::Num(i as f64));
+                        let mut s = scope.with_name(name.clone(), v);
+                        if let Some(ix) = &index {
+                            s = s.with_name(ix.clone(), Value::Num(i as f64));
                         }
-                        out.extend(self.draw_items(ev, &body.items, &s, count, depth + 1)?);
+                        self.draw_items(ev, &body.items, &s, count, depth + 1, out)?;
                     }
                 }
                 Item::Call { call, body, .. } => {
@@ -1621,7 +1623,11 @@ impl Runtime {
                         named.push((k.clone(), prop_value(ev, k, v, &scope)?));
                     }
                     let children = match body {
-                        Some(b) if group => self.draw_items(ev, &b.items, &scope, count, depth + 1)?,
+                        Some(b) if group => {
+                            let mut inner = Vec::new();
+                            self.draw_items(ev, &b.items, &scope, count, depth + 1, &mut inner)?;
+                            inner
+                        }
                         Some(_) => return err(format!("{}(…) takes no {{ }}", call.name)),
                         None => Vec::new(),
                     };
@@ -1643,7 +1649,7 @@ impl Runtime {
                 }
             }
         }
-        Ok(out)
+        Ok(())
     }
 }
 

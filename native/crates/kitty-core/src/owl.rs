@@ -101,6 +101,31 @@ fn draw(rt: &mut Runtime, j: &J) -> String {
     }
 }
 
+/// Ein Bild für einen Canvas als Bytes (kitty_owl::paint), ohne Umweg über JSON: das läuft dutzende Male je Sekunde.
+/// Aufbau: Art u8 (0 Fehler, 1 unverändert, 2 neu), bewegt sich u8, Kennzeichen u64, dann Fehlertext oder Zeichnung.
+pub fn paint(id: i64, canvas: u32, w: f64, h: f64, time: f64, seen: u64) -> Vec<u8> {
+    use std::hash::Hasher;
+    let frame = |kind: u8, moving: bool, mark: u64, rest: &[u8]| {
+        let mut out = Vec::with_capacity(10 + rest.len());
+        out.extend_from_slice(&[kind, moving as u8]);
+        out.extend_from_slice(&mark.to_le_bytes());
+        out.extend_from_slice(rest);
+        out
+    };
+    WIDGETS.with(|all| match all.borrow_mut().get_mut(&id).map(|rt| rt.draw_at(canvas, w, h, time)) {
+        None => frame(0, false, 0, b"no such widget"),
+        Some(Err(e)) => frame(0, false, 0, e.0.as_bytes()),
+        Some(Ok((ops, moving))) => {
+            let bytes = kitty_owl::paint::encode(&ops);
+            let mut hash = std::collections::hash_map::DefaultHasher::new();
+            hash.write(&bytes);
+            // 0 heißt in Kotlin "noch nichts gesehen"
+            let mark = hash.finish().max(1);
+            if mark == seen { frame(1, moving, mark, &[]) } else { frame(2, moving, mark, &bytes) }
+        }
+    })
+}
+
 pub fn call(op: &str, id: i64, arg: &str) -> String {
     let j: J = if arg.is_empty() { J::Null } else { serde_json::from_str(arg).unwrap_or(J::Null) };
     if op == "draw" {
@@ -320,6 +345,13 @@ mod tests {
         assert_eq!(draw(1, 2.0, &b["mark"])["moving"], true, "auch aus dem Zwischenspeicher");
 
         assert_eq!(draw(2, 1.0, &J::Null)["moving"], false);
+        // Dasselbe über den schnellen Weg
+        let (f, again) = (paint(id, 0, 10.0, 10.0, 0.0, 0), paint(id, 0, 10.0, 10.0, 0.0, 1));
+        assert_eq!((f[0], &f), (2, &again));
+        let mark = u64::from_le_bytes(f[2..10].try_into().unwrap());
+        assert_eq!(paint(id, 0, 10.0, 10.0, 0.0, mark)[..], [&[1, f[1]][..], &f[2..10]].concat()[..]);
+        assert_eq!(paint(id, 99, 10.0, 10.0, 0.0, 0)[0], 0);
+        assert_eq!(paint(-5, 0, 10.0, 10.0, 0.0, 0)[0], 0);
         call("fire", id, &json!({ "handler": 0 }).to_string());
         render("");
         assert_eq!(draw(2, 1.0, &J::Null)["moving"], true);

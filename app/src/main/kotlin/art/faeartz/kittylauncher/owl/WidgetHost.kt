@@ -18,7 +18,7 @@ import org.json.JSONObject
 import java.time.ZoneId
 
 /** Eine Zeichnung aus der Engine. [ops] fehlt, wenn sie noch dieselbe ist; [moving]: das nächste Bild kann anders aussehen. */
-class Drawn(val ops: JSONArray?, val mark: String, val moving: Boolean)
+class Drawn(val drawing: Drawing?, val mark: Long, val moving: Boolean)
 
 /**
  * Ein laufendes Widget: lädt es in die Engine, fragt Quellen ab, tickt Trigger und hält den Baum aktuell.
@@ -308,15 +308,10 @@ class WidgetHost(
         }
     }
 
-    /** [seen] ist das Kennzeichen der Zeichnung, die schon zu sehen ist; ist sie noch dieselbe, fehlen die `ops`. */
-    suspend fun draw(canvas: Int, w: Float, h: Float, seen: String): Drawn? {
+    /** [seen] ist das Kennzeichen der Zeichnung, die schon zu sehen ist; ist sie noch dieselbe, fehlt sie. */
+    suspend fun draw(canvas: Int, w: Float, h: Float, seen: Long): Drawn? {
         if (id == 0L) return null
-        val r = Owl.call("draw", id, JSONObject().put("canvas", canvas).put("w", w.toDouble()).put("h", h.toDouble()).put("time", seconds).put("seen", seen))
-        if (r.has("error")) {
-            _error.value = r.optString("error")
-            return null
-        }
-        return Drawn(r.optJSONArray("ops"), r.optString("mark"), r.optBoolean("moving"))
+        return Owl.paint(id, canvas, w, h, seconds, seen).getOrElse { _error.value = it.message; null }
     }
 
     fun fire(handler: Int, args: JSONObject = JSONObject()) {

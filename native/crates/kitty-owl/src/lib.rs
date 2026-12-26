@@ -14,6 +14,7 @@ pub mod shader;
 pub mod space3d;
 pub mod time;
 pub mod value;
+pub mod paint;
 pub mod wire;
 
 pub use parser::parse;

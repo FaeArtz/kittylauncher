@@ -13,7 +13,7 @@ The short version is in the [README](../README.md).
 | libxkbcommon, static, data path compiled in | C | `scripts/fetch-xkbcommon.sh` |
 | Offline speech recognition (whisper.cpp) | C++ | `native/speech`, `scripts/fetch-whisper.sh` |
 | Graphics driver for Linux windows (Mesa Turnip with kgsl, optional) | C++ | `scripts/build-turnip.sh`, `patches/mesa`, `native/gpu` |
-| Widget language OWL: parser, evaluation, 3D | Rust | `native/crates/kitty-owl`, drawn by `owl/` in the app |
+| Widget language OWL: parser, evaluation, 3D | Rust | `native/crates/kitty-owl`, drawn by `owl/` in the app. A picture travels as bytes (`paint.rs` writes, `Drawing.kt` paints), rare commands as JSON inside. `cargo run --release -p kitty-owl --example speed -- <file.owl>` measures a frame |
 | Pixel pets: drawing, movement, behaviour | Rust | `native/crates/kitty-pet`, shown by `pet/` in the app. `cargo run -p kitty-pet --example gallery -- <folder>` draws every animal in every pose, `story` plays scenes, `speed` measures a frame |
 
 Home: a clock and up to 6 favorites (long press → pin). Swiping up opens the drawer with the tabs

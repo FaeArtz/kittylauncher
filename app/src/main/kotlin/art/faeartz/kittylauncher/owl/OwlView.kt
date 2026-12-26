@@ -140,7 +140,7 @@ object OwlValues {
 /** Alles, was ein Knoten zum Zeichnen braucht: wohin Taps gehen und wie Canvases zeichnen. */
 class OwlContext(
     val fire: (handler: Int, args: JSONObject) -> Unit,
-    val draw: suspend (canvas: Int, w: Float, h: Float, seen: String) -> Drawn?,
+    val draw: suspend (canvas: Int, w: Float, h: Float, seen: Long) -> Drawn?,
     /** Zählt hoch, wenn ein animierter Canvas neu zeichnen soll. */
     val frame: State<Long>,
     /** Zählt jeden neuen Baum der Engine. */

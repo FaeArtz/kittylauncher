@@ -53,6 +53,8 @@ object Native {
 
     // ---- OWL-Widgets (kitty-owl, über src/owl.rs): JSON rein und raus, nur vom owl-Thread ----
     @JvmStatic external fun owl(op: String, id: Long, arg: String): String
+    /** Ein Bild eines Canvas als Bytes, siehe owl/Drawing.kt; derselbe Thread wie [owl]. */
+    @JvmStatic external fun owlPaint(id: Long, canvas: Int, w: Float, h: Float, time: Double, seen: Long): ByteArray?
 
     // ---- Pixeltier (kitty-pet, über src/pets.rs): alles vom selben Thread ----
     @JvmStatic external fun petNew(memory: String, seed: Long): Long

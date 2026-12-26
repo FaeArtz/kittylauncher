@@ -111,10 +111,25 @@ pub struct Scope {
     last: Option<Rc<Var>>,
 }
 
+/// FNV-1a: die Namen sind kurz und kommen aus dem Widget selbst, der übliche Schutz gegen gebaute Kollisionen lohnt nicht.
+#[derive(Default)]
+struct Quick(u64);
+
+impl std::hash::Hasher for Quick {
+    fn finish(&self) -> u64 {
+        self.0
+    }
+    fn write(&mut self, bytes: &[u8]) {
+        for b in bytes {
+            self.0 = (self.0 ^ *b as u64).wrapping_mul(0x100_0000_01b3).rotate_left(5);
+        }
+    }
+}
+
 /// Namen stehen im Quelltext und wiederholen sich in jedem Bild: einmal anlegen, danach nur noch zeigen.
-fn intern(name: &str) -> Rc<str> {
+pub fn intern(name: &str) -> Rc<str> {
     thread_local! {
-        static NAMES: std::cell::RefCell<std::collections::HashSet<Rc<str>>> = Default::default();
+        static NAMES: std::cell::RefCell<std::collections::HashSet<Rc<str>, std::hash::BuildHasherDefault<Quick>>> = Default::default();
     }
     NAMES.with(|n| {
         let mut n = n.borrow_mut();
@@ -139,9 +154,11 @@ struct Var {
 
 impl Scope {
     pub fn with(&self, name: &str, v: Value) -> Scope {
-        Scope {
-            last: Some(Rc::new(Var { name: intern(name), value: v, before: self.last.clone() })),
-        }
+        self.with_name(intern(name), v)
+    }
+    /// Für Schleifen: der Name ist schon nachgeschlagen.
+    pub fn with_name(&self, name: Rc<str>, value: Value) -> Scope {
+        Scope { last: Some(Rc::new(Var { name, value, before: self.last.clone() })) }
     }
     pub fn get(&self, name: &str) -> Option<&Value> {
         let mut at = self.last.as_deref();

@@ -241,3 +241,21 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_owl<'l>(
         .unwrap_or_else(|_| r#"{"error":"the widget engine crashed on this widget"}"#.to_string());
     jstr(&mut env, &out)
 }
+
+/// Ein Bild eines Canvas als Bytes (siehe owl::paint). Nur vom "owl"-Thread aufrufen; null nur, wenn der Speicher fehlt.
+#[unsafe(no_mangle)]
+#[allow(clippy::too_many_arguments)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_owlPaint<'l>(
+    env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    id: jlong,
+    canvas: jint,
+    w: jni::sys::jfloat,
+    h: jni::sys::jfloat,
+    time: jni::sys::jdouble,
+    seen: jlong,
+) -> jni::sys::jbyteArray {
+    let out = std::panic::catch_unwind(|| crate::owl::paint(id, canvas as u32, w as f64, h as f64, time, seen as u64))
+        .unwrap_or_else(|_| [&[0u8; 10][..], b"the widget engine crashed on this widget"].concat());
+    env.byte_array_from_slice(&out).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
+}
