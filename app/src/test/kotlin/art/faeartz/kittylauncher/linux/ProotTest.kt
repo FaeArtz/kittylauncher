@@ -85,4 +85,20 @@ class ProotTest {
         assertTrue("--kill-on-exit" in p.argv(listOf("x")))
         assertTrue("--kill-on-exit" !in p.argv(listOf("x"), killOnExit = false))
     }
+
+    @Test fun raeumtNurResteToterProotProzesse() {
+        val base = java.nio.file.Files.createTempDirectory("kl").toFile()
+        try {
+            val outside = java.io.File(base, "wichtig").apply { mkdirs(); resolve("datei").writeText("x") }
+            val p = Proot(java.io.File(base, "lib"), java.io.File(base, "files"))
+            fun dir(n: String) = java.io.File(p.tmpDir, n).apply { mkdirs(); resolve("unter").mkdirs() }
+            val dead = dir("proot-11-Ab3dE9"); val live = dir("proot-22-Ab3dE9"); val other = dir("proot-notizen")
+            java.nio.file.Files.createSymbolicLink(java.io.File(dead, "link").toPath(), outside.toPath())
+            java.nio.file.Files.createSymbolicLink(java.io.File(p.tmpDir, "proot-33-Ab3dE9").toPath(), outside.toPath())
+            p.clearLeftovers { it == "22" }
+            org.junit.Assert.assertFalse(dead.exists())
+            org.junit.Assert.assertTrue(live.exists() && other.exists())
+            org.junit.Assert.assertTrue(outside.resolve("datei").exists())
+        } finally { base.deleteRecursively() }
+    }
 }

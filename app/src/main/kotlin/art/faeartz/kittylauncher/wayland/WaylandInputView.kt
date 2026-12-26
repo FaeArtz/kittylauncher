@@ -73,6 +73,12 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
         }
     }
 
+    /** Tastatur an- oder abgesteckt: der Bildschirmtastatur das passende Feld neu melden. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
+    }
+
     override fun onCheckIsTextEditor() = true
 
     /** Entwurf, den die Tastatur gerade schreibt und der in Linux schon getippt ist. */

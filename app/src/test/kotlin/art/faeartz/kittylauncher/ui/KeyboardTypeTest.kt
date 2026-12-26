@@ -14,4 +14,9 @@ class KeyboardTypeTest {
         assertEquals(false, password("com.samsung.android.honeyboard/.service.HoneyBoardService"))
         assertEquals(false, password(null))
     }
+
+    @Test fun echteTastaturBekommtKeineAutokorrektur() {
+        val t = KeyboardType.raw("com.google.android.inputmethod.latin/x", hardware = true)
+        org.junit.Assert.assertEquals(InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD, t and InputType.TYPE_MASK_VARIATION)
+    }
 }

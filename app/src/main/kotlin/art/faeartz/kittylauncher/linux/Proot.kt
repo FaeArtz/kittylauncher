@@ -120,7 +120,10 @@ class Proot(
         }
         // Eine Sperre von einem abgebrochenen pacman räumen, aber nur einmal pro App-Start: danach kann sie
         // zu einem pacman gehören, das gerade in einem anderen Terminal läuft.
-        if (staleLockCleared.compareAndSet(false, true)) File(rootfs, "var/lib/pacman/db.lck").delete()
+        if (staleLockCleared.compareAndSet(false, true)) {
+            File(rootfs, "var/lib/pacman/db.lck").delete()
+            clearLeftovers()
+        }
         if (File(rootfs, "usr").isDirectory) {
             val bin = File(rootfs, "usr/local/bin").apply { mkdirs() }
             for ((name, text) in guestScripts()) {
@@ -130,6 +133,21 @@ class Proot(
             }
             runCatching { afterPrepare(this) }
         }
+    }
+
+    /** Hilfsordner von proot, die liegen blieben, weil Android es beendet hat; im Gast stehen sie sonst in /tmp herum. */
+    internal fun clearLeftovers(alive: (String) -> Boolean = { File("/proc/$it").exists() }) {
+        for (dir in tmpDir.listFiles().orEmpty()) {
+            val pid = LEFTOVER.matchEntire(dir.name)?.groupValues?.get(1) ?: continue
+            if (!alive(pid)) runCatching { deleteTree(dir.toPath()) }
+        }
+    }
+
+    /** Folgt keinen Links: /tmp gehört dem Gast, darin könnte einer sonst wohin zeigen. */
+    private fun deleteTree(p: java.nio.file.Path) {
+        if (java.nio.file.Files.isDirectory(p, java.nio.file.LinkOption.NOFOLLOW_LINKS))
+            java.nio.file.Files.newDirectoryStream(p).use { it.forEach(::deleteTree) }
+        java.nio.file.Files.delete(p)
     }
 
     fun argv(command: List<String>, killOnExit: Boolean = true): List<String> =
@@ -228,6 +246,9 @@ class Proot(
     companion object {
         /** Läuft vor jeder Terminal-Shell: einmalige Reparaturen für Installationen von früher. */
         const val ON_SHELL_START = "[ -x /usr/local/bin/kitty-mirrors ] && /usr/local/bin/kitty-mirrors --once"
+
+        /** PROOT_TMP_DIR/proot-<pid>-XXXXXX */
+        private val LEFTOVER = Regex("proot-(\\d+)-\\w{6}")
 
         const val GUEST_HOME = "/root"
         /** Gemeinsamer Speicher, wie Android ihn Apps zeigt. */

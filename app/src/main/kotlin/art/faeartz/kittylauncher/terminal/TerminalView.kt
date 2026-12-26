@@ -318,6 +318,12 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         context.getSystemService(InputMethodManager::class.java)?.showSoftInput(this, 0)
     }
 
+    /** Tastatur an- oder abgesteckt: der Bildschirmtastatur das passende Feld neu melden. */
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        context.getSystemService(InputMethodManager::class.java)?.restartInput(this)
+    }
+
     override fun onCheckIsTextEditor() = true
 
     /** Entwurf der Tastatur, der im Terminal schon getippt ist (siehe wayland/Composing). */
