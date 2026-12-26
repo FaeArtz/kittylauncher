@@ -37,7 +37,9 @@ class Proot(
             // Mountpunkt, damit / ihn listet und proot nicht ins Rootfs schreibt
             File(rootfs, GUEST_RUNTIME_DIR.removePrefix("/")).mkdirs()
         }
-        File(rootfs, "var/lib/pacman/db.lck").delete()
+        // Eine Sperre von einem abgebrochenen pacman räumen, aber nur einmal pro App-Start: danach kann sie
+        // zu einem pacman gehören, das gerade in einem anderen Terminal läuft.
+        if (staleLockCleared.compareAndSet(false, true)) File(rootfs, "var/lib/pacman/db.lck").delete()
         if (File(rootfs, "usr").isDirectory) {
             val bin = File(rootfs, "usr/local/bin").apply { mkdirs() }
             for ((name, text) in guestScripts()) {
@@ -119,6 +121,8 @@ class Proot(
     /** Login-Shell für das Terminal; mit [command] erst der Befehl, danach bleibt die Shell offen. */
     fun shellArgv(command: String? = null): List<String> =
         argv(listOf("/bin/bash", "-lc", listOfNotNull(ON_SHELL_START, command, "exec /bin/bash -l").joinToString("; ")))
+
+    private val staleLockCleared = java.util.concurrent.atomic.AtomicBoolean(false)
 
     companion object {
         /** Läuft vor jeder Terminal-Shell: einmalige Reparaturen für Installationen von früher. */
