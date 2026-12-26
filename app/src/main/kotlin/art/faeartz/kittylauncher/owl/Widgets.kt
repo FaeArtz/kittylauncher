@@ -1,6 +1,7 @@
 package art.faeartz.kittylauncher.owl
 
 import art.faeartz.kittylauncher.KittyApp
+import art.faeartz.kittylauncher.cats.Cats
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -15,6 +16,13 @@ class Widgets(private val app: KittyApp) {
     val permissions = Permissions(app)
     private val actions = ActionRunner(app)
     private val hosts = HashMap<String, WidgetHost>()
+    init {
+        // Das Katzen-Widget war ein OWL-Widget; erst seine Werte übernehmen, dann die Kachel umhängen
+        if (store.placements.any { it.widget == Cats.OLD_WIDGET }) {
+            app.cats
+            store.placements = store.placements.map { if (it.widget == Cats.OLD_WIDGET) it.copy(widget = Cats.WIDGET) else it }
+        }
+    }
     private val _placements = MutableStateFlow(store.placements)
     val placements: StateFlow<List<Placement>> = _placements
 

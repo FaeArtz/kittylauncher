@@ -314,7 +314,6 @@ fn mitgelieferte_widgets_laufen() {
             "system.owl" => &["platz 41%", "last 0.42", "ram 2.1G / 7.6G"],
             "akku.owl" => &["64%", "akku"],
             "updates.owl" => &["3 updates"],
-            "katzen.owl" => &["Lillith", "noch nie"],
             _ => &[],
         };
         for w in want {
@@ -324,5 +323,5 @@ fn mitgelieferte_widgets_laufen() {
             assert!(!shown.iter().any(|t| t == "0° / 2°"), "{name}: der Vortag wird gezeigt: {shown:?}");
         }
     }
-    assert!(n >= 6, "nur {n} widgets gefunden in {}", dir.display());
+    assert!(n >= 5, "nur {n} widgets gefunden in {}", dir.display());
 }

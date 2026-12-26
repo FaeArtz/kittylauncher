@@ -10,6 +10,11 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Begrüßung: Linux im Hintergrund nicht vom Akku-Sparen beenden lassen (nur auf Nachfrage) -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Katzen-Erinnerungen nach einem Neustart wieder stellen -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- … und pünktlich: ohne exakte Wecker kommen sie bis zu einer Stunde zu spät -->
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- Termux als zweites Linux (RUN_COMMAND); der Nutzer erteilt sie in den Einstellungen -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
     <!-- purr (Handy-Befehl in Linux): nur angefragt, wenn der Mensch den Bereich einschaltet -->
@@ -126,6 +131,22 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/purr_paths" />
         </provider>
+        <activity
+            android:name=".cats.CatsActivity"
+            android:exported="false"
+            android:label="Katzen"
+            android:launchMode="singleTop"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.Kitty" />
+        <receiver android:name=".cats.CatReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.TIME_SET" />
+            </intent-filter>
+        </receiver>
         <!-- Ergebnisse von Termux-Befehlen; nur über unser PendingIntent erreichbar -->
         <receiver android:name=".termux.TermuxResultReceiver" android:exported="false" />
     </application>

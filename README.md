@@ -126,4 +126,10 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
    braucht Androids "Zugriff auf alle Dateien"). Dazu "kittylauncher Dateien" im Drawer. Im Code nie
    `deleteRecursively` benutzen: es folgt Links, `Trees.delete` nicht.
 
+10. Katzen-Widget (`cats/`, in Kotlin statt OWL, weil OWL keine Hintergrund-Erinnerungen kann): Pixelkatzen zeigen,
+   wer hungrig ist. Antippen = gefüttert (mit Rückgängig), lange drücken = Verlauf, Futterzeiten (Stunden oder
+   Uhrzeiten), Medikamente, Gewicht, Tierarzt, Aussehen mit Pixel-Editor. Daten in `files/cats.json`, nur lokal;
+   Einträge haben eigene IDs, damit man sie später zwischen zwei Handys abgleichen kann. Erinnerungen sind aus,
+   bis man sie einschaltet. Das alte `katzen.owl` wird beim ersten Start übernommen.
+
 Zielgerät zum Testen: Galaxy Z Flip5 (Snapdragon 8 Gen 2, Adreno 740), auch das Cover-Display.

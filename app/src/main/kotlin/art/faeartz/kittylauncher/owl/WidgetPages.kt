@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import art.faeartz.kittylauncher.KittyApp
+import art.faeartz.kittylauncher.cats.Cats
+import art.faeartz.kittylauncher.cats.CatsTile
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
@@ -50,11 +52,14 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
         val rows = maxOf(usedRows, (maxHeight / cell).toInt())
         mine.forEach { p ->
             key(p.instance) {
-                val host = remember(p.instance, generation) { widgets.host(p) }
+                val native = p.widget == Cats.WIDGET
+                val host = remember(p.instance, generation) { if (native) null else widgets.host(p) }
                 Box(
                     Modifier.offset(cell * p.col, cell * p.row).size(cell * p.w, cell * p.h).padding(4.dp),
                 ) {
-                    if (host == null) {
+                    if (native) {
+                        CatsTile(app, visible) { menuFor = p }
+                    } else if (host == null) {
                         Missing(p) { menuFor = p }
                     } else {
                         WidgetTile(app, host, p, cell, visible) { menuFor = p }
@@ -173,7 +178,7 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
                 OutlineButton("seite →") { onMove(p.copy(page = p.page + 1)) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("rechte") { showRights = true }
+                if (p.widget != Cats.WIDGET) OutlineButton("rechte") { showRights = true }
                 OutlineButton("entfernen", onClick = onRemove)
                 OutlineButton("fertig", onClick = onDismiss)
             }
@@ -232,6 +237,12 @@ private fun RightsDialog(app: KittyApp, widget: String, onDismiss: () -> Unit) {
     }
 }
 
+/** Dieselbe Form wie die Rechte eines OWL-Widgets. */
+private val CATS_INFO: JSONObject get() = JSONObject()
+    .put("description", "Pixelkatzen, die zeigen, wer hungrig ist: Futter, Klo, Medikamente, Gewicht, Tierarzt, mit Verlauf und Erinnerungen")
+    .put("size", JSONArray(listOf(4, 2)))
+    .put("actions", JSONArray(listOf("erinnerungen (aus, bis du sie einschaltest)")))
+
 private sealed interface Pick {
     data class Local(val e: CatalogEntry) : Pick
     data class Store(val e: StoreEntry) : Pick
@@ -262,7 +273,7 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
         source = null; rights = null; added = null; problem = null
         when (val p = pick) {
             null -> {}
-            is Pick.Local -> { source = p.e.source; rights = widgets.rights(p.e.source) }
+            is Pick.Local -> { source = p.e.source; rights = if (p.e.native) CATS_INFO else widgets.rights(p.e.source) }
             is Pick.Store -> try {
                 val text = client.download(p.e)
                 val r = widgets.rights(text)

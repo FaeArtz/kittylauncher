@@ -32,6 +32,7 @@ class KittyApp : Application() {
     val apps by lazy { art.faeartz.kittylauncher.apps.AppRepository(this) }
     val wayland by lazy { art.faeartz.kittylauncher.wayland.WaylandHost(this) }
     val widgets by lazy { art.faeartz.kittylauncher.owl.Widgets(this) }
+    val cats by lazy { art.faeartz.kittylauncher.cats.Cats(this) }
     val purrPrefs by lazy { art.faeartz.kittylauncher.purr.PurrPrefs(this) }
     val purr by lazy { art.faeartz.kittylauncher.purr.PurrBridge(this, scope) }
     val handy by lazy { art.faeartz.kittylauncher.files.HandyFiles(this) }
@@ -39,6 +40,8 @@ class KittyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         purr.start()
+        // Erinnerungen neu stellen: nach einem Absturz oder erzwungenen Stopp sind die Wecker weg
+        scope.launch { cats.sync() }
         // "Linux" im Teilen-Menü nur, solange Linux eingerichtet ist
         scope.launch {
             bootstrap.state.collect { art.faeartz.kittylauncher.files.ShareToLinuxActivity.setEnabled(this@KittyApp, it is Bootstrap.State.Done) }
