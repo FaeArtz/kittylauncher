@@ -107,7 +107,6 @@ class LinuxWindowActivity : ComponentActivity(), SurfaceHolder.Callback {
 
     override fun onResume() {
         super.onResume()
-        app.wayland.foreground = WeakReference(this)
         input.requestFocus()
     }
 

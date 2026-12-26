@@ -85,8 +85,6 @@ class TerminalActivity : ComponentActivity() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
-        // Neue Linux-Fenster dürfen nur aus einer sichtbaren Activity gestartet werden
-        app.wayland.foreground = java.lang.ref.WeakReference(this)
     }
 
     private fun startShell(view: TerminalView) {

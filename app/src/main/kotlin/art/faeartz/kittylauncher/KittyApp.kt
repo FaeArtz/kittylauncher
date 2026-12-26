@@ -1,9 +1,12 @@
 package art.faeartz.kittylauncher
 
+import android.app.Activity
 import android.app.Application
+import android.os.Bundle
 import art.faeartz.kittylauncher.linux.Bootstrap
 import art.faeartz.kittylauncher.linux.Proot
 import java.io.File
+import java.lang.ref.WeakReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +24,23 @@ class KittyApp : Application() {
     val apps by lazy { art.faeartz.kittylauncher.apps.AppRepository(this) }
     val wayland by lazy { art.faeartz.kittylauncher.wayland.WaylandHost(this) }
     val widgets by lazy { art.faeartz.kittylauncher.owl.Widgets(this) }
+
+    override fun onCreate() {
+        super.onCreate()
+        // Neue Linux-Fenster dürfen nur aus einer sichtbaren Activity gestartet werden, sonst per Benachrichtigung.
+        // Hier zentral, damit es für jede Activity gilt (auch den Homescreen) und beim Verlassen wieder endet.
+        registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
+            override fun onActivityResumed(activity: Activity) { wayland.foreground = WeakReference(activity) }
+            override fun onActivityPaused(activity: Activity) {
+                if (wayland.foreground?.get() === activity) wayland.foreground = null
+            }
+            override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
+            override fun onActivityStarted(activity: Activity) {}
+            override fun onActivityStopped(activity: Activity) {}
+            override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
+            override fun onActivityDestroyed(activity: Activity) {}
+        })
+    }
 }
 
 /** Hilfsskripte aus assets/guest, die prepare() nach /usr/local/bin im Gast legt. */
