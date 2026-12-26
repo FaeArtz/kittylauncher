@@ -79,6 +79,9 @@ class Prefs(context: Context) {
     fun chooseVoiceModel(v: String) { voiceModel = v; sp.edit().putString("voiceModel", v).apply() }
     fun chooseVoiceLanguage(v: String) { voiceLanguage = v; sp.edit().putString("voiceLanguage", v).apply() }
     fun chooseVoiceSend(v: Boolean) { voiceSend = v; sp.edit().putBoolean("voiceSend", v).apply() }
+    /** Als Assistent (Power-Taste halten) gleich zuhören statt die Tastatur zu zeigen. */
+    var assistListens by mutableStateOf(sp.getBoolean("assistListens", false)); private set
+    fun chooseAssistListens(on: Boolean) { assistListens = on; sp.edit().putBoolean("assistListens", on).apply() }
     /** Linux-Apps (App-ID), die schon den ersten Finger als Finger bekommen statt als Maus. */
     private var touchApps = sp.getStringSet("directTouch", emptySet())!!.toSet()
     fun directTouch(appId: String) = appId in touchApps

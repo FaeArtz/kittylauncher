@@ -34,7 +34,8 @@ On a Galaxy Z Flip, add the kittylauncher widget to the cover screen, a tap open
 
 The bar at the bottom opens apps after a few letters. Whole sentences go to a coding agent if you set one up: Claude
 Code, opencode or Codex. The microphone takes dictation, with the speech recognition of your phone or offline with
-Whisper. With a keyboard or gamepad, the settings list the shortcuts.
+Whisper. If you make kittylauncher your assistant app (settings → agent), holding the power button opens the same bar over
+any other app. It doesn't read what's on your screen. With a keyboard or gamepad, the settings list the shortcuts.
 
 Settings → backup saves your settings, widgets, notes and cats to one file, and brings them back on a new phone. Passwords,
 permissions and the files inside Linux are not in it.

@@ -55,6 +55,9 @@ class KittyApp : Application() {
     val backups by lazy { art.faeartz.kittylauncher.backup.Backups(this) }
     val updates by lazy { art.faeartz.kittylauncher.update.Updates(this) }
 
+    /** Linux-Programm aus dem Assistenten: die Startseite startet es, damit seine Fenster aufgehen dürfen. */
+    var openOnHome: art.faeartz.kittylauncher.apps.LaunchItem? = null
+
     override fun onCreate() {
         super.onCreate()
         // Vor allem, was Einstellungen liest

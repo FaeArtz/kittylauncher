@@ -24,6 +24,11 @@ matching app. Sentences and questions (`?`) go to an agent (Claude Code, opencod
 installed in Arch through npm the first time and runs in its own terminal task).
 Icons can be turned off in the settings (plain text list).
 
+The bar itself lives in `bar/BarParts.kt`. `bar/AssistActivity.kt` shows it over other apps when Android calls the assistant
+(`ACTION_ASSIST`, long press on power). It hands Linux programs to the home screen, because their windows may only open from
+a visible activity. In an emulator: `adb shell cmd role add-role-holder android.app.role.ASSISTANT art.faeartz.kittylauncher`,
+then `adb shell input keyevent 219`.
+
 Icon packs (`icons/`): `AppFilter` reads the ADW `appfilter.xml`, `IconPack` draws the pack's icon, or puts its back, mask and
 overlay around icons it doesn't know. `AppRepository` keeps the pack and the name of its icon set together, so switching never
 mixes old and new icons in the cache.

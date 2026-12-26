@@ -183,6 +183,8 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                             rootCommand = "echo '→ reinstalling ${a.label}…' && ${a.install}"))
                     }
                 }
+                Section("power button")
+                AssistSection(app)
             }
             SettingsPage.MICROPHONE -> VoiceSection(app)
             SettingsPage.KEYBOARD -> {
@@ -635,6 +637,17 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 }
             }
         }
+    }
+
+    @Composable private fun AssistSection(app: KittyApp) {
+        val assist = art.faeartz.kittylauncher.bar.AssistActivity
+        // Nach dem Zurückkommen aus Androids Einstellungen neu fragen
+        val chosen = remember(termuxTick) { assist.chosen(this) }
+        Text(if (chosen) "kittylauncher is your assistant app. hold the power button and the bar opens over whatever you are doing. on some phones you first have to set the button to open the assistant."
+            else "choose kittylauncher as assistant app, and holding the power button opens the bar over any app. it does not read your screen.",
+            color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        Link(if (chosen) "change the assistant app" else "choose the assistant app") { assist.openChoice(this) }
+        Toggle("listen right away", "the microphone starts by itself when the bar opens this way. off = keyboard", app.prefs.assistListens) { app.prefs.chooseAssistListens(it) }
     }
 
     @Composable private fun GpuSection(app: KittyApp) {
