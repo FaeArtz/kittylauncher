@@ -13,6 +13,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -76,6 +77,8 @@ fun OwlBrowser(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
                 update = { it.go(url); it.inert = !active },
             )
             LaunchedEffect(visible, view) { view?.seen(visible) }
+            // Angetippt geht Zurück erst in der Webseite zurück, dann aus ihr heraus
+            BackHandler(active) { if (view?.canGoBack() == true) view?.goBack() else active = false }
             LaunchedEffect(view) {
                 ctx.web.collect { what ->
                     when (what) {
@@ -149,7 +152,12 @@ internal class TileWebView(context: Context, js: Boolean, zoom: Double, private 
 
     fun close() { seen(false); stopLoading(); destroy() }
 
-    override fun dispatchTouchEvent(e: MotionEvent) = !inert && super.dispatchTouchEvent(e)
+    override fun dispatchTouchEvent(e: MotionEvent): Boolean {
+        if (inert) return false
+        // Angetippt gehören Wischer der Webseite, sonst blättert der Launcher oder zieht die App-Liste hoch
+        if (e.actionMasked == MotionEvent.ACTION_DOWN) parent?.requestDisallowInterceptTouchEvent(true)
+        return super.dispatchTouchEvent(e)
+    }
 
     companion object { private var shown = 0 }
 }

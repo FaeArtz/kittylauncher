@@ -113,8 +113,9 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
         if (visible) host.start()
         onDispose { host.stop() }
     }
-    // Widgets, die `time` lesen, zeichnen ihre Canvases flüssig neu, solange die Seite zu sehen ist
-    LaunchedEffect(visible, animated) {
+    // Widgets, die `time` lesen, zeichnen ihre Canvases flüssig neu, solange die Seite zu sehen ist.
+    // host im Schlüssel: sonst treibt die Schleife nach einem Update weiter den geschlossenen alten Host an
+    LaunchedEffect(visible, animated, host) {
         if (!visible || !animated) return@LaunchedEffect
         while (isActive) {
             val pause = 1000L / host.fps
