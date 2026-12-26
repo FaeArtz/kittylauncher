@@ -5,6 +5,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.drawable.Drawable
+import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.Paint
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.Build
@@ -161,20 +164,60 @@ class AppRepository(private val context: Context) {
         val key = now.key("mono:${item.key}")
         icons.get(key)?.let { return it }
         val fromPack = packed(now.pack, item)
-        val own = if (fromPack == null && android.os.Build.VERSION.SDK_INT >= 33 && item is LaunchItem.AndroidApp) runCatching {
-            (pm.getActivityIcon(ComponentName(item.packageName, item.activity)) as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome
-        }.getOrNull() else null
-        val bmp = if (own != null) Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888).also {
+        // Icons aus einem Pack haben schon alle dieselbe Größe
+        val bmp = if (fromPack != null) stencil(fromPack) { px, w, h -> MonoIcon.mask(px, w, h) } else runCatching { ownIcon(item)?.let(::glyph) }.getOrNull() ?: plainIcon(item)?.let { fit(stencil(it, ::painted)) }
+        return bmp?.asImageBitmap()?.also { icons.put(key, it) }
+    }
+
+    /**
+     * Das Icon aus den Dateien der App. Was das System liefert, trägt auf manchen Handys (Samsung) schon ein Theme:
+     * ein kleines Bild in einer fremden Form, aus der sich kein Zeichen mehr lösen lässt.
+     */
+    private fun ownIcon(item: LaunchItem): Drawable? {
+        val (info, id) = when (item) {
+            is LaunchItem.AndroidApp -> pm.getActivityInfo(ComponentName(item.packageName, item.activity), 0).let { it.applicationInfo to it.iconResource }
+            is LaunchItem.LinuxApp -> return null
+            LaunchItem.Terminal, LaunchItem.Files, LaunchItem.Settings -> context.applicationInfo.let { it to it.icon }
+            LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationInfo(art.faeartz.kittylauncher.termux.Termux.PACKAGE, 0).let { it to it.icon }
+        }
+        return if (id == 0) null else pm.getResourcesForApplication(info).getDrawable(id, null)
+    }
+
+    /** Das Zeichen eines Icons, am liebsten das einfarbige, das die App selbst mitbringt (Android 13). */
+    private fun glyph(icon: Drawable): Bitmap {
+        if (icon !is AdaptiveIconDrawable) return fit(stencil(icon.toBitmap(iconPx, iconPx), ::painted))
+        fun layers(vararg l: Drawable?) = Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888).also {
             // Ebenen sind 108 Einheiten groß, zu sehen sind die mittleren 72
             val edge = iconPx / 4
-            own.setBounds(-edge, -edge, iconPx + edge, iconPx + edge)
-            own.draw(Canvas(it))
-        } else (fromPack ?: plainIcon(item))?.let { full ->
-            val b = full.let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
-            val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
-            Bitmap.createBitmap(MonoIcon.mask(px, b.width, b.height), b.width, b.height, Bitmap.Config.ARGB_8888)
+            val c = Canvas(it)
+            c.clipPath(android.graphics.Path().apply { addRoundRect(0f, 0f, iconPx.toFloat(), iconPx.toFloat(), iconPx * 0.22f, iconPx * 0.22f, android.graphics.Path.Direction.CW) })
+            for (d in l) d?.run { setBounds(-edge, -edge, iconPx + edge, iconPx + edge); draw(c) }
         }
-        return bmp?.asImageBitmap()?.also { icons.put(key, it) }
+        (if (Build.VERSION.SDK_INT >= 33) icon.monochrome else null)?.let { return fit(stencil(layers(it)) { px, _, _ -> MonoIcon.shape(px) }) }
+        // Steht das Zeichen frei auf seiner Ebene, braucht es die Fläche dahinter nicht
+        val front = layers(icon.foreground)
+        if (MonoIcon.cover(pixels(front)) in 0.03f..0.7f) return fit(stencil(front) { px, _, _ -> MonoIcon.shape(px) })
+        return fit(stencil(layers(icon.background, icon.foreground)) { px, w, h -> MonoIcon.mask(px, w, h) })
+    }
+
+    /** Fertig gemaltes Icon ohne Ebenen. */
+    private fun painted(px: IntArray, w: Int, h: Int) = MonoIcon.mask(px, w, h, rim = true)
+
+    private fun pixels(b: Bitmap) = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
+
+    private fun stencil(icon: Bitmap, of: (IntArray, Int, Int) -> IntArray): Bitmap {
+        val b = if (icon.config == Bitmap.Config.HARDWARE) icon.copy(Bitmap.Config.ARGB_8888, false) else icon
+        return Bitmap.createBitmap(of(pixels(b), b.width, b.height), b.width, b.height, Bitmap.Config.ARGB_8888)
+    }
+
+    /** Alle Zeichen gleich groß und in der Mitte, egal wie viel Rand die App gelassen hat. */
+    private fun fit(b: Bitmap): Bitmap {
+        val (l, t, r, u) = MonoIcon.bounds(pixels(b), b.width, b.height) ?: return b
+        val out = Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888)
+        val s = (iconPx * 0.8f / maxOf(r - l, u - t)).coerceAtMost(2.5f)
+        val w = (r - l) * s / 2; val h = (u - t) * s / 2; val m = iconPx / 2f
+        Canvas(out).drawBitmap(b, android.graphics.Rect(l, t, r, u), android.graphics.RectF(m - w, m - h, m + w, m + h), Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG))
+        return out
     }
 
     /** Icon einer Android-App nach Paketname, für `Image { src: "app:org.pkg" }` in Widgets (IO). */
@@ -189,6 +232,8 @@ class AppRepository(private val context: Context) {
     private fun decode(file: File): Bitmap? =
         if (file.name.endsWith(".svg")) {
             val svg = file.inputStream().use { SVG.getFromInputStream(it) }
+            // Ohne viewBox würde die Zeichnung nicht mitwachsen und klein in der Ecke stehen
+            if (svg.documentViewBox == null && svg.documentWidth > 0 && svg.documentHeight > 0) svg.setDocumentViewBox(0f, 0f, svg.documentWidth, svg.documentHeight)
             svg.documentWidth = iconPx.toFloat()
             svg.documentHeight = iconPx.toFloat()
             Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888).also { svg.renderToCanvas(Canvas(it)) }

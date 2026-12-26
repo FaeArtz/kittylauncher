@@ -1,0 +1,4 @@
+- icon packs: pick an installed pack in settings, colors and icons
+- widgets that draw themselves, like matrix or stars, need less power
+- fixed: the home button now closes the widget shelf
+- one color icons are clean symbols now, also on Samsung phones with a theme

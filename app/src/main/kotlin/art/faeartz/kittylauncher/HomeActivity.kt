@@ -244,7 +244,7 @@ class HomeActivity : KittyActivity() {
         BackHandler(enabled = sheet.open || query.isNotEmpty() || isDefaultHome()) {
             if (sheet.open || query.isNotEmpty()) reset() else homePresses++
         }
-        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); app.terminals.open = null; menuFor = null; pendingAsk = null; pendingInstall = null } }
+        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); app.terminals.open = null; addOnPage = null; menuFor = null; pendingAsk = null; pendingInstall = null } }
 
         // Per Taste geöffnet: gleich in die Liste, sonst bleibt der Rahmen unten in der Leiste
         var byKey by remember { mutableStateOf(false) }
