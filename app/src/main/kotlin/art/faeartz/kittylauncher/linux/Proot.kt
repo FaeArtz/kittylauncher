@@ -14,6 +14,8 @@ class Proot(
     private val timeZone: String = java.util.TimeZone.getDefault().id,
     /** Hilfsskripte für /usr/local/bin im Gast (Name → Inhalt), bei jedem prepare() aktuell geschrieben. */
     private val guestScripts: () -> Map<String, String> = { emptyMap() },
+    /** Am Ende von [prepare], z. B. die purr-Anleitung für Agents. */
+    private val afterPrepare: (Proot) -> Unit = {},
 ) {
     val rootfs = File(filesDir, "arch")
     val tmpDir = File(filesDir, "tmp")
@@ -109,6 +111,7 @@ class Proot(
                 if (!f.isFile || f.readText() != text) f.writeText(text)
                 f.setExecutable(true, false)
             }
+            runCatching { afterPrepare(this) }
         }
     }
 

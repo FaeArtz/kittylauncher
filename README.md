@@ -114,4 +114,10 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
 7. ~~Termux als zusätzliches, wählbares Backend neben Arch~~ (Wunsch von Ashley; gebaut, im Emulator gegen eine
    Termux-Attrappe geprüft; mit echtem Termux auf dem Gerät noch offen, Termux 0.118.3 startet im Android-17-Emulator nicht)
 
+8. `purr` im Linux: das Handy für Skripte und Agents (Akku, Benachrichtigung, Teilen, Öffnen,
+   Zwischenablage, freigegebene Ordner, Dateiauswahl, Standort, Sensoren, Kalender, Kontakte), Antwort
+   als JSON. Jeder Bereich ist aus, bis man ihn unter Einstellungen → purr einschaltet. Agents lesen
+   davon in ~/.claude/CLAUDE.md, ~/.config/opencode/AGENTS.md und ~/.codex/AGENTS.md (verwalteter
+   Block, der Rest der Datei bleibt). `purr help` zeigt alles.
+
 Zielgerät zum Testen: Galaxy Z Flip5 (Snapdragon 8 Gen 2, Adreno 740), auch das Cover-Display.

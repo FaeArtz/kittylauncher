@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- purr share/open: nur dieser Ordner geht an andere Apps (nur lesen, pro Freigabe) -->
+<paths>
+    <files-path name="purr" path="xdg/purr/shared/" />
+</paths>

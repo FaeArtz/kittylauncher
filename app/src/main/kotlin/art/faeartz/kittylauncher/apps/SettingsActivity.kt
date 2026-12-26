@@ -72,6 +72,9 @@ class SettingsActivity : ComponentActivity() {
                 Section("termux")
                 TermuxSection(app)
 
+                Section("purr (handy-befehl)")
+                PurrSection(app)
+
                 Section("android")
                 Link("standard-launcher wählen") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                 Link("begrüßung nochmal zeigen") {
@@ -80,6 +83,68 @@ class SettingsActivity : ComponentActivity() {
                     finish()
                 }
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
+            }
+        }
+    }
+
+    /** Bereich, der nach der Android-Erlaubnis eingeschaltet werden soll. */
+    private var purrPending: art.faeartz.kittylauncher.purr.Area? = null
+    private var purrTick by mutableIntStateOf(0)
+    private val askPurr = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        purrPending?.let { if (granted) (application as KittyApp).purrPrefs.setArea(it, true) }
+        purrPending = null
+        purrTick++
+    }
+    private val pickFolder = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val pp = (application as KittyApp).purrPrefs
+        runCatching {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+        }
+        if (pp.folders.values.none { it == uri }) {
+            pp.addFolder(art.faeartz.kittylauncher.purr.Purr.folderName(android.provider.DocumentsContract.getTreeDocumentId(uri), pp.folders.keys), uri)
+        }
+    }
+
+    private fun purrPermission(a: art.faeartz.kittylauncher.purr.Area): String? = when (a) {
+        art.faeartz.kittylauncher.purr.Area.BASIS -> if (android.os.Build.VERSION.SDK_INT >= 33) android.Manifest.permission.POST_NOTIFICATIONS else null
+        art.faeartz.kittylauncher.purr.Area.LOCATION -> android.Manifest.permission.ACCESS_COARSE_LOCATION
+        art.faeartz.kittylauncher.purr.Area.SENSORS -> android.Manifest.permission.ACTIVITY_RECOGNITION
+        art.faeartz.kittylauncher.purr.Area.CALENDAR -> android.Manifest.permission.READ_CALENDAR
+        art.faeartz.kittylauncher.purr.Area.CONTACTS -> android.Manifest.permission.READ_CONTACTS
+        art.faeartz.kittylauncher.purr.Area.FILES -> null
+    }
+
+    /** purr: was Linux und Agents vom Handy dürfen. Alles aus, bis man es einschaltet. */
+    @Composable private fun PurrSection(app: KittyApp) {
+        val pp = app.purrPrefs
+        @Suppress("UNUSED_EXPRESSION") purrTick
+        Text("\"purr\" im linux gibt skripten und agents zugriff aufs handy (purr help zeigt alles). jeder bereich ist aus, bis du ihn einschaltest.",
+            color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        for (a in art.faeartz.kittylauncher.purr.Area.entries) {
+            val perm = purrPermission(a)
+            val granted = perm == null || androidx.core.content.ContextCompat.checkSelfPermission(this, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
+            val on = pp.allowed(a)
+            val hint = a.about + when {
+                on && !granted -> " · android-erlaubnis fehlt, tippen"
+                else -> ""
+            }
+            Toggle(a.label, hint, on && granted) { want ->
+                if (want && !granted && perm != null) { purrPending = a; askPurr.launch(perm) }
+                else pp.setArea(a, want)
+            }
+            if (a == art.faeartz.kittylauncher.purr.Area.FILES && on) {
+                for ((name, uri) in pp.folders) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                        Text("[entfernen]", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable {
+                            runCatching { contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                            pp.removeFolder(name)
+                        }.padding(6.dp))
+                    }
+                }
+                if (pp.folders.isEmpty()) Text("noch kein ordner freigegeben", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
+                Box(Modifier.padding(start = 16.dp)) { Link("ordner freigeben") { pickFolder.launch(null) } }
             }
         }
     }

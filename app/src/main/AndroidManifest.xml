@@ -11,6 +11,11 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Termux als zweites Linux (RUN_COMMAND); der Nutzer erteilt sie in den Einstellungen -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- purr (Handy-Befehl in Linux): nur angefragt, wenn der Mensch den Bereich einschaltet -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
 
     <!-- Nur Apps mit Launcher-Eintrag sichtbar machen, kein QUERY_ALL_PACKAGES -->
     <queries>
@@ -77,6 +82,19 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Hält eine Linux-Umgebung (proot) und ihren Wayland-Compositor am Laufen, solange der Nutzer Linux-Programme nutzt." />
         </service>
+        <!-- purr pick: Dateiauswahl ohne eigenes Fenster -->
+        <activity
+            android:name=".purr.PurrPickActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.purr"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/purr_paths" />
+        </provider>
         <!-- Ergebnisse von Termux-Befehlen; nur über unser PendingIntent erreichbar -->
         <receiver android:name=".termux.TermuxResultReceiver" android:exported="false" />
     </application>

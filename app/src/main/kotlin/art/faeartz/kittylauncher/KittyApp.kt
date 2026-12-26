@@ -15,9 +15,10 @@ import kotlinx.coroutines.Dispatchers
 class KittyApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     val proot by lazy {
-        Proot(File(applicationInfo.nativeLibraryDir), filesDir) {
-            GUEST_SCRIPTS.associateWith { name -> assets.open("guest/$name").bufferedReader().use { it.readText() } }
-        }
+        Proot(File(applicationInfo.nativeLibraryDir), filesDir,
+            guestScripts = { GUEST_SCRIPTS.associateWith { name -> assets.open("guest/$name").bufferedReader().use { it.readText() } } },
+            afterPrepare = { art.faeartz.kittylauncher.purr.PurrAgents.write(it) },
+        )
     }
     val bootstrap by lazy { Bootstrap(proot, cacheDir) }
     /** Die Paketauswahl (assets/packages.json, scripts/package-sizes.py). */
@@ -27,9 +28,12 @@ class KittyApp : Application() {
     val apps by lazy { art.faeartz.kittylauncher.apps.AppRepository(this) }
     val wayland by lazy { art.faeartz.kittylauncher.wayland.WaylandHost(this) }
     val widgets by lazy { art.faeartz.kittylauncher.owl.Widgets(this) }
+    val purrPrefs by lazy { art.faeartz.kittylauncher.purr.PurrPrefs(this) }
+    val purr by lazy { art.faeartz.kittylauncher.purr.PurrBridge(this, scope) }
 
     override fun onCreate() {
         super.onCreate()
+        purr.start()
         // Neue Linux-Fenster dürfen nur aus einer sichtbaren Activity gestartet werden, sonst per Benachrichtigung.
         // Hier zentral, damit es für jede Activity gilt (auch den Homescreen) und beim Verlassen wieder endet.
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {
@@ -53,4 +57,4 @@ class KittyApp : Application() {
 val UI_LOCALE: java.util.Locale = java.util.Locale.GERMAN
 
 /** Hilfsskripte aus assets/guest, die prepare() nach /usr/local/bin im Gast legt. */
-val GUEST_SCRIPTS = listOf("kitty-mirrors", "kitty-aur", "bwrap")
+val GUEST_SCRIPTS = listOf("kitty-mirrors", "kitty-aur", "bwrap", "purr")

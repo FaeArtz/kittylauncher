@@ -49,14 +49,14 @@ class ProotTest {
         val dir = kotlin.io.path.createTempDirectory().toFile()
         try {
             File(dir, "arch/usr").mkdirs()
-            val q = Proot(File("/x"), dir) { mapOf("kitty-mirrors" to "#!/bin/bash\necho hi\n") }
+            val q = Proot(File("/x"), dir, guestScripts = { mapOf("kitty-mirrors" to "#!/bin/bash\necho hi\n") })
             q.prepare()
             val f = File(dir, "arch/usr/local/bin/kitty-mirrors")
             assertEquals("#!/bin/bash\necho hi\n", f.readText())
             assertTrue(f.canExecute())
             // ohne Rootfs nichts anlegen
             val empty = kotlin.io.path.createTempDirectory().toFile()
-            Proot(File("/x"), empty) { mapOf("a" to "b") }.prepare()
+            Proot(File("/x"), empty, guestScripts = { mapOf("a" to "b") }).prepare()
             assertTrue(!File(empty, "arch/usr").exists())
             empty.deleteRecursively()
         } finally {
