@@ -132,6 +132,11 @@ pub fn extract(tarball: &Path, dest: &Path, progress: &mut dyn Progress) -> Resu
                 let _ = fs::remove_file(&target);
                 let mut out = File::create(&target)?;
                 io::copy(&mut entry, &mut out)?;
+                // pacman vergleicht den Zeitstempel seiner Paketlisten mit dem Server: ohne den echten gelten
+                // die alten Listen aus dem Image als neu, und -Sy lädt nichts nach.
+                if let Ok(secs) = entry.header().mtime() {
+                    out.set_modified(std::time::UNIX_EPOCH + std::time::Duration::from_secs(secs))?;
+                }
                 fs::set_permissions(&target, fs::Permissions::from_mode(mode))?;
             }
             // Geräte, FIFOs, GNU-Sonderblöcke: unter proot nicht nötig und im App-Speicher nicht anlegbar.
@@ -158,6 +163,22 @@ mod tests {
         h.set_size(size);
         h.set_mode(mode);
         h
+    }
+
+    #[test]
+    fn zeitstempel_bleibt_erhalten() {
+        let dir = std::env::temp_dir().join(format!("kitty-mtime-{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("t.tar.gz");
+        let mut b = Builder::new(GzEncoder::new(File::create(&path).unwrap(), Compression::fast()));
+        let mut h = header(EntryType::Regular, 2, 0o644);
+        h.set_mtime(1_700_000_000);
+        b.append_data(&mut h, "./core.db", &b"db"[..]).unwrap();
+        b.into_inner().unwrap().finish().unwrap();
+        extract(&path, &dir.join("out"), &mut |_: u64, _: u64| true).unwrap();
+        let m = fs::metadata(dir.join("out/core.db")).unwrap().modified().unwrap();
+        fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(m, std::time::UNIX_EPOCH + std::time::Duration::from_secs(1_700_000_000));
     }
 
     /// Ein Mini-Rootfs wie Arch es packt: ./-Präfix, Symlink, Hardlink, Gerät, übersprungene Ordner.
