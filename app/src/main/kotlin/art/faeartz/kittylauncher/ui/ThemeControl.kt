@@ -37,5 +37,6 @@ class ThemeControl(private val context: Context, private val prefs: Prefs) {
         val t = (if (prefs.theme == Themes.WALLPAPER) wallpaper() else Themes.byId(prefs.theme)) ?: Themes.finnTerm
         if (Native.loaded) runCatching { Native.termPalette(t.terminal()) }
         Palette.theme = t
+        art.faeartz.kittylauncher.cover.CoverWidget.refresh(context)
     }
 }

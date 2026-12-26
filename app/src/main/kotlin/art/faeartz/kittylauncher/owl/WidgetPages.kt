@@ -6,6 +6,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -48,9 +50,12 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Querformat/aufgeklappt: die Zelle ist dann breit, die Seite flach. So klein, dass die belegten Reihen passen
         val usedRows = mine.maxOfOrNull { it.row + it.h } ?: 1
-        val cell = minOf(maxWidth / GRID_COLS, maxHeight / usedRows)
+        // Cover-Display: lieber lesbar und zum Blättern als alles winzig
+        val scrolls = art.faeartz.kittylauncher.ui.Compact.now() && maxWidth < 500.dp && maxWidth / GRID_COLS * usedRows > maxHeight
+        val cell = if (scrolls) maxWidth / GRID_COLS else minOf(maxWidth / GRID_COLS, maxHeight / usedRows)
         val rows = maxOf(usedRows, (maxHeight / cell).toInt())
-        mine.forEach { p ->
+        val area = if (scrolls) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()
+        Box(area) { Box(if (scrolls) Modifier.fillMaxWidth().height(cell * usedRows) else Modifier.fillMaxSize()) { mine.forEach { p ->
             key(p.instance) {
                 val native = p.widget == Cats.WIDGET
                 val host = remember(p.instance, generation) { if (native) null else widgets.host(p) }
@@ -66,7 +71,7 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
                     }
                 }
             }
-        }
+        } } }
         if (mine.isEmpty()) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("no widgets here yet", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)

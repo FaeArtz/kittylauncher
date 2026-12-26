@@ -1,0 +1,17 @@
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cover_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:orientation="vertical">
+    <TextClock android:id="@+id/cover_clock"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:format12Hour="HH:mm" android:format24Hour="HH:mm" android:textSize="64sp" />
+    <TextClock android:id="@+id/cover_date"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:fontFamily="monospace" android:format12Hour="EEEE, d MMMM" android:format24Hour="EEEE, d MMMM" android:textSize="15sp" />
+    <TextView android:id="@+id/cover_open"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginTop="28dp"
+        android:fontFamily="monospace" android:text="@string/cover_open" android:textSize="15sp" />
+</LinearLayout>

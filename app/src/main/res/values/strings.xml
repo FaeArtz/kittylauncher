@@ -2,4 +2,6 @@
     <string name="app_name">kittylauncher</string>
     <string name="screen_service_summary">lets agents in linux use the apps you picked</string>
     <string name="screen_service_about">Programs and agents in your Linux can read the screen, tap, type and swipe with \"purr screen\", only in the apps you allowed in the kittylauncher settings. Nothing is read without such a command, passwords never. While it happens, a bar at the top shows it and stops it.</string>
+    <string name="cover_open">&gt;_ open kittylauncher</string>
+    <string name="cover_about">Clock on the cover screen, a tap opens kittylauncher there</string>
 </resources>

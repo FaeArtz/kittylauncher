@@ -267,8 +267,11 @@ class HomeActivity : KittyActivity() {
 
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
+        val compact = art.faeartz.kittylauncher.ui.Compact.now()
         Column(
-            Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().imePadding().padding(horizontal = 16.dp, vertical = 12.dp)
+            // displayCutout: außen am Flip ragen die Kameras ins Bild
+            Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().displayCutoutPadding().imePadding()
+                .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 12.dp)
                 .pointerInput(mode) {
                     var dy = 0f
                     detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
@@ -290,16 +293,20 @@ class HomeActivity : KittyActivity() {
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
                                 Spacer(Modifier.weight(1f))
-                                Clock()
+                                Clock(compact)
                                 Spacer(Modifier.weight(1f))
-                                Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, ::open) { menuFor = it }
+                                Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, compact, ::open) { menuFor = it }
                             }
                         } else {
                             art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed) { addOnPage = page }
                         }
                     }
-                    PageDots(pages, pager.currentPage)
-                    Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
+                    // Wenig Höhe: Punkte und Hinweis teilen sich eine Zeile, die auch antippbar ist
+                    if (compact) Box(Modifier.fillMaxWidth().clickable { mode = Mode.Drawer }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                        PageDots(pages, pager.currentPage)
+                        Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd))
+                    } else PageDots(pages, pager.currentPage)
+                    if (!compact) Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().clickable { mode = Mode.Drawer }.padding(vertical = 8.dp))
                 }
             }
@@ -381,34 +388,36 @@ class HomeActivity : KittyActivity() {
     }
 
     @Composable
-    private fun Clock() {
+    private fun Clock(compact: Boolean) {
         var now by remember { mutableStateOf(LocalDateTime.now()) }
         LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1_000) } }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Palette.lilac, fontFamily = Mono, fontSize = 72.sp)
-            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", UI_LOCALE)), color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)
+            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Palette.lilac, fontFamily = Mono, fontSize = if (compact) 36.sp else 72.sp)
+            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", UI_LOCALE)), color = Palette.pink, fontFamily = Mono, fontSize = if (compact) 13.sp else 16.sp)
         }
     }
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
-    private fun Favorites(favs: List<LaunchItem>, icons: Boolean, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit) {
+    private fun Favorites(favs: List<LaunchItem>, icons: Boolean, compact: Boolean, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit) {
         if (favs.isEmpty()) {
             Text("long press an app to pin it here", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(8.dp))
             return
         }
-        Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
-            for (item in favs) {
+        val perRow = art.faeartz.kittylauncher.ui.Compact.perRow(favs.size, compact)
+        for (row in favs.chunked(perRow)) Row(Modifier.fillMaxWidth().padding(vertical = if (compact) 2.dp else 8.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
+            for (item in row) {
                 Column(
                     Modifier.weight(1f).combinedClickable(onClick = { open(item) }, onLongClick = { menu(item) }).padding(4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    if (icons) AppIcon(item, app.apps, 48.dp)
+                    if (icons) AppIcon(item, app.apps, if (compact) 42.dp else 48.dp)
                     Text(item.label, color = Palette.foreground, fontFamily = Mono, fontSize = if (icons) 10.sp else 13.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }
+            repeat(perRow - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 
