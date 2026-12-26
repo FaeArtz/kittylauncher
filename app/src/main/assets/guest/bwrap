@@ -1,0 +1,10 @@
+#!/bin/bash
+# bwrap-Ersatz: unter proot gibt es keine Namespaces, das echte bwrap bricht immer ab. gdk-pixbuf lädt Bilder
+# aber über glycin, und das startet seine Lader mit bwrap: ohne diesen Ersatz stürzt jedes GTK-Programm ab,
+# sobald es ein SVG-Icon braucht. Die Sandbox-Optionen fallen weg, --setenv bleibt, das Programm läuft direkt.
+while [ $# -gt 0 ]; do case "$1" in
+ --setenv) export "$2=$3"; shift 3;; --chdir) cd "$2"; shift 2;;
+ --ro-bind|--ro-bind-try|--bind|--bind-try|--dev-bind|--dev-bind-try|--symlink) shift 3;;
+ --dev|--proc|--tmpfs|--dir|--seccomp|--unsetenv|--perms|--size|--sync-fd|--uid|--gid|--cap-drop) shift 2;;
+ --) shift; break;; --*) shift;; *) break;; esac; done
+exec "$@"

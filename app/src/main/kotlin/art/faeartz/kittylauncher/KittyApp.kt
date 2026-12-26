@@ -44,4 +44,4 @@ class KittyApp : Application() {
 }
 
 /** Hilfsskripte aus assets/guest, die prepare() nach /usr/local/bin im Gast legt. */
-val GUEST_SCRIPTS = listOf("kitty-mirrors", "kitty-aur")
+val GUEST_SCRIPTS = listOf("kitty-mirrors", "kitty-aur", "bwrap")
