@@ -61,7 +61,7 @@ class AppMatchTest {
     @Test fun eigeneEinstellungenVorAndroids() {
         val all = apps + app("Einstellungen") + LaunchItem.Settings
         for (q in listOf("einstellungen", "einst", "settings", "kittylauncher"))
-            assertEquals(q, "kittylauncher Einstellungen", matchApps(all, q).first().label)
+            assertEquals(q, "kittylauncher Settings", matchApps(all, q).first().label)
         assertEquals("Einstellungen", matchApps(all, "einstellungen")[1].label)
         // Kurze Eingaben bleiben, wie sie sind
         assertEquals("Einstellungen", matchApps(all, "ei").first().label)
@@ -69,7 +69,7 @@ class AppMatchTest {
 
     @Test fun eigeneDateienVorAndroids() {
         val all = apps + app("Eigene Dateien") + app("Dateien") + LaunchItem.Files + LaunchItem.Settings
-        assertEquals("kittylauncher Dateien", matchApps(all, "dateien").first().label)
-        assertEquals("kittylauncher Einstellungen", matchApps(all, "kittylauncher").first().label)
+        assertEquals("kittylauncher Files", matchApps(all, "dateien").first().label)
+        assertEquals("kittylauncher Settings", matchApps(all, "kittylauncher").first().label)
     }
 }

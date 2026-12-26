@@ -20,17 +20,17 @@ import java.nio.file.Files
 
 /** Wie Handy-Dateien im Linux erscheinen. Der Mensch wählt in den Einstellungen. */
 enum class StorageMode(val id: String) {
-    /** Kein ~/handy; /sdcard zeigt nur, was Linux selbst angelegt hat. */
+    /** Kein ~/phone; /sdcard zeigt nur, was Linux selbst angelegt hat. */
     OFF("aus"),
-    /** Freigegebene Ordner als abgeglichene Kopie in ~/handy/<Ordner>. */
+    /** Freigegebene Ordner als abgeglichene Kopie in ~/phone/<Ordner>. */
     FOLDERS("ordner"),
-    /** "Zugriff auf alle Dateien": ~/handy zeigt direkt auf /sdcard, ohne Kopie. */
+    /** "Zugriff auf alle Dateien": ~/phone zeigt direkt auf /sdcard, ohne Kopie. */
     ALL("alles");
 
     companion object { fun byId(id: String?) = entries.firstOrNull { it.id == id } ?: OFF }
 }
 
-/** ~/handy und der Abgleich der freigegebenen Ordner. */
+/** ~/phone und der Abgleich der freigegebenen Ordner. */
 class HandyFiles(private val app: KittyApp) {
     private val sp = app.getSharedPreferences("handy", android.content.Context.MODE_PRIVATE)
     var mode by mutableStateOf(StorageMode.byId(sp.getString("mode", null))); private set
@@ -42,9 +42,9 @@ class HandyFiles(private val app: KittyApp) {
     data class Question(val missingLocal: Int, val missingRemote: Int, val examples: List<String>) {
         val count get() = missingLocal + missingRemote
         val text get() = listOfNotNull(
-            "$missingRemote dateien fehlen auf dem handy".takeIf { missingRemote > 0 },
-            "$missingLocal dateien fehlen in linux".takeIf { missingLocal > 0 },
-        ).joinToString(", ") + " (z. b. ${examples.joinToString()})"
+            "$missingRemote files are missing on the phone".takeIf { missingRemote > 0 },
+            "$missingLocal files are missing in linux".takeIf { missingLocal > 0 },
+        ).joinToString(", ") + " (e.g. ${examples.joinToString()})"
     }
     var questions by mutableStateOf<Map<String, Question>>(emptyMap()); private set
 
@@ -65,27 +65,30 @@ class HandyFiles(private val app: KittyApp) {
         app.scope.launch(Dispatchers.IO) { applyLinks(); if (m == StorageMode.FOLDERS) syncNow() }
     }
 
-    /** Das Home, in dem ~/handy liegt (Android-Seite): das des Benutzers, der im Linux arbeitet. */
+    /** Das Home, in dem ~/phone liegt (Android-Seite): das des Benutzers, der im Linux arbeitet. */
     private fun home(): File = File(app.proot.rootfs, app.proot.home.removePrefix("/"))
 
     /**
-     * ~/handy passend zum Modus: Link auf /sdcard, eigener Ordner oder nichts. Eine Kopie mit Inhalt wird nie
-     * gelöscht, nur beiseitegelegt ("handy (kopie)").
+     * ~/phone passend zum Modus: Link auf /sdcard, eigener Ordner oder nichts. Eine Kopie mit Inhalt wird nie
+     * gelöscht, nur beiseitegelegt ("phone (copy)").
      */
     fun applyLinks() {
         if (!app.proot.installed) return
         val h = home()
         if (!h.isDirectory) return
-        val handy = File(h, "handy")
-        val path = handy.toPath()
-        val isLink = Files.isSymbolicLink(path)
         val effective = if (mode == StorageMode.ALL && !allFilesGranted()) StorageMode.OFF else mode
+        moveOld(h, effective == StorageMode.FOLDERS)
+        val handy = File(h, "phone")
+        val path = handy.toPath()
+        // Nur unser eigener Link darf weg; ein fremder wird wie eine Kopie beiseitegelegt
+        val isLink = Files.isSymbolicLink(path) && Files.readSymbolicLink(path).toString() == "/sdcard"
+        val foreign = Files.isSymbolicLink(path) && !isLink
+        if (foreign && effective != StorageMode.OFF) handy.renameTo(FileNames.unique(h, "phone (copy)"))
         when (effective) {
             StorageMode.ALL -> {
-                if (isLink && Files.readSymbolicLink(path).toString() == "/sdcard") return
-                if (isLink) Files.delete(path)
-                else if (handy.isDirectory) {
-                    if (handy.list().isNullOrEmpty()) handy.delete() else handy.renameTo(FileNames.unique(h, "handy (kopie)"))
+                if (isLink) return
+                if (handy.isDirectory) {
+                    if (handy.list().isNullOrEmpty()) handy.delete() else handy.renameTo(FileNames.unique(h, "phone (copy)"))
                 }
                 Files.createSymbolicLink(path, java.nio.file.Paths.get("/sdcard"))
             }
@@ -113,23 +116,23 @@ class HandyFiles(private val app: KittyApp) {
                 var errors = 0
                 for (name in names) {
                     val root = folders.root(name)
-                    if (root == null) { parts += "$name: nicht erreichbar"; continue }
+                    if (root == null) { parts += "$name: not reachable"; continue }
                     val stFile = File(stateDir, "$name.state")
                     val state = if (stFile.isFile) FolderSync.State.decode(stFile.readText()) else FolderSync.State()
                     val r = runCatching {
-                        FolderSync(File(home(), "handy/$name"), SafRemote(app.contentResolver, folders, root), state).run(answers[name])
+                        FolderSync(File(home(), "phone/$name"), SafRemote(app.contentResolver, folders, root), state).run(answers[name])
                     }.getOrElse { parts += "$name: ${it.message}"; questions[name]?.let { q -> asked[name] = q }; null } ?: continue
                     stFile.writeText(state.encode())
                     errors += r.errors.size
-                    r.errors.firstOrNull()?.let { parts += "$name/$it" + if (r.errors.size > 1) " (und ${r.errors.size - 1} weitere)" else "" }
+                    r.errors.firstOrNull()?.let { parts += "$name/$it" + if (r.errors.size > 1) " (and ${r.errors.size - 1} more)" else "" }
                     val moved = r.down + r.up + r.deletedLocal + r.deletedRemote
-                    if (r.guarded) { asked[name] = Question(r.missingLocal, r.missingRemote, r.examples); parts += "$name: wartet auf deine antwort, nichts gelöscht" }
-                    else if (r.conflicts.isNotEmpty()) parts += "$name: ${r.conflicts.size} konflikt(e), handy-version liegt als \"(vom handy)\" daneben"
-                    else if (moved > 0) parts += "$name: ${r.down} geholt, ${r.up} hochgeladen, ${r.deletedLocal + r.deletedRemote} gelöscht"
+                    if (r.guarded) { asked[name] = Question(r.missingLocal, r.missingRemote, r.examples); parts += "$name: waiting for your answer, nothing deleted" }
+                    else if (r.conflicts.isNotEmpty()) parts += "$name: ${r.conflicts.size} conflict(s), the phone's version is next to it as \"(from phone)\""
+                    else if (moved > 0) parts += "$name: ${r.down} fetched, ${r.up} uploaded, ${r.deletedLocal + r.deletedRemote} deleted"
                 }
                 ask(asked)
                 val time = java.time.LocalTime.now().withNano(0).toString()
-                status = "zuletzt $time" + (if (errors > 0) ", $errors fehler" else "") + (if (parts.isEmpty()) ", alles gleich" else "\n" + parts.joinToString("\n"))
+                status = "last $time" + (if (errors > 0) ", $errors errors" else "") + (if (parts.isEmpty()) ", all in sync" else "\n" + parts.joinToString("\n"))
             } finally { running = false }
         }
     }
@@ -141,7 +144,7 @@ class HandyFiles(private val app: KittyApp) {
         questions = asked
         if (asked.isEmpty()) { nm.cancel(TAG, 0); return }
         if (!fresh || !nm.areNotificationsEnabled()) return
-        nm.createNotificationChannel(android.app.NotificationChannel(TAG, "Handy-Dateien: Rückfragen", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(android.app.NotificationChannel(TAG, "Phone files: questions", android.app.NotificationManager.IMPORTANCE_DEFAULT))
         val open = android.app.PendingIntent.getActivity(app, 0,
             android.content.Intent(app, art.faeartz.kittylauncher.apps.SettingsActivity::class.java)
                 .putExtra(art.faeartz.kittylauncher.apps.SettingsActivity.SHOW_HANDY, true).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -149,7 +152,7 @@ class HandyFiles(private val app: KittyApp) {
         val text = asked.entries.joinToString("\n") { (name, q) -> "$name: ${q.text}" }
         nm.notify(TAG, 0, androidx.core.app.NotificationCompat.Builder(app, TAG)
             .setSmallIcon(art.faeartz.kittylauncher.R.drawable.ic_kitty)
-            .setContentTitle("viele dateien fehlen: löschen oder zurückholen?")
+            .setContentTitle("many files are missing: delete or bring back?")
             .setContentText(text).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open).setAutoCancel(true).build())
     }
@@ -170,5 +173,16 @@ class HandyFiles(private val app: KittyApp) {
     companion object {
         const val INTERVAL_MS = 60_000L
         private const val TAG = "handy-files"
+
+        /**
+         * Bis 0.1.0-beta.1 hieß ~/phone noch ~/handy: die Kopie einmal umbenennen ([folders]), damit der Abgleich
+         * weitergeht. Gelöscht wird nur unser eigener Link auf /sdcard.
+         */
+        fun moveOld(home: File, folders: Boolean) {
+            val old = File(home, "handy").toPath()
+            val new = File(home, "phone").toPath()
+            if (Files.isSymbolicLink(old)) { if (Files.readSymbolicLink(old).toString() == "/sdcard") Files.delete(old) }
+            else if (folders && Files.isDirectory(old) && !Files.exists(new, java.nio.file.LinkOption.NOFOLLOW_LINKS)) Files.move(old, new)
+        }
     }
 }

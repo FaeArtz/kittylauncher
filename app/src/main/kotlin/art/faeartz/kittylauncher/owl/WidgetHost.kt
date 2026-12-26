@@ -55,7 +55,7 @@ class WidgetHost(
     private val linuxHint: String? get() = when {
         !needsLinux -> null
         inTermux -> termux.problem()?.let { "termux: $it" }
-        !proot.installed -> "braucht Linux: einmal im Terminal einrichten"
+        !proot.installed -> "needs Linux: set it up once in the terminal"
         else -> null
     }
     private val termux get() = (context.applicationContext as art.faeartz.kittylauncher.KittyApp).termux
@@ -73,7 +73,7 @@ class WidgetHost(
         if (id != 0L) return true
         val r = Owl.call("load", 0, JSONObject().put("src", source).put("host", hostInfo()).put("restore", store.restore(instance)))
         if (r.has("error")) {
-            _error.value = if (r.has("line")) "Zeile ${r.optInt("line")}: ${r.optString("error")}" else r.optString("error")
+            _error.value = if (r.has("line")) "line ${r.optInt("line")}: ${r.optString("error")}" else r.optString("error")
             return false
         }
         id = r.getLong("id")
@@ -168,11 +168,11 @@ class WidgetHost(
             // Recht entzogen: die Quelle bekommt einen Fehler statt eines Werts, die Kachel zeigt warum
             val cat = RightKinds.ofSource(kind)
             if (!permissions.allowed(widget, cat)) {
-                sourceErrors[name] = "$name: recht entzogen (${RightKinds.label(cat!!)})"
+                sourceErrors[name] = "$name: permission revoked (${RightKinds.label(cat!!)})"
                 if (kind.startsWith("android.")) {
                     handle(Owl.call("setValue", id, JSONObject().put("name", name).put("value", JSONObject.NULL)))
                 } else {
-                    handle(Owl.call("setSource", id, JSONObject().put("name", name).put("out", "").put("err", "recht entzogen").put("code", 126)))
+                    handle(Owl.call("setSource", id, JSONObject().put("name", name).put("out", "").put("err", "permission revoked").put("code", 126)))
                 }
                 continue
             }

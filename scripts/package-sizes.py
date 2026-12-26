@@ -14,47 +14,47 @@ import re
 import sys
 
 GROUPS = [
-    ("schrift", "schriften", "ohne schrift startet keine linux-fenster-app", [
-        ("ttf-dejavu", "DejaVu, die übliche Grundschrift"),
-        ("ttf-ubuntu-font-family", "Ubuntu-Schrift"),
-        ("noto-fonts-emoji", "Emoji in Farbe"),
+    ("schrift", "fonts", "linux window apps need at least one font", [
+        ("ttf-dejavu", "DejaVu, the usual base font"),
+        ("ttf-ubuntu-font-family", "Ubuntu font"),
+        ("noto-fonts-emoji", "color emoji"),
     ]),
-    ("terminal", "terminal-fenster", "terminals als eigene fenster (neben dem eingebauten); brauchen eine schrift", [
-        ("foot", "schlank und schnell"),
-        ("kitty", "GPU-Terminal, hier per Software gezeichnet"),
-        ("alacritty", "GPU-Terminal, hier per Software gezeichnet"),
-        ("xfce4-terminal", "GTK, mit Tabs und Menü"),
-        ("konsole", "KDE, mit Tabs und geteilter Ansicht; groß wegen Qt/KDE"),
+    ("terminal", "terminal windows", "terminals in their own window (next to the built-in one), they need a font", [
+        ("foot", "small and fast"),
+        ("kitty", "GPU terminal, drawn in software here"),
+        ("alacritty", "GPU terminal, drawn in software here"),
+        ("xfce4-terminal", "GTK, with tabs and a menu"),
+        ("konsole", "KDE, with tabs and split view, big because of Qt/KDE"),
     ]),
-    ("werkzeuge", "werkzeuge", "beliebte kommandozeilen-programme", [
-        ("btop", "Systemmonitor, bunt"),
-        ("htop", "Systemmonitor, klassisch"),
-        ("fastfetch", "Systeminfo mit Logo"),
-        ("tmux", "mehrere Shells in einem Terminal"),
-        ("ripgrep", "rg: schnell in Dateien suchen"),
-        ("fd", "Dateien finden"),
-        ("bat", "cat mit Farben"),
-        ("eza", "ls mit Farben und Icons"),
-        ("wget", "Dateien laden"),
-        ("unzip", "zip entpacken"),
-        ("man-db", "Handbuchseiten (man)"),
+    ("werkzeuge", "tools", "popular command line programs", [
+        ("btop", "system monitor, colorful"),
+        ("htop", "system monitor, classic"),
+        ("fastfetch", "system info with a logo"),
+        ("tmux", "several shells in one terminal"),
+        ("ripgrep", "rg: search in files, fast"),
+        ("fd", "find files"),
+        ("bat", "cat with colors"),
+        ("eza", "ls with colors and icons"),
+        ("wget", "download files"),
+        ("unzip", "unpack zip files"),
+        ("man-db", "manual pages (man)"),
     ]),
-    ("entwickeln", "entwickeln", "bauen und bearbeiten; base-devel braucht auch yay/paru", [
-        ("base-devel", "Compiler und makepkg"),
-        ("git", "Versionsverwaltung"),
-        ("nano", "einfacher Editor"),
+    ("entwickeln", "development", "build and edit, yay/paru need base-devel too", [
+        ("base-devel", "compiler and makepkg"),
+        ("git", "version control"),
+        ("nano", "simple editor"),
         ("vim", "Vim"),
         ("neovim", "Neovim"),
     ]),
-    ("aur", "aur-helfer", "fertig gebaut aus dem AUR, braucht base-devel und git", [
-        ("yay", "AUR-Helfer yay (yay-bin)"),
-        ("paru", "AUR-Helfer paru (paru-bin)"),
+    ("aur", "aur helpers", "prebuilt from the AUR, needs base-devel and git", [
+        ("yay", "AUR helper yay (yay-bin)"),
+        ("paru", "AUR helper paru (paru-bin)"),
     ]),
-    ("desktop", "desktop-apps", "fenster-apps über den compositor", [
-        ("mousepad", "Texteditor"),
-        ("thunar", "Dateimanager"),
-        ("dolphin", "Dateimanager von KDE; groß wegen Qt/KDE"),
-        ("firefox", "Browser"),
+    ("desktop", "desktop apps", "window apps through the compositor", [
+        ("mousepad", "text editor"),
+        ("thunar", "file manager"),
+        ("dolphin", "file manager from KDE, big because of Qt/KDE"),
+        ("firefox", "browser"),
     ]),
 ]
 # Kommen aus dem AUR (kitty-aur), stehen nicht in der Datenbank: Größe der -bin-Pakete, gerundet

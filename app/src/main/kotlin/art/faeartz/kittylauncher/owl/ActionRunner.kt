@@ -24,7 +24,7 @@ class ActionRunner(private val context: Context) {
         fun s(i: Int) = if (args.isNull(i)) "" else args.opt(i)?.toString() ?: ""
         RightKinds.ofAction(name)?.let { cat ->
             if (!host.allowed(cat)) {
-                return main { Toast.makeText(context, "$name(): recht entzogen (${RightKinds.label(cat)})", Toast.LENGTH_SHORT).show() }
+                return main { Toast.makeText(context, "$name(): permission revoked (${RightKinds.label(cat)})", Toast.LENGTH_SHORT).show() }
             }
         }
         return when (name) {
@@ -50,7 +50,7 @@ class ActionRunner(private val context: Context) {
             }
             "refresh" -> null
             else -> main {
-                if (warned.add(name)) Toast.makeText(context, "$name() kann kittylauncher noch nicht", Toast.LENGTH_SHORT).show()
+                if (warned.add(name)) Toast.makeText(context, "kittylauncher can't do $name() yet", Toast.LENGTH_SHORT).show()
             }
         }
     }

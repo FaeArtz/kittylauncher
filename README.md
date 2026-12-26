@@ -1,56 +1,81 @@
-# kittylauncher (beta)
+# kittylauncher
 
-An Android home screen that looks like a terminal, with an optional Arch Linux next to your apps. No root needed.
-Black, purple, pink, and three pixel cats that tell you when they are hungry.
+An Android home screen in black, purple and pink that looks like a terminal. It can run Arch Linux next to your apps
+without root, and it has pixel cats that get hungry when your real ones do.
 
-![home screen, cat widget and app drawer](docs/screenshots.png)
+![Home screen with favorites, cat widget, app drawer with icons, pixel cat editor](docs/screenshots.png)
 
-> **This is a beta.** I use it every day on my own phone, but things can still break. Keep your old launcher
-> installed and don't store the only copy of something in the Linux part. The app is in German only for now.
-
-## What it does
-
-- **Home:** a clock, up to six favorites, swipe up for all apps. The bar at the bottom opens apps, and questions go
-  to a coding agent if you set one up (Claude Code, opencode or Codex)
-- **Arch Linux ARM**, if you want it: runs with proot, has its own terminal, and every Linux window shows up as its own
-  Android app in the recents. Setup asks which packages you want, nothing is preselected
-- **Cat widget:** tap a cat when it got food. It keeps the history, reminds you, and knows meds, weight and vet dates.
-  You can draw your own cats in a small pixel editor, and share everything with a second phone through your Nextcloud,
-  so nobody feeds twice
-- **More widgets** written in OWL, the widget language from Omalauncher. Each one shows what it wants to do before you add it
-- **`purr`:** a command inside Linux for battery, notifications, files, location and more. Every area is off until
-  you switch it on
-- **Phone files in Linux:** off, synced folders, or the whole storage
-- **Termux** works as a second Linux, if you already have it
+> **Beta.** I use it every day on my own phone, but things can still break. Keep your old launcher installed, and don't
+> keep the only copy of anything in the Linux part.
 
 ## Install
 
-You need Android 10 or newer and a 64 bit ARM phone. Linux takes a few GB on top.
+You need Android 10 or newer on a 64 bit ARM phone. Linux is optional and needs about 3 GB of free space.
 
-1. Get the APK from [Releases](https://github.com/FaeArtz/kittylauncher/releases) and open it on your phone
+1. Download the APK from [Releases](https://github.com/FaeArtz/kittylauncher/releases) and open it
 2. Allow your browser to install apps when Android asks
-3. Open kittylauncher and follow the welcome screens
+3. Follow the welcome screens. You can skip all of them and change everything later in the settings
 
-The app looks for updates on GitHub once a day and installs them only when you tap. You can switch that off in the settings.
+Once a day the app checks GitHub for a new version. It only installs one when you tap, and you can switch the check off.
 
-Tested on a Galaxy Z Flip5 and on a Huawei P30 lite with Android 10. If it runs or breaks on yours,
-[tell me](https://github.com/FaeArtz/kittylauncher/issues).
+## What's in it
+
+### Home and apps
+
+Swipe up for all apps. They are sorted into groups like social, money or games, and if one is in the wrong place, long
+press it and pick another group. Up to six favorites stay on the home screen. You can show icons or a plain text list.
+
+The bar at the bottom opens apps after a few letters. Whole sentences go to a coding agent if you set one up: Claude
+Code, opencode or Codex.
+
+### Cats
+
+Tap a cat when it got food. It sleeps when it's full, wakes up when it's nearly time, and begs when it's late. It also
+keeps track of the litter box, medication, weight and vet visits, and can remind you. You can recolor the cats or redraw
+them pixel by pixel. If two people feed the same cats, both phones can share them through your own Nextcloud.
+
+### Linux
+
+Arch Linux ARM runs in proot, so no root and no unlocked bootloader. The setup asks who you want to be (root or your own
+user) and which packages you want, nothing is preselected. There is a terminal, and every Linux window gets its own card
+in Android's recent apps.
+
+Inside Linux, the `purr` command talks to the phone: battery, notifications, clipboard, files, location, calendar and more.
+
+```sh
+purr notify "done" "the build is finished"
+purr get Camera/cat.jpg .
+```
+
+If you already use Termux, kittylauncher can run commands and agents there too.
+
+### Widgets
+
+Battery, clock, weather, system load and pacman updates are built in, and there are more in the
+[widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
+from Omalauncher. Before you add one, you see which commands it runs and which servers it talks to.
+
+## What Linux and agents can touch
+
+- Every `purr` area is off until you switch it on
+- Phone files are off too. You can share single folders, or give Linux the whole storage. **Whatever you share, every
+  program in Linux can read, change and delete. That includes the agents**
+- No ads, no tracking, no account. The app itself connects to GitHub (updates, widget store), archlinuxarm.org (Linux
+  setup) and your Nextcloud if you share the cats. Widgets, agents and Linux programs make their own connections
 
 ## Known problems
 
 - Linux windows are drawn by the CPU, so games and videos are slow
-- Battery savers of some brands kill Linux in the background
-- Synced folders need the space twice
+- Some phones kill Linux in the background to save battery. The welcome screens show how to stop that
+- Synced folders take up their space twice
 
-## Privacy
-
-No ads, no tracking, no account. The app itself goes online for updates (GitHub), the widget store (GitHub) and the Arch
-download, and to your own Nextcloud if you share the cats. Widgets, agents and Linux programs go online on their own, widgets show you their hosts first.
+Tested on a Galaxy Z Flip5 and a Huawei P30 lite (Android 10). If something breaks on your phone, please
+[open an issue](https://github.com/FaeArtz/kittylauncher/issues). For security problems see [SECURITY.md](SECURITY.md).
 
 ## Build it yourself
 
-You need the Android SDK (platform 36), NDK `30.0.16248370`, Rust with `cargo-ndk` and a few build tools.
-[docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md) has the full list and how everything fits together (in German).
+You need the Android SDK (platform 36), NDK `30.0.16248370`, Rust with `cargo-ndk` and a few build tools. The full list
+and how the parts fit together is in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md), in German.
 
 ```sh
 source scripts/env.sh
@@ -59,8 +84,8 @@ source scripts/env.sh
 
 ## Thanks
 
-- [Omalauncher](https://github.com/SimonSchubert/omalauncher) by Simon Schubert, where the idea, the proot patches and
-  OWL come from
+- [Omalauncher](https://github.com/SimonSchubert/omalauncher) by Simon Schubert for the idea, the proot patches and OWL
 - [MeIsGaming](https://github.com/MeIsGaming) for testing on Android 10 and a bunch of fixes
 
-MIT, see [LICENSE](LICENSE). Everything else that is inside: [THIRD_PARTY.md](THIRD_PARTY.md).
+MIT, see [LICENSE](LICENSE). Other software in the app is listed in [THIRD_PARTY.md](THIRD_PARTY.md). kittylauncher is
+not affiliated with Arch Linux or Arch Linux ARM.

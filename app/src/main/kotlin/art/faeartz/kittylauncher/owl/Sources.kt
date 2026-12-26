@@ -19,7 +19,7 @@ data class SourceOutput(val out: String, val err: String = "", val code: Int = 0
 class Sources(private val context: Context, private val proot: Proot) {
     /** `cmd("…")` im Arch; 124 = Zeit abgelaufen, wie `timeout`. */
     fun cmd(command: String, timeoutSec: Double): SourceOutput {
-        if (!proot.installed) return SourceOutput("", "Linux ist noch nicht eingerichtet", 127)
+        if (!proot.installed) return SourceOutput("", "Linux is not set up yet", 127)
         proot.prepare()
         val p = runCatching { proot.widgetProcess(command).start() }.getOrElse { return SourceOutput("", it.message ?: "start", 127) }
         p.outputStream.close()

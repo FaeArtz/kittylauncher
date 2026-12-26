@@ -52,8 +52,8 @@ class StoreCatalogTest {
         val e = StoreCatalog.parse("""{"format":1,"widgets":[${entry("a")}]}""")[0]
         assertNull(StoreCatalog.verify(e, data))
         val changed = data.copyOf().also { it[3] = 'X'.code.toByte() }
-        assertEquals("Prüfsumme stimmt nicht", StoreCatalog.verify(e, changed))
-        assertTrue(StoreCatalog.verify(e, data + 1)!!.startsWith("Größe"))
+        assertEquals("checksum does not match", StoreCatalog.verify(e, changed))
+        assertTrue(StoreCatalog.verify(e, data + 1)!!.startsWith("wrong size"))
     }
 
     @Test fun rechteGruppen() {

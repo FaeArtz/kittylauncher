@@ -37,10 +37,10 @@ class LinuxService : Service() {
         val stop = PendingIntent.getService(this, 1, Intent(this, LinuxService::class.java).setAction(ACTION_STOP), PendingIntent.FLAG_IMMUTABLE)
         val n: Notification = NotificationCompat.Builder(this, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_kitty)
-            .setContentTitle("Linux läuft")
-            .setContentText("Arch Linux ARM und Wayland sind aktiv")
+            .setContentTitle("Linux is running")
+            .setContentText("Arch Linux ARM and Wayland are active")
             .setContentIntent(open)
-            .addAction(0, "Beenden", stop)
+            .addAction(0, "Stop", stop)
             .setOngoing(true)
             .build()
         ServiceCompat.startForeground(
@@ -73,7 +73,7 @@ class LinuxService : Service() {
         val xkb = Native.waylandXkbRoot()
         // libxkbcommon hat den Pfad einkompiliert; im Zweitprofil (anderer Nutzer) passt er nicht.
         val expected = File(filesDir, "xkb").canonicalPath
-        if (runCatching { File(xkb).canonicalPath }.getOrNull() != expected) Log.w(TAG, "XKB-Pfad $xkb ≠ $expected, Tastatur fehlt evtl.")
+        if (runCatching { File(xkb).canonicalPath }.getOrNull() != expected) Log.w(TAG, "XKB path $xkb ≠ $expected, keyboard may be missing")
         // Smithay legt die Tastaturbelegung für ältere Clients (wl_seat < 7, z. B. GTK3) als Temp-Datei an; ohne
         // beschreibbaren Ordner scheitert das still, und das Programm bekommt nie eine Taste.
         android.system.Os.setenv("XDG_RUNTIME_DIR", app.proot.runtimeDir.path, true)
@@ -81,7 +81,7 @@ class LinuxService : Service() {
         val ok = Native.waylandStart(
             app.proot.waylandSocket.path, xkb, scaleFor(resources.displayMetrics.density), w, h, app.prefs.layout, app.wayland,
         )
-        if (!ok) Log.e(TAG, "Compositor startet nicht")
+        if (!ok) Log.e(TAG, "compositor does not start")
     }
 
     private fun screenSize(): Pair<Int, Int> {
@@ -111,8 +111,8 @@ class LinuxService : Service() {
 
         fun channels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Linux läuft", NotificationManager.IMPORTANCE_LOW))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_WINDOWS, "Neue Linux-Fenster", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Linux is running", NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_WINDOWS, "New Linux windows", NotificationManager.IMPORTANCE_HIGH))
         }
     }
 }

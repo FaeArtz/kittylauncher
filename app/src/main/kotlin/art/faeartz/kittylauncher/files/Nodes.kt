@@ -49,37 +49,37 @@ class LocalNode(val file: File, private val rootfs: File? = null) : Node {
     }
 
     override fun children(): List<Node> =
-        (target.listFiles() ?: throw IOException("ordner nicht lesbar")).map { LocalNode(it, rootfs?.takeIf { r -> target.startsWith(r) }) }
+        (target.listFiles() ?: throw IOException("folder not readable")).map { LocalNode(it, rootfs?.takeIf { r -> target.startsWith(r) }) }
 
     override fun input(): InputStream = target.inputStream()
 
     override fun create(name: String): Pair<Node, OutputStream> {
         val f = File(target, name)
-        if (!f.createNewFile()) throw IOException("gibt es schon: $name")
+        if (!f.createNewFile()) throw IOException("already exists: $name")
         return LocalNode(f, rootfs) to f.outputStream()
     }
 
     override fun mkdir(name: String): Node {
         val f = File(target, name)
-        if (!f.mkdir()) throw IOException("ordner anlegen ging nicht: $name")
+        if (!f.mkdir()) throw IOException("can't create folder: $name")
         return LocalNode(f, rootfs)
     }
 
-    override fun delete() { if (!Trees.delete(file)) throw IOException("löschen ging nicht: $name") }
+    override fun delete() { if (!Trees.delete(file)) throw IOException("can't delete: $name") }
 
     override fun rename(newName: String) {
         val to = File(file.parentFile, newName)
-        if (Files.exists(to.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw IOException("gibt es schon: $newName")
-        if (!file.renameTo(to)) throw IOException("umbenennen ging nicht: $name")
+        if (Files.exists(to.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw IOException("already exists: $newName")
+        if (!file.renameTo(to)) throw IOException("can't rename: $name")
     }
 }
 
 object FileOps {
     /** null = in Ordnung, sonst was nicht stimmt. */
     fun nameProblem(name: String): String? = when {
-        name.isBlank() -> "name fehlt"
-        name == "." || name == ".." || '/' in name || '\u0000' in name -> "geht nicht als name"
-        name.toByteArray().size > 255 -> "name ist zu lang"
+        name.isBlank() -> "name is missing"
+        name == "." || name == ".." || '/' in name || '\u0000' in name -> "can't be used as a name"
+        name.toByteArray().size > 255 -> "name is too long"
         else -> null
     }
 
@@ -101,7 +101,7 @@ object FileOps {
 
     /** Kopiert [src] in den Ordner [into]. Überschreibt nie, sondern nimmt einen freien Namen. */
     fun copy(src: Node, into: Node, onFile: (String) -> Unit = {}): Copied {
-        if (src.dir && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException("ein ordner geht nicht in sich selbst")
+        if (src.dir && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException("a folder can't go into itself")
         return copyTo(src, into, freeName(src.name, into.children().map { it.name }), onFile)
     }
 
@@ -125,13 +125,13 @@ object FileOps {
     /** Verschiebt; gelöscht wird das Original erst, wenn wirklich alles kopiert ist. */
     fun move(src: Node, into: Node, onFile: (String) -> Unit = {}): Copied {
         if (src is LocalNode && into is LocalNode) {
-            if (src.dir && !src.link && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException("ein ordner geht nicht in sich selbst")
+            if (src.dir && !src.link && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException("a folder can't go into itself")
             if (src.file.parentFile?.canonicalPath == into.id) return Copied(0, 0)
             val to = File(into.target, freeName(src.name, into.children().map { it.name }))
             if (src.file.renameTo(to)) return Copied(1, 0)
         }
         val r = copy(src, into, onFile)
-        if (r.skipped > 0) throw IOException("${src.name}: ${r.skipped} link(s) gehen nicht mit, das original bleibt")
+        if (r.skipped > 0) throw IOException("${src.name}: ${r.skipped} link(s) can't be moved, the original stays")
         src.delete()
         return r
     }

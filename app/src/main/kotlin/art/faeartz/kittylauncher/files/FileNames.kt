@@ -9,7 +9,7 @@ object FileNames {
     fun clean(name: String?): String {
         val n = name.orEmpty().substringAfterLast('/').replace('\u0000', '_').trim()
         return when {
-            n.isEmpty() || n == "." || n == ".." -> "datei"
+            n.isEmpty() || n == "." || n == ".." -> "file"
             else -> n
         }
     }
@@ -31,9 +31,9 @@ object FileNames {
      * Ordner liegt; der Handy-Speicher unterscheidet Groß und Klein nicht.
      */
     fun androidProblem(name: String, siblings: Collection<String>): String? {
-        if (name.any { it in "\"*:<>?\\|" || it < ' ' || it == '\u007f' }) return "android erlaubt das zeichen im namen nicht (\" * : < > ? \\ |)"
+        if (name.any { it in "\"*:<>?\\|" || it < ' ' || it == '\u007f' }) return "android does not allow this character in names (\" * : < > ? \\ |)"
         val twin = siblings.firstOrNull { it != name && it.equals(name, ignoreCase = true) } ?: return null
-        return "unterscheidet sich nur in groß/klein von $twin, das geht auf dem handy nicht"
+        return "differs from $twin only in upper/lower case, the phone can't store that"
     }
 
     /** Geteilter Text oder Link wird zu shared-20261226-0412.txt. */

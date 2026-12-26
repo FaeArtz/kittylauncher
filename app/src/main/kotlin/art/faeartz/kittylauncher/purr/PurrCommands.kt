@@ -57,11 +57,11 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
             "help", "--help", "-h" -> return Reply.Ok(Purr.usage(prefs.areas).trimEnd())
             "version" -> return version()
         }
-        val area = Area.of(cmd) ?: return Reply.Usage("unbekannter befehl '$cmd'\n\n" + Purr.usage(prefs.areas))
-        if (!prefs.allowed(area)) return Reply.Denied("bereich ${area.label} ist aus: kittylauncher → einstellungen → purr")
+        val area = Area.of(cmd) ?: return Reply.Usage("unknown command '$cmd'\n\n" + Purr.usage(prefs.areas))
+        if (!prefs.allowed(area)) return Reply.Denied("area ${area.label} is off: kittylauncher → settings → purr")
         permissionFor(cmd)?.let { p ->
             if (ContextCompat.checkSelfPermission(ctx, p) != PackageManager.PERMISSION_GRANTED)
-                return Reply.Denied("android-erlaubnis fehlt (${p.substringAfterLast('.')}): kittylauncher → einstellungen → purr → ${area.label}")
+                return Reply.Denied("android permission missing (${p.substringAfterLast('.')}): kittylauncher → settings → purr → ${area.label}")
         }
         return when (cmd) {
             "battery" -> battery()
@@ -79,7 +79,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
             "environment" -> environment()
             "calendar" -> calendar(args)
             "contacts" -> contacts(args)
-            else -> Reply.Usage("unbekannter befehl '$cmd'")
+            else -> Reply.Usage("unknown command '$cmd'")
         }
     }
 
@@ -97,19 +97,19 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
         val v = runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull()
         return Reply.Ok(Json.enc(mapOf(
             "launcher" to "kittylauncher", "version" to v,
-            "areas" to Area.entries.associate { it.id to prefs.allowed(it) },
+            "areas" to Area.entries.associate { it.label to prefs.allowed(it) },
             "commands" to Area.entries.flatMap { it.commands } + listOf("help", "version"),
         )))
     }
 
     /** Teilen, öffnen, Dateiauswahl, Zwischenablage lesen: Android erlaubt das nur, solange wir vorne sind. */
     private fun foreground(): Activity? = app.wayland.foreground?.get()
-    private val notInFront = Reply.NotNow("geht nur, solange kittylauncher vorne ist (terminal oder linux-fenster offen)")
+    private val notInFront = Reply.NotNow("only works while kittylauncher is in front (terminal or a linux window open)")
 
     // ---------- basis ----------
 
     private fun battery(): Reply {
-        val i = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return Reply.None("kein akku-status")
+        val i = ctx.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return Reply.None("no battery status")
         val level = i.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
         val scale = i.getIntExtra(BatteryManager.EXTRA_SCALE, 100)
         val status = i.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
@@ -149,10 +149,10 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
     }
 
     private fun notify(args: List<String>): Reply {
-        val title = args.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return Reply.Usage("usage: purr notify <titel> [text]")
+        val title = args.getOrNull(0)?.takeIf { it.isNotBlank() } ?: return Reply.Usage("usage: purr notify <title> [text]")
         val text = args.drop(1).joinToString(" ")
         val nm = ctx.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Nachrichten aus Linux (purr)", NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, "Messages from Linux (purr)", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(ctx, 0, Intent(ctx, HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE)
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_kitty)
@@ -179,8 +179,8 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
 
     private suspend fun share(inDir: File): Reply {
         val act = foreground() ?: return notInFront
-        if (inDir.listFiles()?.any { it.isDirectory } == true) return Reply.Usage("purr share: nur dateien, keine ordner")
-        val uris = provide(inDir).ifEmpty { return Reply.Usage("usage: purr share <datei>...") }
+        if (inDir.listFiles()?.any { it.isDirectory } == true) return Reply.Usage("purr share: files only, no folders")
+        val uris = provide(inDir).ifEmpty { return Reply.Usage("usage: purr share <file>...") }
         val mime = uris.map { PurrFolders.mimeOf(it.lastPathSegment.orEmpty()) }.distinct().singleOrNull() ?: "*/*"
         val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
@@ -196,19 +196,19 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
         val view = when (args.getOrNull(0)) {
             "url" -> {
                 val u = Uri.parse(args.getOrNull(1).orEmpty())
-                if (u.scheme.isNullOrEmpty()) return Reply.Usage("purr open: weder datei noch url: ${args.getOrNull(1)}")
+                if (u.scheme.isNullOrEmpty()) return Reply.Usage("purr open: neither a file nor a url: ${args.getOrNull(1)}")
                 Intent(Intent.ACTION_VIEW, u)
             }
             "file" -> {
-                if (inDir.listFiles()?.any { it.isDirectory } == true) return Reply.Usage("purr open: ordner gehen nicht, nur dateien")
-                val u = provide(inDir).singleOrNull() ?: return Reply.Usage("usage: purr open <url|datei>")
+                if (inDir.listFiles()?.any { it.isDirectory } == true) return Reply.Usage("purr open: files only, no folders")
+                val u = provide(inDir).singleOrNull() ?: return Reply.Usage("usage: purr open <url|file>")
                 Intent(Intent.ACTION_VIEW).setDataAndType(u, PurrFolders.mimeOf(u.lastPathSegment.orEmpty()))
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            else -> return Reply.Usage("usage: purr open <url|datei>")
+            else -> return Reply.Usage("usage: purr open <url|file>")
         }
         val ok = onMain { runCatching { act.startActivity(view) }.isSuccess }
-        return if (ok) Reply.Ok() else Reply.None("keine app, die das öffnet")
+        return if (ok) Reply.Ok() else Reply.None("no app can open this")
     }
 
     private suspend fun clipboard(args: List<String>): Reply {
@@ -217,7 +217,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
             null -> {
                 if (foreground() == null) return notInFront
                 val text = onMain { cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(ctx)?.toString() }
-                if (text == null) Reply.None("zwischenablage ist leer") else Reply.Ok(text)
+                if (text == null) Reply.None("the clipboard is empty") else Reply.Ok(text)
             }
             "set" -> {
                 val text = args.drop(1).joinToString(" ")
@@ -234,7 +234,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
         val path = args.getOrNull(0)
         if (path == null || Purr.splitPath(path)?.isEmpty() == true)
             return Reply.Ok(Json.enc(prefs.folders.keys.map { mapOf("name" to it, "dir" to true) }))
-        val e = folders.find(path) ?: return Reply.None("gibt es nicht: $path (freigegeben: ${prefs.folders.keys.joinToString().ifEmpty { "nichts" }})")
+        val e = folders.find(path) ?: return Reply.None("no such path: $path (shared: ${prefs.folders.keys.joinToString().ifEmpty { "nothing" }})")
         val list = if (e.dir) folders.children(e) else listOf(e)
         return Reply.Ok(Json.enc(list.map {
             mapOf("name" to it.name, "dir" to it.dir, "size" to if (it.dir) null else it.size,
@@ -243,20 +243,20 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
     }
 
     private fun get(args: List<String>, outDir: File): Reply {
-        if (args.isEmpty()) return Reply.Usage("usage: purr get <ordner/pfad>... <ziel>")
+        if (args.isEmpty()) return Reply.Usage("usage: purr get <folder/path>... <dest>")
         outDir.mkdirs()
         for (p in args) {
-            val e = folders.find(p) ?: return Reply.None("gibt es nicht: $p")
+            val e = folders.find(p) ?: return Reply.None("no such path: $p")
             folders.copyOut(e, File(outDir, PurrFolders.safe(e.name)))
         }
         return Reply.Ok()
     }
 
     private fun put(args: List<String>, inDir: File): Reply {
-        val dest = args.getOrNull(0) ?: return Reply.Usage("usage: purr put <datei>... <ordner[/pfad]>")
-        val parts = Purr.splitPath(dest) ?: return Reply.Usage("purr put: \"..\" geht nicht im ziel")
-        if (parts.isEmpty() || parts[0] !in prefs.folders) return Reply.None("kein freigegebener ordner: ${parts.firstOrNull() ?: dest} (freigegeben: ${prefs.folders.keys.joinToString().ifEmpty { "nichts" }})")
-        val (target, path) = folders.ensureDir(dest) ?: return Reply.Error("ziel ist kein ordner: $dest")
+        val dest = args.getOrNull(0) ?: return Reply.Usage("usage: purr put <file>... <folder[/path]>")
+        val parts = Purr.splitPath(dest) ?: return Reply.Usage("purr put: \"..\" is not allowed in the destination")
+        if (parts.isEmpty() || parts[0] !in prefs.folders) return Reply.None("not a shared folder: ${parts.firstOrNull() ?: dest} (shared: ${prefs.folders.keys.joinToString().ifEmpty { "nothing" }})")
+        val (target, path) = folders.ensureDir(dest) ?: return Reply.Error("destination is not a folder: $dest")
         val written = inDir.listFiles().orEmpty().sortedBy { it.name }.flatMap { folders.copyIn(it, target) }
         return Reply.Ok(written.joinToString("\n") { "$path/$it" })
     }
@@ -274,14 +274,14 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
 
     @Suppress("MissingPermission")
     private suspend fun location(): Reply {
-        val lm = ctx.getSystemService(LocationManager::class.java) ?: return Reply.None("kein standortdienst")
-        if (!lm.isLocationEnabled) return Reply.None("standort ist am handy aus")
+        val lm = ctx.getSystemService(LocationManager::class.java) ?: return Reply.None("no location service")
+        if (!lm.isLocationEnabled) return Reply.None("location is off on the phone")
         val providers = Purr.locationProviders(Build.VERSION.SDK_INT).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
-        if (providers.isEmpty()) return Reply.None("nur gps ist an, der ungefähre standort braucht aber den netzwerk-standort (android: standort → genauigkeit)")
+        if (providers.isEmpty()) return Reply.None("only gps is on, but the approximate location needs network location (android: location → accuracy)")
         val last = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
         val fresh = last?.takeIf { System.currentTimeMillis() - it.time < 2 * 60_000 }
         val loc = fresh ?: withTimeoutOrNull(20_000) { current(lm, providers.first()) } ?: last
-            ?: return Reply.None("noch kein standort")
+            ?: return Reply.None("no location yet")
         return Reply.Ok(Json.enc(mapOf(
             "lat" to loc.latitude, "lon" to loc.longitude,
             "accuracy" to if (loc.hasAccuracy()) loc.accuracy.toDouble() else null,
@@ -328,7 +328,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
     }
 
     private suspend fun steps(): Reply {
-        val v = read(Sensor.TYPE_STEP_COUNTER, 5000)?.firstOrNull() ?: return Reply.None("kein schrittzähler (oder er antwortet nicht)")
+        val v = read(Sensor.TYPE_STEP_COUNTER, 5000)?.firstOrNull() ?: return Reply.None("no step counter (or it does not answer)")
         val (base, since) = prefs.stepsBase(LocalDate.now().toString(), v)
         return Reply.Ok(Json.enc(mapOf("today" to (v - base).toLong(), "since" to since, "sinceBoot" to v.toLong())))
     }
@@ -350,7 +350,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
     // ---------- kalender, kontakte ----------
 
     private fun calendar(args: List<String>): Reply {
-        val days = (args.getOrNull(0) ?: "7").toIntOrNull()?.takeIf { it in 1..366 } ?: return Reply.Usage("usage: purr calendar [tage 1-366]")
+        val days = (args.getOrNull(0) ?: "7").toIntOrNull()?.takeIf { it in 1..366 } ?: return Reply.Usage("usage: purr calendar [days 1-366]")
         val now = System.currentTimeMillis()
         val uri = CalendarContract.Instances.CONTENT_URI.buildUpon().also {
             android.content.ContentUris.appendId(it, now)
@@ -403,8 +403,8 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
                     ContactsContract.CommonDataKinds.Email.ADDRESS, id),
             )
         }
-        return if (list.isEmpty() && q.isNotEmpty()) Reply.None("kein kontakt zu \"$q\"") else Reply.Ok(Json.enc(list),
-            if (people.size > MAX_CONTACTS) "nur die ersten $MAX_CONTACTS, es gibt mehr: purr contacts <suche>" else "")
+        return if (list.isEmpty() && q.isNotEmpty()) Reply.None("no contact for \"$q\"") else Reply.Ok(Json.enc(list),
+            if (people.size > MAX_CONTACTS) "only the first $MAX_CONTACTS, there are more: purr contacts <search>" else "")
     }
 
     private suspend fun <T> onMain(block: () -> T): T = withContext(Dispatchers.Main) { block() }

@@ -86,8 +86,8 @@ class FilesActivity : ComponentActivity() {
             add(Place("linux", "~ (${app.proot.home})", LocalNode(File(root, app.proot.home.removePrefix("/")), root)))
         }
         val all = app.handy.allFilesGranted()
-        add(Place("handy", if (all) "ganzer speicher" else "nur was linux dort angelegt hat (mehr: einstellungen → handy-dateien)", LocalNode(File(Proot.SDCARD))))
-        for (name in app.purrPrefs.folders.keys) folders.root(name)?.let { add(Place(name, "freigegebener ordner", SafNode(contentResolver, folders, it))) }
+        add(Place("phone", if (all) "whole storage" else "only what linux created there (more: settings → phone files)", LocalNode(File(Proot.SDCARD))))
+        for (name in app.purrPrefs.folders.keys) folders.root(name)?.let { add(Place(name, "shared folder", SafNode(contentResolver, folders, it))) }
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -98,7 +98,7 @@ class FilesActivity : ComponentActivity() {
         busy = label
         marked = emptySet()
         app.scope.launch(Dispatchers.IO) {
-            val msg = try { block() } catch (e: Exception) { "ging nicht: ${e.message ?: e.javaClass.simpleName}" }
+            val msg = try { block() } catch (e: Exception) { "failed: ${e.message ?: e.javaClass.simpleName}" }
             withContext(Dispatchers.Main) { busy = null; tick++; msg?.let(::toast) }
         }
     }
@@ -115,7 +115,7 @@ class FilesActivity : ComponentActivity() {
         BackHandler(path.isNotEmpty() || prompt != null || marked.isNotEmpty()) { up() }
         Column(Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
             val here = path.lastOrNull()
-            Text(if (here == null) "dateien" else (listOf(placeTitle) + path.drop(1).map { it.name }).joinToString("/"),
+            Text(if (here == null) "files" else (listOf(placeTitle) + path.drop(1).map { it.name }).joinToString("/"),
                 color = Palette.lilac, fontFamily = Mono, fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(vertical = 12.dp))
             Box(Modifier.weight(1f)) { if (here == null) Places() else Listing(here) }
@@ -149,7 +149,7 @@ class FilesActivity : ComponentActivity() {
             loaded = here
         }
         if (loaded === here && shown.isEmpty()) {
-            Text(problem ?: "leer", color = if (problem != null) Palette.hotPink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+            Text(problem ?: "empty", color = if (problem != null) Palette.hotPink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
             return
         }
         LazyColumn(Modifier.fillMaxSize()) { items(shown, key = { it.name }) { n ->
@@ -180,29 +180,29 @@ class FilesActivity : ComponentActivity() {
         Column(Modifier.padding(vertical = 10.dp)) {
             when {
                 b != null -> Text(b, color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                here == null -> if (c != null) Text("${c.nodes.size} gemerkt: ziel öffnen, dann einfügen", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                here == null -> if (c != null) Text("${c.nodes.size} picked: open the target, then paste", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
                 p is Prompt.Delete -> {
-                    val what = if (p.nodes.size == 1) "\"${p.nodes[0].name}\"" else "${p.nodes.size} einträge"
-                    Text("$what endgültig löschen?" + (if (p.nodes.any { it.dir && !it.link }) " ordner samt inhalt." else ""),
+                    val what = if (p.nodes.size == 1) "\"${p.nodes[0].name}\"" else "${p.nodes.size} items"
+                    Text("delete $what for good?" + (if (p.nodes.any { it.dir && !it.link }) " folders with everything in them." else ""),
                         color = Palette.hotPink, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
                     Buttons {
-                        OutlineButton("löschen", Palette.hotPink) { prompt = null; work("lösche …") { p.nodes.forEach { it.delete() }; null } }
-                        OutlineButton("abbrechen", Palette.dim) { prompt = null }
+                        OutlineButton("delete", Palette.hotPink) { prompt = null; work("deleting …") { p.nodes.forEach { it.delete() }; null } }
+                        OutlineButton("cancel", Palette.dim) { prompt = null }
                     }
                 }
                 p != null -> NamePrompt(here, p)
                 picked.isNotEmpty() -> Buttons {
-                    OutlineButton("kopieren") { clip = Clip(picked, false); marked = emptySet() }
-                    OutlineButton("ausschneiden") { clip = Clip(picked, true); marked = emptySet() }
-                    if (picked.size == 1) OutlineButton("umbenennen", Palette.lilac) { prompt = Prompt.Rename(picked[0]) }
-                    if (picked.none { it.dir }) OutlineButton("teilen", Palette.lilac) { share(picked) }
-                    OutlineButton("löschen", Palette.hotPink) { prompt = Prompt.Delete(picked) }
+                    OutlineButton("copy") { clip = Clip(picked, false); marked = emptySet() }
+                    OutlineButton("cut") { clip = Clip(picked, true); marked = emptySet() }
+                    if (picked.size == 1) OutlineButton("rename", Palette.lilac) { prompt = Prompt.Rename(picked[0]) }
+                    if (picked.none { it.dir }) OutlineButton("share", Palette.lilac) { share(picked) }
+                    OutlineButton("delete", Palette.hotPink) { prompt = Prompt.Delete(picked) }
                 }
                 c != null -> Buttons {
-                    OutlineButton(if (c.cut) "${c.nodes.size} hierher verschieben" else "${c.nodes.size} hier einfügen") { paste(c, here) }
-                    OutlineButton("abbrechen", Palette.dim) { clip = null }
+                    OutlineButton(if (c.cut) "move ${c.nodes.size} here" else "paste ${c.nodes.size} here") { paste(c, here) }
+                    OutlineButton("cancel", Palette.dim) { clip = null }
                 }
-                else -> Buttons { OutlineButton("neuer ordner", Palette.dim) { prompt = Prompt.NewFolder } }
+                else -> Buttons { OutlineButton("new folder", Palette.dim) { prompt = Prompt.NewFolder } }
             }
         }
     }
@@ -217,8 +217,8 @@ class FilesActivity : ComponentActivity() {
         var text by remember(p) { mutableStateOf(TextFieldValue(start, TextRange(0, start.lastIndexOf('.').takeIf { it > 0 } ?: start.length))) }
         val focus = remember { FocusRequester() }
         LaunchedEffect(p) { focus.requestFocus() }
-        val problem = FileOps.nameProblem(text.text) ?: if (text.text != start && shown.any { it.name == text.text }) "gibt es schon" else null
-        Text(if (p is Prompt.Rename) "umbenennen" else "neuer ordner", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp)
+        val problem = FileOps.nameProblem(text.text) ?: if (text.text != start && shown.any { it.name == text.text }) "already exists" else null
+        Text(if (p is Prompt.Rename) "rename" else "new folder", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp)
         BasicTextField(text, { text = it }, singleLine = true, cursorBrush = SolidColor(Palette.pink),
             textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 16.sp),
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(10.dp).focusRequester(focus))
@@ -230,16 +230,16 @@ class FilesActivity : ComponentActivity() {
                 prompt = null
                 if (name != start) work("…") { if (p is Prompt.Rename) p.node.rename(name) else here.mkdir(name); null }
             }
-            OutlineButton("abbrechen", Palette.dim) { prompt = null }
+            OutlineButton("cancel", Palette.dim) { prompt = null }
         }
     }
 
     private fun paste(c: Clip, into: Node) {
         clip = null
-        work("kopiere …") {
+        work("copying …") {
             var sum = FileOps.Copied(0, 0)
-            for (n in c.nodes) sum += (if (c.cut) FileOps::move else FileOps::copy)(n, into) { f -> busy = "kopiere $f" }
-            if (sum.skipped > 0) "${sum.skipped} link(s) ausgelassen" else null
+            for (n in c.nodes) sum += (if (c.cut) FileOps::move else FileOps::copy)(n, into) { f -> busy = "copying $f" }
+            if (sum.skipped > 0) "${sum.skipped} link(s) skipped" else null
         }
     }
 
@@ -249,7 +249,7 @@ class FilesActivity : ComponentActivity() {
         val f = (n as LocalNode).target
         val authority = "$packageName.purr"
         return runCatching { FileProvider.getUriForFile(this, authority, f) }.getOrElse {
-            val copy = FileNames.unique(app.purr.sharedDir("dateien"), n.name)
+            val copy = FileNames.unique(app.purr.sharedDir("files"), n.name)
             f.copyTo(copy)
             FileProvider.getUriForFile(this, authority, copy)
         }
@@ -258,7 +258,7 @@ class FilesActivity : ComponentActivity() {
     private fun withUris(nodes: List<Node>, go: (List<Uri>) -> Unit) {
         app.scope.launch(Dispatchers.IO) {
             val r = runCatching { nodes.map(::uriOf) }
-            withContext(Dispatchers.Main) { r.onSuccess(go).onFailure { toast("ging nicht: ${it.message}") } }
+            withContext(Dispatchers.Main) { r.onSuccess(go).onFailure { toast("failed: ${it.message}") } }
         }
     }
 
@@ -267,7 +267,7 @@ class FilesActivity : ComponentActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
-        } catch (_: ActivityNotFoundException) { toast("keine app für ${n.name}") }
+        } catch (_: ActivityNotFoundException) { toast("no app for ${n.name}") }
     }
 
     /** Skripte und Konfigs haben oft keine bekannte Endung. */
@@ -279,7 +279,7 @@ class FilesActivity : ComponentActivity() {
         val send = if (uris.size == 1) Intent(Intent.ACTION_SEND).putExtra(Intent.EXTRA_STREAM, uris[0])
         else Intent(Intent.ACTION_SEND_MULTIPLE).putParcelableArrayListExtra(Intent.EXTRA_STREAM, ArrayList(uris))
         send.type = nodes.map { PurrFolders.mimeOf(it.name) }.distinct().singleOrNull() ?: "*/*"
-        send.clipData = ClipData.newUri(contentResolver, "dateien", uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
+        send.clipData = ClipData.newUri(contentResolver, "files", uris[0]).apply { uris.drop(1).forEach { addItem(ClipData.Item(it)) } }
         send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         marked = emptySet()
         startActivity(Intent.createChooser(send, null))

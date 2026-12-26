@@ -2,11 +2,11 @@ package art.faeartz.kittylauncher.welcome
 
 /** Die Schritte der Begrüßung, in dieser Reihenfolge. Jeder lässt sich überspringen. */
 enum class WelcomeStep(val title: String) {
-    Hello("hallo"),
-    Launcher("standard-launcher"),
-    Look("aussehen"),
+    Hello("hello"),
+    Launcher("default launcher"),
+    Look("look"),
     Agent("agent"),
-    Permissions("berechtigungen"),
+    Permissions("permissions"),
     Linux("linux"),
     ;
 

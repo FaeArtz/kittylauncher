@@ -8,7 +8,7 @@ import org.junit.Test
 class WelcomeStepsTest {
     @Test fun reihenfolge() {
         assertEquals(
-            listOf("hallo", "standard-launcher", "aussehen", "agent", "berechtigungen", "linux"),
+            listOf("hello", "default launcher", "look", "agent", "permissions", "linux"),
             WelcomeStep.entries.map { it.title },
         )
         assertNull(WelcomeStep.Hello.previous)

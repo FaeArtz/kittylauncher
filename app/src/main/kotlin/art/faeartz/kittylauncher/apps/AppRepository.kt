@@ -38,10 +38,15 @@ class AppRepository(private val context: Context) {
         } else {
             @Suppress("DEPRECATION") pm.queryIntentActivities(intent, 0)
         }
+        val roles = HashMap<String, Group>()
+        for ((category, group) in AndroidGroups.ROLES) {
+            val i = Intent(Intent.ACTION_MAIN).addCategory(category)
+            @Suppress("DEPRECATION") runCatching { pm.queryIntentActivities(i, 0) }.getOrNull()?.forEach { roles.putIfAbsent(it.activityInfo.packageName, group) }
+        }
         return found.filter { it.activityInfo.packageName != context.packageName }.map {
             LaunchItem.AndroidApp(
                 it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name,
-                Group.ofAndroid(it.activityInfo.applicationInfo.category),
+                AndroidGroups.of(it.activityInfo.packageName, it.activityInfo.applicationInfo.category, roles[it.activityInfo.packageName]),
             )
         }
     }
@@ -161,9 +166,9 @@ class AppRepository(private val context: Context) {
         // pacmans eigener Rückfrage im Terminal.
         if (!hasFonts()) {
             val name = art.faeartz.kittylauncher.agent.Shell.quote(entry.name)
-            from.startActivity(TerminalActivity.intent(from, null, "Schrift", rootCommand =
-                "echo \"→ \"$name\" braucht eine Schrift, im Arch ist noch keine.\"; " +
-                    "pacman -Syu --needed ttf-dejavu && echo \"→ fertig, tipp \"$name\" nochmal an\""))
+            from.startActivity(TerminalActivity.intent(from, null, "font", rootCommand =
+                "echo \"→ \"$name\" needs a font, there is none in Arch yet.\"; " +
+                    "pacman -Syu --needed ttf-dejavu && echo \"→ done, tap \"$name\" again\""))
             return
         }
         // Compositor muss laufen, bevor das Programm seinen Socket sucht
@@ -178,12 +183,12 @@ class AppRepository(private val context: Context) {
                     if (it.isNotBlank()) { tail.addLast(it); if (tail.size > 5) tail.removeFirst() }
                 }
                 val code = p.waitFor()
-                Log.i("kitty-app", "${entry.id} beendet: $code")
+                Log.i("kitty-app", "${entry.id} exited: $code")
                 // Sonst sieht man nur: nichts passiert
-                if (code != 0) toast("${entry.name} beendet sich (Exit $code)" + (tail.lastOrNull()?.let { ":\n${it.take(200)}" } ?: ""))
+                if (code != 0) toast("${entry.name} quit (exit $code)" + (tail.lastOrNull()?.let { ":\n${it.take(200)}" } ?: ""))
             }.onFailure {
-                Log.w("kitty-app", "${entry.id} startet nicht", it)
-                toast("${entry.name} startet nicht: ${it.message}")
+                Log.w("kitty-app", "${entry.id} does not start", it)
+                toast("${entry.name} does not start: ${it.message}")
             }
         }
     }
@@ -210,7 +215,7 @@ class AppRepository(private val context: Context) {
         }
         // Installieren als root vor der Benutzer-Shell (geht auch ohne sudo), starten als Benutzer
         val installed = agentInstalled(agent)
-        val rootPart = if (installed) null else "echo '→ installiere ${agent.label}…' && ${agent.install}"
+        val rootPart = if (installed) null else "echo '→ installing ${agent.label}…' && ${agent.install}"
         from.startActivity(TerminalActivity.intent(from, agent.runOrHint(prompt), agent.label, rootCommand = rootPart))
     }
 

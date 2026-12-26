@@ -57,7 +57,7 @@ class CatsActivity : ComponentActivity() {
 
     private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) cats.update { it.copy(remind = true) }
-        else Toast.makeText(this, "ohne die erlaubnis kann ich nicht erinnern", Toast.LENGTH_LONG).show()
+        else Toast.makeText(this, "i can't remind you without the permission", Toast.LENGTH_LONG).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,7 +105,7 @@ class CatsActivity : ComponentActivity() {
     @Composable
     private fun Overview(s: CatsState) {
         val now = rememberNow(key = s)
-        Title("katzen")
+        Title("cats")
         s.cats.forEachIndexed { i, c ->
             Row(Modifier.fillMaxWidth().clickable { open = c.id }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelCat(c.look, CatLogic.mood(s, c, now, zone), Modifier.size(80.dp, 64.dp), phase = i * 2)
@@ -116,22 +116,22 @@ class CatsActivity : ComponentActivity() {
                 }
             }
         }
-        OutlineButton("+ katze") {
+        OutlineButton("+ cat") {
             val id = UUID.randomUUID().toString()
-            cats.update { it.copy(cats = it.cats + Cat(id, "katze ${it.cats.size + 1}", CatLook.PRESETS[it.cats.size % CatLook.PRESETS.size])) }
+            cats.update { it.copy(cats = it.cats + Cat(id, "cat ${it.cats.size + 1}", CatLook.PRESETS[it.cats.size % CatLook.PRESETS.size])) }
             open = id
         }
 
-        Section("katzenklo")
+        Section("litter box")
         PlanEditor(s.litter) { p -> cats.update { it.copy(litter = p) } }
         if (s.litter.mode != Mode.OFF) {
-            Hint(s.last(Care.LITTER, null)?.let { "zuletzt ${CatLogic.ago(it.at, now)}" } ?: "zählt ab dem ersten eintrag")
-            OutlineButton("klo sauber") { cats.log(Care.LITTER, listOf(null)) }
+            Hint(s.last(Care.LITTER, null)?.let { "last ${CatLogic.ago(it.at, now)}" } ?: "counts from the first entry")
+            OutlineButton("litter cleaned") { cats.log(Care.LITTER, listOf(null)) }
             History(s.entries.filter { it.kind == Care.LITTER })
         }
 
-        Section("erinnerungen")
-        Check(s.remind, "erinnern, wenn etwas dran ist") {
+        Section("reminders")
+        Check(s.remind, "remind me when something is due") {
             when {
                 s.remind -> cats.update { it.copy(remind = false) }
                 Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
@@ -140,14 +140,14 @@ class CatsActivity : ComponentActivity() {
             }
         }
         if (s.remind) {
-            Hint("ruhezeit: was nachts dran wäre, kommt danach.")
+            Hint("quiet hours: whatever is due at night comes afterwards.")
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("von ${CatLogic.clock(s.quietFrom)}", Palette.lilac) { pickTime(s.quietFrom) { m -> cats.update { it.copy(quietFrom = m) } } }
-                OutlineButton("bis ${CatLogic.clock(s.quietTo)}", Palette.lilac) { pickTime(s.quietTo) { m -> cats.update { it.copy(quietTo = m) } } }
+                OutlineButton("from ${CatLogic.clock(s.quietFrom)}", Palette.lilac) { pickTime(s.quietFrom) { m -> cats.update { it.copy(quietFrom = m) } } }
+                OutlineButton("to ${CatLogic.clock(s.quietTo)}", Palette.lilac) { pickTime(s.quietTo) { m -> cats.update { it.copy(quietTo = m) } } }
             }
         }
 
-        Section("teilen")
+        Section("share")
         Sharing()
     }
 
@@ -159,26 +159,26 @@ class CatsActivity : ComponentActivity() {
         val a = st.account
         if (a == null) {
             var server by remember { mutableStateOf("") }
-            Hint("beide handys zeigen denselben stand und wer gefüttert hat. dafür legt kittylauncher eine datei in eurer nextcloud an. erinnerungen stellt jedes handy selbst ein.")
+            Hint("both phones show the same cats and who fed them. kittylauncher keeps a file in your nextcloud for that. reminders are set on each phone.")
             if (st.waiting) {
-                Hint("im browser anmelden und zugriff erlauben, dann hierher zurück.")
-                OutlineButton("abbrechen", Palette.dim) { share.cancelLogin() }
+                Hint("log in and allow access in the browser, then come back here.")
+                OutlineButton("cancel", Palette.dim) { share.cancelLogin() }
             } else {
-                Input(server, "cloud.beispiel.de", KeyboardType.Uri) { server = it }
-                OutlineButton("mit nextcloud verbinden") {
+                Input(server, "cloud.example.com", KeyboardType.Uri) { server = it }
+                OutlineButton("connect to nextcloud") {
                     share.login(server) { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                        .onFailure { Toast.makeText(this, "kein browser gefunden", Toast.LENGTH_LONG).show() } }
+                        .onFailure { Toast.makeText(this, "no browser found", Toast.LENGTH_LONG).show() } }
                 }
             }
         } else {
-            Hint("verbunden als ${a.name}, datei: ${CatShare.FILE}")
+            Hint("connected as ${a.name}, file: ${CatShare.FILE}")
             var who by remember { mutableStateOf("") }
-            Hint("wer mitmacht, braucht ein konto auf derselben nextcloud. erst hier freigeben, dann das andere handy verbinden.")
-            Input(who, "nutzername", KeyboardType.Text) { who = it }
+            Hint("the other person needs an account on the same nextcloud. share here first, then connect the other phone.")
+            Input(who, "username", KeyboardType.Text) { who = it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (who.isNotBlank()) OutlineButton("für ${who.trim()} freigeben") { share.shareWith(who.trim()) }
-                OutlineButton("jetzt abgleichen", Palette.lilac) { share.now() }
-                OutlineButton("trennen", Palette.dim) { share.disconnect() }
+                if (who.isNotBlank()) OutlineButton("share with ${who.trim()}") { share.shareWith(who.trim()) }
+                OutlineButton("sync now", Palette.lilac) { share.now() }
+                OutlineButton("disconnect", Palette.dim) { share.disconnect() }
             }
         }
         st.message?.let { Hint(it) }
@@ -209,54 +209,54 @@ class CatsActivity : ComponentActivity() {
             if (name.isNotBlank()) edit { it.copy(name = name.trim()) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineButton("gefüttert") { cats.log(Care.FOOD, listOf(cat.id)) }
-            OutlineButton("medikament", Palette.cyan) { cats.log(Care.MEDS, listOf(cat.id)) }
-            OutlineButton("wiegen", Palette.lilac) { weighing = true }
-            OutlineButton("tierarzt", Palette.lilac) { cats.log(Care.VET, listOf(cat.id)) }
-            OutlineButton("aussehen", Palette.lilac) { painting = true }
+            OutlineButton("fed") { cats.log(Care.FOOD, listOf(cat.id)) }
+            OutlineButton("medication", Palette.cyan) { cats.log(Care.MEDS, listOf(cat.id)) }
+            OutlineButton("weigh", Palette.lilac) { weighing = true }
+            OutlineButton("vet", Palette.lilac) { cats.log(Care.VET, listOf(cat.id)) }
+            OutlineButton("look", Palette.lilac) { painting = true }
         }
 
-        Section("futter")
+        Section("food")
         PlanEditor(cat.food) { p -> edit { it.copy(food = p) } }
-        Section("medikament")
+        Section("medication")
         PlanEditor(cat.meds) { p -> edit { it.copy(meds = p) } }
-        if (cat.meds.mode == Mode.HOURS && s.last(Care.MEDS, cat.id) == null) Hint("zählt ab dem ersten eintrag")
+        if (cat.meds.mode == Mode.HOURS && s.last(Care.MEDS, cat.id) == null) Hint("counts from the first entry")
 
-        Section("tierarzt")
+        Section("vet")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineButton(cat.vetAt?.let { "termin ${CatLogic.date(it, zone)}" } ?: "termin eintragen", Palette.lilac) {
+            OutlineButton(cat.vetAt?.let { "visit ${CatLogic.date(it, zone)}" } ?: "add a visit", Palette.lilac) {
                 pickDateTime(cat.vetAt ?: (now + 24 * 3_600_000L)) { t -> edit { it.copy(vetAt = t) } }
             }
-            if (cat.vetAt != null) OutlineButton("termin löschen", Palette.dim) { edit { it.copy(vetAt = null) } }
+            if (cat.vetAt != null) OutlineButton("delete the visit", Palette.dim) { edit { it.copy(vetAt = null) } }
         }
-        Hint("erinnert am tag davor um 18 uhr, wenn erinnerungen an sind.")
+        Hint("reminds you at 18:00 the day before, if reminders are on.")
 
         val weights = s.entries.filter { it.kind == Care.WEIGHT && it.cat == cat.id && it.value != null }.sortedBy { it.at }
         if (weights.isNotEmpty()) {
-            Section("gewicht")
-            Label(kg(weights.last().value!!) + (weights.getOrNull(weights.size - 2)?.let { " (${"%+.2f".format(java.util.Locale.GERMAN, weights.last().value!! - it.value!!)})" } ?: ""), 16)
+            Section("weight")
+            Label(kg(weights.last().value!!) + (weights.getOrNull(weights.size - 2)?.let { " (${"%+.2f".format(java.util.Locale.ENGLISH, weights.last().value!! - it.value!!)})" } ?: ""), 16)
             if (weights.size > 1) WeightCurve(weights)
         }
 
-        Section("verlauf")
+        Section("history")
         History(s.entries.filter { it.cat == cat.id })
         Spacer(Modifier.height(12.dp))
-        OutlineButton("katze entfernen", Palette.dim) { removing = true }
+        OutlineButton("remove cat", Palette.dim) { removing = true }
 
         if (weighing) Ask({ weighing = false }) {
             var text by remember { mutableStateOf("") }
             val value = text.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it < 40 }
-            Label("${cat.name} wiegt (kg)")
+            Label("${cat.name} weighs (kg)")
             Field(text, "4,2", 20, KeyboardType.Decimal) { text = it }
-            OutlineButton("speichern", if (value != null) Palette.pink else Palette.dim) {
+            OutlineButton("save", if (value != null) Palette.pink else Palette.dim) {
                 if (value != null) { cats.log(Care.WEIGHT, listOf(cat.id), value); weighing = false }
             }
         }
         if (removing) Ask({ removing = false }) {
-            Label("${cat.name} samt verlauf entfernen?")
+            Label("remove ${cat.name} and all entries?")
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("entfernen", Palette.hotPink) { open = null; cats.update { it.without(cat.id) } }
-                OutlineButton("abbrechen", Palette.dim) { removing = false }
+                OutlineButton("remove", Palette.hotPink) { open = null; cats.update { it.without(cat.id) } }
+                OutlineButton("cancel", Palette.dim) { removing = false }
             }
         }
     }
@@ -284,7 +284,7 @@ class CatsActivity : ComponentActivity() {
         var limit by remember { mutableIntStateOf(8) }
         var picked by remember { mutableStateOf<Entry?>(null) }
         val sorted = entries.sortedByDescending { it.at }
-        if (sorted.isEmpty()) Hint("noch nichts eingetragen")
+        if (sorted.isEmpty()) Hint("nothing here yet")
         Column {
             sorted.take(limit).forEach { e ->
                 Row(Modifier.fillMaxWidth().clickable { picked = e }.padding(vertical = 8.dp)) {
@@ -293,19 +293,19 @@ class CatsActivity : ComponentActivity() {
                 }
             }
         }
-        if (sorted.size > limit) OutlineButton("mehr", Palette.dim) { limit += 30 }
+        if (sorted.size > limit) OutlineButton("more", Palette.dim) { limit += 30 }
         picked?.let { e ->
             Ask({ picked = null }) {
                 Label("${e.kind.done}, ${CatLogic.date(e.at, zone)}")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineButton("zeit ändern", Palette.lilac) {
+                    OutlineButton("change time", Palette.lilac) {
                         picked = null
                         pickDateTime(e.at) { t ->
                             val at = minOf(t, System.currentTimeMillis())
                             cats.update { s -> s.copy(entries = s.entries.map { if (it.id == e.id) it.copy(at = at) else it }) }
                         }
                     }
-                    OutlineButton("löschen", Palette.hotPink) { picked = null; cats.remove(listOf(e.id)) }
+                    OutlineButton("delete", Palette.hotPink) { picked = null; cats.remove(listOf(e.id)) }
                 }
             }
         }
@@ -323,7 +323,7 @@ class CatsActivity : ComponentActivity() {
             Mode.OFF -> {}
             Mode.HOURS -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 OutlineButton("−", Palette.lilac) { onChange(plan.copy(hours = (plan.hours - 1).coerceAtLeast(1))) }
-                Label("${plan.hours} std")
+                Label("${plan.hours} h")
                 OutlineButton("+", Palette.lilac) { onChange(plan.copy(hours = (plan.hours + 1).coerceAtMost(24 * 30))) }
             }
             Mode.TIMES -> {
@@ -331,7 +331,7 @@ class CatsActivity : ComponentActivity() {
                     plan.times.forEach { t ->
                         OutlineButton("${CatLogic.clock(t)} ×", Palette.lilac) { if (plan.times.size > 1) onChange(plan.copy(times = plan.times - t)) }
                     }
-                    if (plan.times.size < 8) OutlineButton("+ zeit") { pickTime(12 * 60) { m -> onChange(plan.copy(times = (plan.times + m).distinct().sorted())) } }
+                    if (plan.times.size < 8) OutlineButton("+ time") { pickTime(12 * 60) { m -> onChange(plan.copy(times = (plan.times + m).distinct().sorted())) } }
                 }
             }
         }
@@ -350,7 +350,7 @@ class CatsActivity : ComponentActivity() {
         }, z.year, z.monthValue - 1, z.dayOfMonth).show()
     }
 
-    private fun kg(v: Double) = "%.2f kg".format(java.util.Locale.GERMAN, v)
+    private fun kg(v: Double) = "%.2f kg".format(java.util.Locale.ENGLISH, v)
 
     companion object {
         private const val CAT = "cat"

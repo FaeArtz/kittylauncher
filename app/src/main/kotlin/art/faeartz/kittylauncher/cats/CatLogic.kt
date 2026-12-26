@@ -87,32 +87,33 @@ object CatLogic {
         return next to fresh.map { it.id }
     }
 
-    /** "gerade", "12 min", "5 std", "3 tage". */
+    /** "just now", "12 min", "5 h", "3 days". */
     fun span(ms: Long): String {
         val min = ms / 60_000
         return when {
-            min < 1 -> "gerade"
+            min < 1 -> "just now"
             min < 60 -> "$min min"
-            min < 48 * 60 -> "${min / 60} std"
-            else -> "${min / (24 * 60)} tage"
+            min < 48 * 60 -> "${min / 60} h"
+            else -> "${min / (24 * 60)} days"
         }
     }
 
-    fun ago(at: Long, now: Long): String = span(now - at).let { if (it == "gerade") it else "vor $it".replace("tage", "tagen") }
+    fun ago(at: Long, now: Long): String = span(now - at).let { if (it == "just now") it else "$it ago" }
 
     /** Zweite Zeile unter der Katze. */
     fun foodLine(s: CatsState, cat: Cat, now: Long, zone: ZoneId): String {
         val last = s.last(Care.FOOD, cat.id)?.at
         val due = foodDue(s, cat, now, zone)
         return when {
-            cat.food.mode == Mode.TIMES && due != null -> if (now >= due) "seit ${clock(due, zone)}" else "ok bis ${clock(due, zone)}".takeIf { last != null } ?: "um ${clock(due, zone)}"
-            last == null -> "noch nie"
+            cat.food.mode == Mode.TIMES && due != null -> if (now >= due) "since ${clock(due, zone)}" else "ok until ${clock(due, zone)}".takeIf { last != null } ?: "at ${clock(due, zone)}"
+            last == null -> "never yet"
             else -> ago(last, now)
         }
     }
 
     fun clock(t: Long, zone: ZoneId): String = Instant.ofEpochMilli(t).atZone(zone).let { "%02d:%02d".format(it.hour, it.minute) }
-    /** "28.12. 10:30". */
-    fun date(t: Long, zone: ZoneId): String = Instant.ofEpochMilli(t).atZone(zone).let { "%02d.%02d. %02d:%02d".format(it.dayOfMonth, it.monthValue, it.hour, it.minute) }
+    /** "28 Dec 10:30". */
+    fun date(t: Long, zone: ZoneId): String = Instant.ofEpochMilli(t).atZone(zone).format(DATE)
+    private val DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
     fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
 }

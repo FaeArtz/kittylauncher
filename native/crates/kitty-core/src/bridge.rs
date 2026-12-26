@@ -46,7 +46,7 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_extractRootfs<'l>(
 ) -> jstring {
     let (tarball, dest): (String, String) = match (env.get_string(&tarball), env.get_string(&dest)) {
         (Ok(t), Ok(d)) => (t.into(), d.into()),
-        _ => return jstr(&mut env, "ungültige Pfade"),
+        _ => return jstr(&mut env, "invalid paths"),
     };
     let result = {
         let env = &mut env;
@@ -186,7 +186,7 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_verifyImage<'l>(
 ) -> jstring {
     let (sig, image): (String, String) = match (env.get_string(&signature), env.get_string(&image)) {
         (Ok(s), Ok(i)) => (s.into(), i.into()),
-        _ => return jstr(&mut env, "ungültige Pfade"),
+        _ => return jstr(&mut env, "invalid paths"),
     };
     let result = {
         let env = &mut env;
@@ -195,7 +195,7 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_verifyImage<'l>(
                 .and_then(|v| v.z())
                 .unwrap_or(false)
         };
-        std::fs::read(&sig).map_err(|e| format!("Signatur: {e}")).and_then(|sig| {
+        std::fs::read(&sig).map_err(|e| format!("signature: {e}")).and_then(|sig| {
             let file = std::fs::File::open(&image).map_err(|e| format!("Image: {e}"))?;
             let counted = crate::verify::Counted::new(std::io::BufReader::with_capacity(1 << 20, file), cb);
             crate::verify::verify_image(&sig, counted)

@@ -1,13 +1,13 @@
 #!/bin/bash
-# purr: das Handy für Linux, Skripte und Agents. Von kittylauncher verwaltet (wird bei jedem Start neu
-# geschrieben). Legt eine Anfrage in $XDG_RUNTIME_DIR/purr und wartet auf die Antwort der App
-# (purr/PurrBridge.kt). Dateien gehen über <id>.in/ und <id>.out/, die App sieht keine Linux-Pfade.
+# purr: your phone for Linux, scripts and agents. Managed by kittylauncher (rewritten on every start).
+# Puts a request into $XDG_RUNTIME_DIR/purr and waits for the app to answer (purr/PurrBridge.kt).
+# Files go through <id>.in/ and <id>.out/, the app never sees Linux paths.
 set -u
 inbox="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}/purr"
 
 die() { echo "purr: $2" >&2; exit "$1"; }
 
-[ -d "$inbox" ] || die 4 "kittylauncher antwortet nicht (kein $inbox)"
+[ -d "$inbox" ] || die 4 "kittylauncher does not answer (no $inbox)"
 [ $# -gt 0 ] || set -- help
 
 id="$$-$RANDOM-$(date +%s%N)"
@@ -15,13 +15,13 @@ req="$inbox/$id"
 cleanup() { rm -rf "$req.req" "$req.ack" "$req.done" "$req.in" "$req.out" "$inbox/.$id.tmp"; }
 trap cleanup EXIT
 
-# Dateien für die App bereitlegen (put/share/open). Gibt die Namen im Austauschordner aus.
+# Lay out files for the app (put/share/open).
 stage() {
   mkdir -p "$req.in"
   local f
   for f in "$@"; do
-    [ -e "$f" ] || die 2 "gibt es nicht: $f"
-    cp -rL -- "$f" "$req.in/" || die 5 "kopieren ging nicht: $f"
+    [ -e "$f" ] || die 2 "no such file: $f"
+    cp -rL -- "$f" "$req.in/" || die 5 "copying failed: $f"
   done
 }
 
@@ -30,20 +30,20 @@ args=()
 wait=90
 case "$cmd" in
   put)
-    [ $# -ge 2 ] || die 2 "usage: purr put <datei>... <ordner[/pfad]>"
+    [ $# -ge 2 ] || die 2 "usage: purr put <file>... <folder[/path]>"
     dest=${!#}
     stage "${@:1:$#-1}"
     args=("$dest")
     wait=3600 ;;
   share)
-    [ $# -ge 1 ] || die 2 "usage: purr share <datei>..."
+    [ $# -ge 1 ] || die 2 "usage: purr share <file>..."
     stage "$@"
     wait=60 ;;
   open)
-    [ $# -eq 1 ] || die 2 "usage: purr open <url|datei>"
+    [ $# -eq 1 ] || die 2 "usage: purr open <url|file>"
     if [ -e "$1" ]; then stage "$1"; args=("file"); else args=("url" "$1"); fi ;;
   get)
-    [ $# -ge 2 ] || die 2 "usage: purr get <ordner/pfad>... <ziel>"
+    [ $# -ge 2 ] || die 2 "usage: purr get <folder/path>... <dest>"
     dest=${!#}
     args=("${@:1:$#-1}")
     wait=3600 ;;
@@ -56,16 +56,16 @@ case "$cmd" in
     args=("$@") ;;
 esac
 
-printf '%s\0' "$cmd" "${args[@]}" > "$inbox/.$id.tmp" || die 5 "anfrage schreiben ging nicht"
+printf '%s\0' "$cmd" "${args[@]}" > "$inbox/.$id.tmp" || die 5 "could not write the request"
 mv "$inbox/.$id.tmp" "$req.req"
 
-# Die App meldet sich sofort mit .ack; sonst läuft sie nicht (oder ist zu alt für purr).
+# The app answers with .ack right away, otherwise it is not running (or too old for purr).
 for _ in $(seq 60); do [ -e "$req.ack" ] || [ -e "$req.done" ] && break; sleep 0.05; done
-[ -e "$req.ack" ] || [ -e "$req.done" ] || die 4 "kittylauncher antwortet nicht"
+[ -e "$req.ack" ] || [ -e "$req.done" ] || die 4 "kittylauncher does not answer"
 
 end=$((SECONDS + wait))
 until [ -e "$req.done" ]; do
-  [ $SECONDS -lt $end ] || die 4 "keine antwort nach ${wait}s"
+  [ $SECONDS -lt $end ] || die 4 "no answer after ${wait}s"
   sleep 0.05
 done
 
@@ -78,27 +78,27 @@ case "$status" in
   usage) echo "$body" >&2; exit 2 ;;
   denied) echo "purr: $body" >&2; exit 3 ;;
   later) echo "purr: $body" >&2; exit 6 ;;
-  *) echo "purr: ${body:-unbekannter fehler}" >&2; exit 5 ;;
+  *) echo "purr: ${body:-unknown error}" >&2; exit 5 ;;
 esac
 
-# Vom Handy geholte Dateien an ihr Ziel, wie cp -r: mehrere nur in einen Ordner.
+# Move files fetched from the phone to their destination, like cp -r: several only into a folder.
 deliver() {
   local dest=$1 asdir=${2-} n
   n=$(find "$req.out" -mindepth 1 -maxdepth 1 | wc -l)
   [ "$n" -gt 0 ] || { [ -n "$body" ] && echo "$body"; exit 1; }
   if [ -n "$asdir" ] || [ "$n" -gt 1 ] || [ -d "$dest" ] || [[ "$dest" == */ ]]; then
-    mkdir -p "$dest" || die 5 "ziel anlegen ging nicht: $dest"
-    cp -r -- "$req.out"/. "$dest"/ || die 5 "kopieren nach $dest ging nicht"
+    mkdir -p "$dest" || die 5 "could not create destination: $dest"
+    cp -r -- "$req.out"/. "$dest"/ || die 5 "copying to $dest failed"
     (cd "$req.out" && for f in *; do printf '%s\n' "${dest%/}/$f"; done)
   else
-    cp -r -- "$req.out"/* "$dest" || die 5 "kopieren nach $dest ging nicht"
+    cp -r -- "$req.out"/* "$dest" || die 5 "copying to $dest failed"
     printf '%s\n' "$dest"
   fi
 }
 
 case "$cmd" in
   get) deliver "$dest" ;;
-  # pick: das Ziel ist immer ein Ordner (Standard ~/Downloads)
+  # pick: the destination is always a folder (default ~/Downloads)
   pick) deliver "$dest" dir ;;
   *) [ -n "$body" ] && printf '%s\n' "$body" ;;
 esac

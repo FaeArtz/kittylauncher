@@ -1,9 +1,9 @@
 #!/bin/bash
-# kitty-mirrors: misst die Arch-Linux-ARM-Mirrors und schreibt die besten in die Mirrorliste.
-# Behalten werden nur Mirrors mit dem neuesten Stand, die schnellsten zuerst, Geo-IP als Rückfall.
-#   kitty-mirrors          neu messen und schreiben
-#   kitty-mirrors --once   nur, wenn es noch nie lief (kittylauncher ruft das beim Terminalstart)
-#   kitty-mirrors --dry    nur messen und anzeigen
+# kitty-mirrors: measures the Arch Linux ARM mirrors and writes the best ones to the mirror list.
+# Only mirrors that are up to date are kept, fastest first, with Geo-IP as fallback.
+#   kitty-mirrors          measure again and write
+#   kitty-mirrors --once   only if it never ran before (kittylauncher calls this when a terminal starts)
+#   kitty-mirrors --dry    only measure and show
 set -u
 list=${KITTY_MIRRORLIST:-/etc/pacman.d/mirrorlist}
 marker=${KITTY_MIRROR_MARKER:-/var/lib/kittylauncher/mirrors-v1}
@@ -11,10 +11,10 @@ mode=${1:-}
 
 if [ "$mode" = "--once" ]; then
     [ -e "$marker" ] && exit 0
-    echo "kittylauncher: die Mirrorliste aus dem Image ist veraltet, wähle einmalig neu (später: kitty-mirrors)"
+    echo "kittylauncher: the mirror list from the image is outdated, picking new ones once (later: kitty-mirrors)"
 fi
 
-# Feste Liste plus alles, was pacman-mirrorlist (auch als .pacnew) neu mitbringt
+# Fixed list plus whatever pacman-mirrorlist (also as .pacnew) adds
 hosts="dk fr de3 de de4 gr hu tw2 tw ca.us fl.us mi.us va.us"
 for f in "$list" "$list.pacnew"; do
     [ -r "$f" ] || continue
@@ -40,18 +40,18 @@ cat "$tmp"/* > "$tmp/all" 2>/dev/null
 
 newest=$(awk '$2 == 200 {print $4}' "$tmp/all" | sort -n | tail -1)
 if [ -z "$newest" ] || [ "$newest" = 0 ]; then
-    echo "kitty-mirrors: kein Mirror erreichbar, Mirrorliste bleibt wie sie ist" >&2
+    echo "kitty-mirrors: no mirror reachable, the mirror list stays as it is" >&2
     [ "$mode" = "--once" ] && exit 0
     exit 1
 fi
 
-# Eine Stunde Spielraum, Mirrors synchronisieren nicht auf die Sekunde
+# One hour of slack, mirrors do not sync to the second
 good=$(awk -v n="$newest" '$2 == 200 && $4 >= n - 3600 {print $3, $1}' "$tmp/all" | sort -n | head -5 | awk '{print $2}')
-printf '%-8s %-5s %-8s %s\n' mirror http zeit stand
+printf '%-8s %-5s %-8s %s\n' mirror http time synced
 sort -k3 -n "$tmp/all" | while read -r h code time stamp; do
-    when=$( [ "$stamp" != 0 ] && date -u -d "@$stamp" '+%d.%m. %H:%M' || echo "-")
+    when=$( [ "$stamp" != 0 ] && date -u -d "@$stamp" '+%m-%d %H:%M' || echo "-")
     mark=""
-    [ "$code" = 200 ] && [ "$stamp" -lt $((newest - 3600)) ] && mark=" veraltet"
+    [ "$code" = 200 ] && [ "$stamp" -lt $((newest - 3600)) ] && mark=" outdated"
     printf '%-8s %-5s %-8s %s%s\n' "$h" "$code" "${time}s" "$when" "$mark"
 done
 
@@ -59,11 +59,11 @@ done
 
 [ -e "$list.kitty-orig" ] || cp -a "$list" "$list.kitty-orig" 2>/dev/null
 {
-    echo "## kittylauncher: gemessen $(date '+%d.%m.%Y %H:%M'), schnellste zuerst. Neu messen: kitty-mirrors"
+    echo "## kittylauncher: measured $(date '+%Y-%m-%d %H:%M'), fastest first. Measure again: kitty-mirrors"
     echo "## Original: $list.kitty-orig"
     for h in $good; do echo "Server = http://$h.mirror.archlinuxarm.org/\$arch/\$repo"; done
-    echo "## Rückfall: Geo-IP"
+    echo "## Fallback: Geo-IP"
     echo "Server = http://mirror.archlinuxarm.org/\$arch/\$repo"
 } > "$list.kitty-new" && mv "$list.kitty-new" "$list"
 mkdir -p "$(dirname "$marker")" && touch "$marker"
-echo "kitty-mirrors: $(echo $good | wc -w) Mirrors eingetragen ($(echo $good | tr '\n' ' '))"
+echo "kitty-mirrors: $(echo $good | wc -w) mirrors written ($(echo $good | tr '\n' ' '))"

@@ -37,7 +37,7 @@ object TermuxIntents {
      */
     fun result(stdout: String?, stderr: String?, exitCode: Int?, err: Int, errmsg: String?): SourceOutput {
         if (err != -1) {
-            val why = errmsg.orEmpty().lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: "fehler $err"
+            val why = errmsg.orEmpty().lineSequence().firstOrNull { it.isNotBlank() }?.trim() ?: "error $err"
             val hint = if (why.contains("allow-external-apps", ignoreCase = true)) " (in termux: allow-external-apps = true)" else ""
             return SourceOutput(stdout.orEmpty(), "termux: $why$hint", exitCode ?: 127)
         }
@@ -66,7 +66,7 @@ object TermuxIntents {
         val q = art.faeartz.kittylauncher.agent.Shell.quote(npmPackage)
         // Kein exit: danach soll die Shell offen bleiben (sessionArgs hängt exec bash an)
         return "if command -v $binary >/dev/null || { " +
-            "read -r -p '→ $label fehlt in termux. jetzt installieren (nodejs + npm-paket)? [j/N] ' a; " +
+            "read -r -p '→ $label is missing in termux. install it now (nodejs + npm package)? [y/N] ' a; " +
             "case \"\$a\" in j|J|y|Y) pkg install -y nodejs && npm install -g $q;; *) false;; esac; }; then $run; fi"
     }
 }

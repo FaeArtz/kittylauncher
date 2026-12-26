@@ -36,14 +36,14 @@ fun PackagePicker(groups: List<PackageGroup>, selected: Set<String>, installed: 
                         Text(p.name, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp)
                         val extra = listOfNotNull(
                             p.description.takeIf { it.isNotEmpty() },
-                            "aus dem AUR".takeIf { p.aur },
-                            "kommt mit".takeIf { auto },
-                            "installiert".takeIf { p.name in installed && on },
-                            "wird entfernt".takeIf { p.name in installed && !on },
+                            "from the AUR".takeIf { p.aur },
+                            "comes along".takeIf { auto },
+                            "installed".takeIf { p.name in installed && on },
+                            "will be removed".takeIf { p.name in installed && !on },
                         ).joinToString(" · ")
                         if (extra.isNotEmpty()) Text(extra, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                     }
-                    Text("ca. ${p.mb} MB", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                    Text("about ${p.mb} MB", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                 }
             }
         }

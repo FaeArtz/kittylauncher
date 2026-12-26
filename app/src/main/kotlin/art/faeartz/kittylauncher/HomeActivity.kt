@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -83,7 +84,7 @@ class HomeActivity : ComponentActivity() {
         val name = uri.lastPathSegment?.substringAfterLast('/') ?: "widget.owl"
         val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
         if (text == null || text.size > 2 shl 20) {
-            android.widget.Toast.makeText(this, "datei zu groß oder nicht lesbar", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, "file too big or not readable", android.widget.Toast.LENGTH_SHORT).show()
             return@registerForActivityResult
         }
         app.widgets.catalog.import(name, String(text, Charsets.UTF_8))
@@ -242,7 +243,7 @@ class HomeActivity : ComponentActivity() {
     /** Kopf im Termux-Reiter: liest ~/.shortcuts beim Öffnen neu, zeigt, was fehlt. */
     @Composable
     private fun TermuxTabHeader(onRefreshed: () -> Unit) {
-        var status by remember { mutableStateOf<String?>("lese ~/.shortcuts …") }
+        var status by remember { mutableStateOf<String?>("reading ~/.shortcuts …") }
         var tick by remember { mutableIntStateOf(0) }
         LaunchedEffect(tick) {
             val problem = app.termux.problem()
@@ -252,11 +253,11 @@ class HomeActivity : ComponentActivity() {
         Column(Modifier.padding(bottom = 6.dp)) {
             status?.let { Text(it, color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("↻ neu lesen", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.clickable { tick++ }.padding(vertical = 6.dp))
-                if (status != null) Text("→ einrichten", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
+                Text("↻ reload", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.clickable { tick++ }.padding(vertical = 6.dp))
+                if (status != null) Text("→ set up", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
                     modifier = Modifier.clickable { startActivity(Intent(this@HomeActivity, art.faeartz.kittylauncher.apps.SettingsActivity::class.java)) }.padding(vertical = 6.dp))
             }
-            Text("skripte aus ~/.shortcuts; die in tasks/ laufen im hintergrund. \"tx befehl\" in der leiste startet einen befehl in termux.",
+            Text("scripts from ~/.shortcuts, the ones in tasks/ run in the background. \"tx command\" in the bar runs a command in termux.",
                 color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         }
     }
@@ -277,7 +278,7 @@ class HomeActivity : ComponentActivity() {
         LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1_000) } }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = Palette.lilac, fontFamily = Mono, fontSize = 72.sp)
-            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", UI_LOCALE)), color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)
+            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", UI_LOCALE)), color = Palette.pink, fontFamily = Mono, fontSize = 16.sp)
         }
     }
 
@@ -285,7 +286,7 @@ class HomeActivity : ComponentActivity() {
     @Composable
     private fun Favorites(favs: List<LaunchItem>, icons: Boolean, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit) {
         if (favs.isEmpty()) {
-            Text("lange auf eine App drücken, um sie hier anzupinnen", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp,
+            Text("long press an app to pin it here", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(8.dp))
             return
         }
@@ -317,7 +318,7 @@ class HomeActivity : ComponentActivity() {
                 Tab.Termux -> it is LaunchItem.TermuxApp || it is LaunchItem.TermuxShortcut
             }
         }
-        val groups = shown.groupBy { it.group }.toSortedMap(compareBy { it.ordinal })
+        val groups = shown.groupBy { prefs.groupOf(it) }.toSortedMap(compareBy { it.ordinal })
         Column(modifier) {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // Termux-Reiter nur, wenn Termux installiert ist
@@ -332,8 +333,8 @@ class HomeActivity : ComponentActivity() {
                 TermuxTabHeader(onRefreshed = onTermuxRefreshed)
             }
             if (tab == Tab.Linux && !app.proot.installed) {
-                Text("Linux ist noch nicht eingerichtet.", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
-                OutlineButton("einrichten") { open(LaunchItem.Terminal) }
+                Text("Linux is not set up yet.", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+                OutlineButton("set up") { open(LaunchItem.Terminal) }
                 return@Column
             }
             // Eigener Scroll-Zustand pro Reiter, sonst landet man nach dem Wechsel mitten in der Liste
@@ -410,7 +411,7 @@ class HomeActivity : ComponentActivity() {
             item(key = "agent") {
                 Row(Modifier.fillMaxWidth().clickable { ask(query.trim()) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text("→ ", color = Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
-                    Text("${agent?.label ?: "agent"} fragen", color = if (r is Route.Ask) Palette.pink else Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
+                    Text("ask ${agent?.label ?: "agent"}", color = if (r is Route.Ask) Palette.pink else Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
                 }
             }
             items(matches.take(30), key = { it.key }) { item ->
@@ -435,7 +436,7 @@ class HomeActivity : ComponentActivity() {
                 keyboardActions = KeyboardActions(onGo = { onEnter() }),
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focusRequester),
                 decorationBox = { inner ->
-                    if (query.isEmpty()) Text("app oder frage…", color = Palette.dim, fontFamily = Mono, fontSize = 16.sp)
+                    if (query.isEmpty()) Text("app or question…", color = Palette.dim, fontFamily = Mono, fontSize = 16.sp)
                     inner()
                 },
             )
@@ -446,6 +447,7 @@ class HomeActivity : ComponentActivity() {
 
     @Composable
     private fun ItemMenu(item: LaunchItem, favorite: Boolean, onDismiss: () -> Unit, onAction: (String) -> Unit) {
+        var moving by remember { mutableStateOf(false) }
         Dialog(onDismissRequest = onDismiss) {
             Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -454,8 +456,18 @@ class HomeActivity : ComponentActivity() {
                     Text(item.label, color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
                 }
                 Spacer(Modifier.height(12.dp))
-                MenuEntry(if (favorite) "von favoriten lösen" else "an favoriten pinnen") { onAction("fav") }
-                if (item is LaunchItem.AndroidApp) MenuEntry("app-info") { onAction("info") }
+                if (moving) {
+                    val now = app.prefs.groupOf(item)
+                    Column(Modifier.heightIn(max = 420.dp).verticalScroll(androidx.compose.foundation.rememberScrollState())) {
+                        for (g in Group.entries) MenuEntry((if (g == now) "● " else "○ ") + g.label.lowercase(), color = if (g == now) Palette.pink else Palette.foreground) {
+                            app.prefs.moveApp(item.key, g.takeIf { it != item.group }); onDismiss()
+                        }
+                    }
+                    return@Column
+                }
+                MenuEntry(if (favorite) "unpin from favorites" else "pin to favorites") { onAction("fav") }
+                MenuEntry("move to…  (${app.prefs.groupOf(item).label.lowercase()})") { moving = true }
+                if (item is LaunchItem.AndroidApp) MenuEntry("app info") { onAction("info") }
             }
         }
     }
@@ -470,13 +482,13 @@ class HomeActivity : ComponentActivity() {
     private fun InstallAgent(agent: Agent, onDismiss: () -> Unit, onInstall: () -> Unit) {
         Dialog(onDismissRequest = onDismiss) {
             Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
-                Text("${agent.label} installieren?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
-                Text("${agent.label} ist im Arch noch nicht da. Dafür kommen nodejs, npm und ${agent.npmPackage} (aus npm) dazu, " +
-                    "und das System wird dabei aktualisiert (pacman -Syu). Das läuft im Terminal, du siehst jeden Schritt.",
+                Text("install ${agent.label}?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+                Text("${agent.label} is not in your Arch yet. This adds nodejs, npm and ${agent.npmPackage} (from npm) " +
+                    "and updates the system (pacman -Syu). It runs in the terminal, so you see every step.",
                     color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
                 Row {
-                    MenuEntry("installieren", Modifier.weight(1f), Palette.pink, onInstall)
-                    MenuEntry("abbrechen", Modifier.weight(1f), Palette.dim, onDismiss)
+                    MenuEntry("install", Modifier.weight(1f), Palette.pink, onInstall)
+                    MenuEntry("cancel", Modifier.weight(1f), Palette.dim, onDismiss)
                 }
             }
         }
@@ -486,8 +498,8 @@ class HomeActivity : ComponentActivity() {
     private fun AgentChooser(current: Agent?, installed: (Agent) -> Boolean, onDismiss: () -> Unit, onChoose: (Agent) -> Unit) {
         Dialog(onDismissRequest = onDismiss) {
             Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
-                Text("welcher agent?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
-                Text("läuft im Arch im Terminal; fehlt er, fragt kittylauncher vor der Installation.",
+                Text("which agent?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+                Text("runs in the terminal in Arch. if it's missing, kittylauncher asks before installing it.",
                     color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
                 for (a in Agent.entries) {
                     val have = remember(a) { installed(a) }
@@ -495,7 +507,7 @@ class HomeActivity : ComponentActivity() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(if (a == current) "● " else "○ ", color = Palette.pink, fontFamily = Mono, fontSize = 15.sp)
                             Text(a.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
-                            if (have) Text("  installiert", color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
+                            if (have) Text("  installed", color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
                         }
                         Text(a.about, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 22.dp))
                     }

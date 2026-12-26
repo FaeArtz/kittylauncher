@@ -25,7 +25,7 @@ class Catalog(private val context: Context, private val store: StoreClient) {
         val fromStore = store.installed().mapNotNull { (id, name) ->
             store.source(id)?.let { CatalogEntry("store:$id", name, it, bundled = false, fromStore = true) }
         }
-        return listOf(CatalogEntry(Cats.WIDGET, "katzen", "", bundled = true)) + bundled + fromStore + user
+        return listOf(CatalogEntry(Cats.WIDGET, "cats", "", bundled = true)) + bundled + fromStore + user
     }
 
     fun source(id: String): String? = when {

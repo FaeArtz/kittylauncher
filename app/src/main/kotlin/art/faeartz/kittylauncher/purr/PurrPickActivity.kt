@@ -32,18 +32,18 @@ class PurrPickActivity : ComponentActivity() {
         val p = pending.remove(key) ?: return finish()
         answered = true
         if (uris.isEmpty()) {
-            p.done.complete(Reply.None("nichts ausgewählt"))
+            p.done.complete(Reply.None("nothing selected"))
             finish()
             return
         }
         (application as KittyApp).scope.launch(Dispatchers.IO) {
             val reply = runCatching {
                 for (u in uris) {
-                    val name = PurrFolders.safe(displayName(u) ?: u.lastPathSegment ?: "datei")
+                    val name = PurrFolders.safe(displayName(u) ?: u.lastPathSegment ?: "file")
                     contentResolver.openInputStream(u)?.use { i -> File(p.outDir, name).outputStream().use { i.copyTo(it) } }
                 }
                 Reply.Ok()
-            }.getOrElse { Reply.Error("kopieren ging nicht: ${it.message}") }
+            }.getOrElse { Reply.Error("copying failed: ${it.message}") }
             p.done.complete(reply)
         }
         finish()
@@ -55,7 +55,7 @@ class PurrPickActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // Weggewischt, ohne zu wählen: das Skript nicht bis zum Zeitlimit warten lassen
-        if (!answered && isFinishing) pending.remove(key)?.done?.complete(Reply.None("auswahl abgebrochen"))
+        if (!answered && isFinishing) pending.remove(key)?.done?.complete(Reply.None("selection cancelled"))
         super.onDestroy()
     }
 

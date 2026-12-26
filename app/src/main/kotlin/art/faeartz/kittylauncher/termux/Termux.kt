@@ -28,8 +28,8 @@ class Termux(private val context: Context) {
 
     /** Kurz, für Fehlermeldungen; null = bereit (ob allow-external-apps stimmt, zeigt erst ein Lauf). */
     fun problem(): String? = when {
-        !installed -> "termux ist nicht installiert"
-        !permitted -> "kittylauncher darf noch keine befehle in termux ausführen"
+        !installed -> "termux is not installed"
+        !permitted -> "kittylauncher may not run commands in termux yet"
         else -> null
     }
 
@@ -53,7 +53,7 @@ class Termux(private val context: Context) {
         if (sent != null) { pending.remove(id); return SourceOutput("", sent, 127) }
         val bundle = runCatching { result.get((timeoutSec * 1000).toLong(), TimeUnit.MILLISECONDS) }.getOrNull()
         pending.remove(id)
-        bundle ?: return SourceOutput("", "termux hat nach ${timeoutSec.toInt()} s nicht geantwortet (allow-external-apps an?)", 124)
+        bundle ?: return SourceOutput("", "termux did not answer within ${timeoutSec.toInt()} s (is allow-external-apps on?)", 124)
         return TermuxIntents.result(
             bundle.getString(RESULT_STDOUT), bundle.getString(RESULT_STDERR),
             if (bundle.containsKey(RESULT_EXIT_CODE)) bundle.getInt(RESULT_EXIT_CODE) else null,
@@ -72,7 +72,7 @@ class Termux(private val context: Context) {
             send(TermuxIntents.session(command, label))?.let { return it }
         }
         // Termux selbst nach vorne holen: aus dem Hintergrund darf Termux keine Activity starten
-        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return "termux lässt sich nicht öffnen"
+        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return "can't open termux"
         from.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return null
     }
@@ -80,7 +80,7 @@ class Termux(private val context: Context) {
     /** Skripte in ~/.shortcuts (wie Termux:Widget); tasks/ laufen im Hintergrund. */
     fun shortcuts(): Result<List<TermuxShortcut>> {
         val r = run(TermuxIntents.LIST_SHORTCUTS, 10.0)
-        if (r.code != 0) return Result.failure(IllegalStateException(r.err.ifBlank { "fehler ${r.code}" }.lines().first()))
+        if (r.code != 0) return Result.failure(IllegalStateException(r.err.ifBlank { "error ${r.code}" }.lines().first()))
         return Result.success(TermuxIntents.parseShortcuts(r.out))
     }
 
@@ -96,8 +96,8 @@ class Termux(private val context: Context) {
         null
     }.getOrElse { e ->
         when (e) {
-            is SecurityException -> "termux verweigert: berechtigung fehlt"
-            else -> e.message ?: "termux nicht erreichbar"
+            is SecurityException -> "termux refused: permission missing"
+            else -> e.message ?: "can't reach termux"
         }
     }
 

@@ -14,7 +14,7 @@ object Owl {
     val thread = Executors.newSingleThreadExecutor { r -> Thread(r, "owl").apply { isDaemon = true } }.asCoroutineDispatcher()
 
     suspend fun call(op: String, id: Long = 0, arg: JSONObject? = null): JSONObject = withContext(thread) {
-        val out = if (Native.loaded) Native.owl(op, id, arg?.toString() ?: "") else """{"error":"kitty-core nicht geladen"}"""
+        val out = if (Native.loaded) Native.owl(op, id, arg?.toString() ?: "") else """{"error":"kitty-core not loaded"}"""
         JSONObject(out)
     }
 }

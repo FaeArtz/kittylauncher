@@ -43,19 +43,19 @@ fun SetupChooser(groups: List<PackageGroup>, initial: SetupChoice, taken: Set<St
 
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         if (page == 0) {
-            Text("wer arbeitet im linux?", color = Palette.foreground, fontFamily = Mono, fontSize = 16.sp)
+            Text("who works in linux?", color = Palette.foreground, fontFamily = Mono, fontSize = 16.sp)
             Spacer(Modifier.height(8.dp))
-            Radio("root", "alles als root, wie bisher; yay/paru laufen über einen versteckten bau-benutzer", !asUser) { asUser = false }
-            Radio("eigener benutzer", "wie ein normales arch: home in /home/<name>, root nur über sudo", asUser) { asUser = true }
+            Radio("root", "everything as root. yay/paru run through a hidden build user", !asUser) { asUser = false }
+            Radio("own user", "like a normal arch: home in /home/<name>, root only through sudo", asUser) { asUser = true }
             if (asUser) {
                 Field("name", name, onChange = { name = it.lowercase() })
                 Text("sudo", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp))
-                Radio("ohne passwort", "das handy ist schon durch die bildschirmsperre geschützt", sudo == Sudo.NOPASS) { sudo = Sudo.NOPASS }
-                Radio("mit passwort", "wie am pc; das passwort bleibt nur im linux, die app speichert es nicht", sudo == Sudo.PASS) { sudo = Sudo.PASS }
-                Radio("kein sudo", "der benutzer kann nichts installieren", sudo == Sudo.NONE) { sudo = Sudo.NONE }
+                Radio("without a password", "your screen lock already protects the phone", sudo == Sudo.NOPASS) { sudo = Sudo.NOPASS }
+                Radio("with a password", "like on a pc. the password stays inside linux, the app does not store it", sudo == Sudo.PASS) { sudo = Sudo.PASS }
+                Radio("no sudo", "the user can't install anything", sudo == Sudo.NONE) { sudo = Sudo.NONE }
                 if (sudo == Sudo.PASS) {
-                    Field("passwort", pw, secret = true, onChange = { pw = it })
-                    Field("nochmal", pw2, secret = true, onChange = { pw2 = it })
+                    Field("password", pw, secret = true, onChange = { pw = it })
+                    Field("again", pw2, secret = true, onChange = { pw2 = it })
                 }
             }
             val problem = choice.problem(pw2, taken)
@@ -63,25 +63,25 @@ fun SetupChooser(groups: List<PackageGroup>, initial: SetupChoice, taken: Set<St
                 fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(16.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (onBack != null) OutlineButton("zurück", Palette.dim) { onBack() }
-                if (problem == null) OutlineButton("weiter") { page = 1 }
+                if (onBack != null) OutlineButton("back", Palette.dim) { onBack() }
+                if (problem == null) OutlineButton("next") { page = 1 }
             }
         } else {
-            Text("was soll dazu?", color = Palette.foreground, fontFamily = Mono, fontSize = 16.sp)
-            Text("nichts ist angehakt. alles geht später auch in den einstellungen oder mit pacman.",
+            Text("what should come with it?", color = Palette.foreground, fontFamily = Mono, fontSize = 16.sp)
+            Text("nothing is preselected. you can do all of this later in the settings or with pacman.",
                 color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             PackagePicker(groups, packages) { packages = it }
             Spacer(Modifier.height(16.dp))
             val extra = if (choice.extraPackages.isNotEmpty()) " + sudo" else ""
             val mb = Packages.upToMb(packages, groups)
             Text(
-                if (packages.isEmpty()) "nur das grundsystem$extra" else "dazu bis zu ca. $mb MB$extra",
+                if (packages.isEmpty()) "just the base system$extra" else "plus up to about $mb MB$extra",
                 color = Palette.dim, fontFamily = Mono, fontSize = 12.sp,
             )
             Spacer(Modifier.height(10.dp))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("zurück", Palette.dim) { page = 0 }
-                OutlineButton("installieren") { onStart(choice) }
+                OutlineButton("back", Palette.dim) { page = 0 }
+                OutlineButton("install") { onStart(choice) }
             }
         }
         Spacer(Modifier.height(24.dp))

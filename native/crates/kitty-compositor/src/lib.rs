@@ -139,7 +139,7 @@ impl Compositor {
                 thread: Some(thread),
             }),
             Ok(Err(e)) => Err(io::Error::other(e)),
-            Err(_) => Err(io::Error::other("Compositor startet nicht")),
+            Err(_) => Err(io::Error::other("compositor does not start")),
         }
     }
 

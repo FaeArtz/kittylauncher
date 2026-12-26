@@ -23,7 +23,7 @@ class LinuxWindowActivity : ComponentActivity(), SurfaceHolder.Callback {
     private val app get() = application as KittyApp
     private var id = 0
     private lateinit var input: WaylandInputView
-    private val ctrlLabel get() = keys.findViewWithTag<TextView>("strg")
+    private val ctrlLabel get() = keys.findViewWithTag<TextView>("ctrl")
     private val altLabel get() = keys.findViewWithTag<TextView>("alt")
     private lateinit var keys: LinearLayout
 
@@ -56,7 +56,7 @@ class LinuxWindowActivity : ComponentActivity(), SurfaceHolder.Callback {
         key("⌨") { input.toggleKeyboard() }
         key("esc") { input.tap(Evdev.KEY_ESC) }
         key("tab") { input.tap(Evdev.KEY_TAB) }
-        key("strg", "strg") { input.stickyCtrl = !input.stickyCtrl; paintMods() }
+        key("ctrl", "ctrl") { input.stickyCtrl = !input.stickyCtrl; paintMods() }
         key("alt", "alt") { input.stickyAlt = !input.stickyAlt; paintMods() }
         key("←") { input.tap(Evdev.KEY_LEFT) }
         key("↓") { input.tap(Evdev.KEY_DOWN) }

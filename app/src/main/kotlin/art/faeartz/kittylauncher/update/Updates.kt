@@ -50,22 +50,22 @@ class Updates(private val app: KittyApp) {
         if (!auto || busy || now - sp.getLong("checked", 0) in 0 until DAY) return
         sp.edit().putLong("checked", now).apply()
         app.scope.launch(Dispatchers.Main) {
-            val r = runCatching { find() }.onFailure { Log.i(TAG, "nachsehen ging nicht: ${it.message}") }.getOrNull() ?: return@launch
+            val r = runCatching { find() }.onFailure { Log.i(TAG, "check failed: ${it.message}") }.getOrNull() ?: return@launch
             available = r
             if (sp.getString("told", null) != r.tag) { sp.edit().putString("told", r.tag).apply(); tell(r) }
         }
     }
 
-    fun checkNow() = work("schaue nach …") {
+    fun checkNow() = work("checking …") {
         available = find()
-        status = if (available == null) "aktuell" else null
+        status = if (available == null) "up to date" else null
     }
 
     fun install() {
         val r = available ?: return
-        work("lade ${r.tag} …") {
+        work("downloading ${r.tag} …") {
             val apk = withContext(Dispatchers.IO) { download(r) }
-            status = "android fragt gleich nach"
+            status = "android will ask you in a moment"
             withContext(Dispatchers.IO) { commit(apk) }
         }
     }
@@ -77,7 +77,7 @@ class Updates(private val app: KittyApp) {
         app.scope.launch(Dispatchers.Main) {
             try { block() } catch (e: Exception) {
                 Log.w(TAG, "update", e)
-                status = "ging nicht: ${e.message ?: e.javaClass.simpleName}"
+                status = "failed: ${e.message ?: e.javaClass.simpleName}"
             } finally { busy = false }
         }
     }
@@ -87,8 +87,8 @@ class Updates(private val app: KittyApp) {
         try {
             when (val code = c.responseCode) {
                 200 -> Releases.newer(current, Releases.parse(c.inputStream.bufferedReader().use { it.readText() }))
-                404 -> error("noch keine veröffentlichung")
-                403, 429 -> error("github will gerade nicht, später nochmal")
+                404 -> error("no release yet")
+                403, 429 -> error("github says no right now, try again later")
                 else -> error("github: http $code")
             }
         } finally { c.disconnect() }
@@ -115,25 +115,25 @@ class Updates(private val app: KittyApp) {
                     val n = input.read(buf)
                     if (n < 0) break
                     got += n
-                    check(got <= r.size) { "die datei ist größer als angekündigt" }
+                    check(got <= r.size) { "the file is bigger than announced" }
                     sum.update(buf, 0, n)
                     o.write(buf, 0, n)
                     val pct = got * 100 / r.size
-                    if (pct != shown) { shown = pct; withContext(Dispatchers.Main) { status = "lade ${r.tag} … $pct %" } }
+                    if (pct != shown) { shown = pct; withContext(Dispatchers.Main) { status = "downloading ${r.tag} … $pct %" } }
                 }
             } }
         } finally { c.disconnect() }
         val sha = sum.digest().joinToString("") { "%02x".format(it) }
-        if (sha != r.sha256) { out.delete(); error("die prüfsumme passt nicht") }
+        if (sha != r.sha256) { out.delete(); error("the checksum does not match") }
         checkApk(out)
         return out
     }
 
     private fun checkApk(apk: File) {
         val pm = app.packageManager
-        val new = pm.getPackageArchiveInfo(apk.path, 0) ?: error("keine lesbare apk")
-        check(new.packageName == app.packageName) { "das ist eine andere app: ${new.packageName}" }
-        check(PackageInfoCompat.getLongVersionCode(new) > PackageInfoCompat.getLongVersionCode(pm.getPackageInfo(app.packageName, 0))) { "die version ist nicht neuer" }
+        val new = pm.getPackageArchiveInfo(apk.path, 0) ?: error("not a readable apk")
+        check(new.packageName == app.packageName) { "this is a different app: ${new.packageName}" }
+        check(PackageInfoCompat.getLongVersionCode(new) > PackageInfoCompat.getLongVersionCode(pm.getPackageInfo(app.packageName, 0))) { "this version is not newer" }
     }
 
     /** Übergibt die APK an Android; das fragt den Menschen und meldet sich bei [UpdateReceiver]. */
@@ -163,8 +163,8 @@ class Updates(private val app: KittyApp) {
         val open = PendingIntent.getActivity(app, 0, Intent(app, SettingsActivity::class.java).putExtra(SettingsActivity.SHOW_UPDATE, true)
             .setAction("update").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         runCatching {
-            nm.notify(CHANNEL, 1, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_kitty).setContentTitle("kittylauncher ${r.tag} ist da")
-                .setContentText("tippen zum ansehen und installieren").setContentIntent(open).setAutoCancel(true).build())
+            nm.notify(CHANNEL, 1, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_kitty).setContentTitle("kittylauncher ${r.tag} is out")
+                .setContentText("tap to see and install it").setContentIntent(open).setAutoCancel(true).build())
         }
     }
 
@@ -185,13 +185,13 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 runCatching { context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { app.updates.status = "android konnte nicht nachfragen, bitte nochmal" }
+                    .onFailure { app.updates.status = "android could not ask, please try again" }
             }
-            PackageInstaller.STATUS_SUCCESS -> app.updates.status = "installiert"
-            PackageInstaller.STATUS_FAILURE_ABORTED -> app.updates.status = "abgebrochen"
+            PackageInstaller.STATUS_SUCCESS -> app.updates.status = "installed"
+            PackageInstaller.STATUS_FAILURE_ABORTED -> app.updates.status = "cancelled"
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                app.updates.status = "passt nicht zur installierten app (anderer signaturschlüssel?)"
-            else -> app.updates.status = "ging nicht ($s): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}"
+                app.updates.status = "does not match the installed app (different signing key?)"
+            else -> app.updates.status = "failed ($s): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}"
         }
     }
 }

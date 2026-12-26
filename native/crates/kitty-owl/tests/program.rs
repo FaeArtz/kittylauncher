@@ -311,8 +311,8 @@ fn mitgelieferte_widgets_laufen() {
         let want: &[&str] = match name.as_str() {
             // now = 1.8e9 ist der 15.01.2027: der 14. fällt raus
             "wetter.owl" => &["7°", "Nebel", "1° / 6°", "Berlin"],
-            "system.owl" => &["platz 41%", "last 0.42", "ram 2.1G / 7.6G"],
-            "akku.owl" => &["64%", "akku"],
+            "system.owl" => &["disk 41%", "load 0.42", "ram 2.1G / 7.6G"],
+            "akku.owl" => &["64%", "battery"],
             "updates.owl" => &["3 updates"],
             _ => &[],
         };

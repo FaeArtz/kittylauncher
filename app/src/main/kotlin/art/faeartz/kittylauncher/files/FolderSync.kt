@@ -149,7 +149,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
                     l != null && r != null -> {
                         if (l.dir || r.dir) {
                             if (l.dir && r.dir) next[p] = l to r
-                            else { conflicts += p; errors += "$p: auf einer seite ordner, auf der anderen datei" }
+                            else { conflicts += p; errors += "$p: a folder on one side, a file on the other" }
                             continue
                         }
                         val changedL = o == null || !same(l, o.first)
@@ -195,7 +195,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
             if (f.isDirectory && !f.list().isNullOrEmpty()) continue
             // Während dieses Durchlaufs geändert: nicht löschen, beim nächsten Mal zählt sie als geändert
             if (f.isFile && !same(loc.getValue(p), localMeta(p))) { next[p] = old.getValue(p); continue }
-            if (f.delete() || !f.exists()) { if (!loc.getValue(p).dir) delL++ } else { errors += "$p: löschen ging nicht"; next[p] = old.getValue(p) }
+            if (f.delete() || !f.exists()) { if (!loc.getValue(p).dir) delL++ } else { errors += "$p: deleting failed"; next[p] = old.getValue(p) }
         }
         for (p in deleteRemote.sortedWith(deep)) {
             // Handy-Ordner mit Neuem darin bleibt: SAF löscht Ordner samt Inhalt
@@ -227,7 +227,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
 
         fun conflictName(name: String): String {
             val dot = name.lastIndexOf('.').takeIf { it > 0 } ?: name.length
-            return name.substring(0, dot) + " (vom handy)" + name.substring(dot)
+            return name.substring(0, dot) + " (from phone)" + name.substring(dot)
         }
     }
 }

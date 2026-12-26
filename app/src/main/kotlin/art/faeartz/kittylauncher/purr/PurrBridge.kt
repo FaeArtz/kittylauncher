@@ -40,9 +40,9 @@ class PurrBridge(private val app: KittyApp, private val scope: CoroutineScope) {
             if (args.isEmpty()) Reply.Usage(Purr.usage(app.purrPrefs.areas))
             else commands.run(args[0], args.drop(1), File(inbox, "$id.in"), File(inbox, "$id.out"))
         } catch (e: SecurityException) {
-            Reply.Denied("android hat es nicht erlaubt: ${e.message}")
+            Reply.Denied("android did not allow it: ${e.message}")
         } catch (e: Exception) {
-            Log.w(TAG, "purr ${args.firstOrNull()} ging schief", e)
+            Log.w(TAG, "purr ${args.firstOrNull()} failed", e)
             Reply.Error(e.message ?: e.javaClass.simpleName)
         }
         val tmp = File(inbox, ".$id.done.tmp")

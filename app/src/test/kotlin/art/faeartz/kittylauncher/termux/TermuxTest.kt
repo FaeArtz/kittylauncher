@@ -46,7 +46,7 @@ class TermuxTest {
     @Test fun agentFragtVorDerInstallation() {
         val c = TermuxIntents.agentCommand("claude", "@anthropic-ai/claude-code", "Claude Code", "claude 'hi'")
         assertTrue(c, c.startsWith("if command -v claude >/dev/null || {"))
-        assertTrue(c.contains("read -r -p '→ Claude Code fehlt in termux."))
+        assertTrue(c.contains("read -r -p '→ Claude Code is missing in termux."))
         assertTrue(c.contains("pkg install -y nodejs && npm install -g '@anthropic-ai/claude-code'"))
         assertTrue(c.endsWith("then claude 'hi'; fi"))
         assertTrue("exit" !in c)

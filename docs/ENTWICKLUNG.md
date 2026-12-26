@@ -22,7 +22,7 @@ Icons lassen sich in den Einstellungen abschalten (reine Textliste).
 Im Terminal gibt es zwei Helfer von kittylauncher:
 `kitty-mirrors` misst die Arch-ARM-Mirrors und trägt die schnellsten aktuellen ein (läuft beim
 Einrichten und einmal nach dem Update von alten Installationen). `kitty-aur yay`, `kitty-aur paru`
-oder `kitty-aur beide` installiert die AUR-Helfer als fertige `-bin`-Pakete; als root laufen sie
+oder `kitty-aur both` installiert die AUR-Helfer als fertige `-bin`-Pakete; als root laufen sie
 über den Bau-Benutzer `kitty-aur`, weil makepkg nicht als root baut.
 Test ohne Netz: `scripts/test-kitty-mirrors.sh`.
 
@@ -82,11 +82,11 @@ und sieht nie in Termux' Dateien. Dafür einmal in Termux:
 
     mkdir -p ~/.termux && echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings
 
-und unter Einstellungen → termux die Berechtigung erlauben. Danach:
+und unter Settings → termux die Berechtigung erlauben. Danach:
 
 - `tx befehl` in der Leiste öffnet eine Termux-Sitzung mit dem Befehl, `tx` allein öffnet Termux
-- Einstellungen → termux → agents laufen in: arch (Standard) oder termux (fragt dort, ob nodejs + Agent kommen)
-- pro Widget im Rechte-Dialog: „befehle in termux statt im arch“ (z. B. für `termux-battery-status`)
+- Settings → termux → agents run in: arch (Standard) oder termux (fragt dort, ob nodejs + Agent kommen)
+- pro Widget im Rechte-Dialog: „commands in termux instead of arch“ (z. B. für `termux-battery-status`)
 - Reiter „termux“ im Drawer: Skripte aus `~/.shortcuts` wie bei Termux:Widget, die in `tasks/` laufen im Hintergrund
 
 ## Veröffentlichen
@@ -102,7 +102,7 @@ GitHubs SHA-256 und gibt sie an Androids Installer. `./gradlew assembleFast` bau
 ## Katzen teilen
 
 `cats/Shared.kt` zerlegt den Stand in einzelne Angaben mit Änderungszeit und führt sie zusammen (die neuere gewinnt,
-Gelöschtes wird gemerkt). `cats/CatShare.kt` gleicht das mit `kittylauncher-katzen.json` in der Nextcloud ab und schreibt nur,
+Gelöschtes wird gemerkt). `cats/CatShare.kt` gleicht das mit `kittylauncher-cats.json` in der Nextcloud ab und schreibt nur,
 wenn die Datei seit dem Lesen gleich geblieben ist (ETag). Test gegen eine echte Nextcloud:
 `KITTY_NC=http://127.0.0.1:8932 KITTY_NC_USERS=a:pw,b:pw ./gradlew testDebugUnitTest --tests '*SharedTest*'`.
 

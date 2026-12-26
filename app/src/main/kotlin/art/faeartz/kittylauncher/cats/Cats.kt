@@ -37,7 +37,7 @@ class Cats(private val context: Context) {
                 CatsState.from(JSONObject(file.readFully().decodeToString()))
             } catch (e: Exception) {
                 // Nicht überschreiben, was man vielleicht noch retten kann
-                Log.e("cats", "cats.json unlesbar, liegt jetzt in cats.broken.json", e)
+                Log.e("cats", "cats.json unreadable, moved to cats.broken.json", e)
                 file.baseFile.renameTo(File(context.filesDir, "cats.broken.json"))
                 CatsState()
             }
@@ -60,7 +60,7 @@ class Cats(private val context: Context) {
             file.finishWrite(out)
         } catch (e: Exception) {
             file.failWrite(out)
-            Log.e("cats", "speichern ging nicht", e)
+            Log.e("cats", "saving failed", e)
         }
     }
 
@@ -114,7 +114,7 @@ class CatReminders(private val context: Context, private val cats: Cats) {
         val open = tasks.filter { it.notifyAt <= now }
         // Ohne Erlaubnis nichts als gemeldet abhaken: sobald sie da ist, kommt es
         if (nm.areNotificationsEnabled()) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Katzen", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Cats", NotificationManager.IMPORTANCE_DEFAULT))
             val fresh = open.filter { s.notified[it.key] != it.notifyAt }
             val showing = nm.activeNotifications.filter { it.tag == TAG }.map { it.id }
             for (kind in Care.entries) {
@@ -140,19 +140,19 @@ class CatReminders(private val context: Context, private val cats: Cats) {
     private fun build(s: CatsState, kind: Care, tasks: List<Task>, quiet: Boolean): Notification {
         val zone = ZoneId.systemDefault()
         val affected = tasks.mapNotNull { t -> s.cats.firstOrNull { it.id == t.cat } }
-        val names = affected.map { it.name }.let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString() + " und " + it.last() }
+        val names = affected.map { it.name }.let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString() + " and " + it.last() }
         val many = affected.size > 1
         val title = when (kind) {
-            Care.FOOD -> "$names ${if (many) "haben" else "hat"} hunger"
-            Care.MEDS -> "medikament für $names"
-            Care.VET -> "morgen tierarzt: $names"
-            Care.LITTER -> "katzenklo ist dran"
-            Care.WEIGHT -> "wiegen: $names"
+            Care.FOOD -> "$names ${if (many) "are" else "is"} hungry"
+            Care.MEDS -> "medication for $names"
+            Care.VET -> "vet tomorrow: $names"
+            Care.LITTER -> "time to clean the litter box"
+            Care.WEIGHT -> "weigh: $names"
         }
         val text = when (kind) {
             Care.VET -> affected.mapNotNull { c -> c.vetAt?.let { "${c.name} ${CatLogic.date(it, zone)}" } }.joinToString("\n")
             else -> tasks.joinToString("\n") { t ->
-                val last = s.last(kind, t.cat)?.at?.let { "zuletzt ${CatLogic.ago(it, System.currentTimeMillis())}" } ?: "noch kein eintrag"
+                val last = s.last(kind, t.cat)?.at?.let { "last ${CatLogic.ago(it, System.currentTimeMillis())}" } ?: "no entry yet"
                 listOfNotNull(affected.firstOrNull { it.id == t.cat }?.name, last).joinToString(": ")
             }
         }
@@ -168,8 +168,8 @@ class CatReminders(private val context: Context, private val cats: Cats) {
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(quiet).setSilent(quiet)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .apply {
-                if (kind != Care.VET) addAction(0, if (many) "alle ${kind.done}" else kind.done, action(CatReceiver.DONE, 200))
-                addAction(0, "in 1 std", action(CatReceiver.LATER, 300))
+                if (kind != Care.VET) addAction(0, if (many) "all ${kind.done}" else kind.done, action(CatReceiver.DONE, 200))
+                addAction(0, "in 1 h", action(CatReceiver.LATER, 300))
             }
             .build()
     }

@@ -124,7 +124,7 @@ class TerminalActivity : ComponentActivity() {
                 )
                 exited?.let { code ->
                     Text(
-                        "[beendet, Code $code] tippen für neue Shell",
+                        "[exited, code $code] tap for a new shell",
                         color = Palette.pink, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
                         modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
                             .background(Palette.surfaceHigh, RoundedCornerShape(8.dp))
@@ -168,7 +168,7 @@ class TerminalActivity : ComponentActivity() {
         Row(Modifier.fillMaxWidth().background(Palette.background).horizontalScroll(rememberScrollState()).padding(4.dp)) {
             K("esc") { onKey(Key.Esc) }
             K("tab") { onKey(Key.Tab) }
-            K("strg", ctrl, onCtrl)
+            K("ctrl", ctrl, onCtrl)
             K("alt", alt, onAlt)
             K("←") { onKey(Key.Left) }
             K("↓") { onKey(Key.Down) }
@@ -178,7 +178,7 @@ class TerminalActivity : ComponentActivity() {
             K("~") { onText("~") }
             K("/") { onText("/") }
             K("-") { onText("-") }
-            K("einf", action = onPaste)
+            K("ins", action = onPaste)
         }
     }
 
@@ -188,7 +188,7 @@ class TerminalActivity : ComponentActivity() {
         Column(Modifier.fillMaxSize().padding(20.dp)) {
             Text("arch linux", color = Palette.lilac, fontFamily = mono, fontSize = 28.sp)
             Spacer(Modifier.height(6.dp))
-            Text("Arch Linux ARM unter proot, ohne root. Etwa 830 MB Download, 3 GB frei nötig.",
+            Text("Arch Linux ARM in proot, no root needed. About 830 MB to download, 3 GB of free space.",
                 color = Palette.dim, fontFamily = mono, fontSize = 13.sp)
             Spacer(Modifier.height(20.dp))
             val log = when (state) {
@@ -199,7 +199,7 @@ class TerminalActivity : ComponentActivity() {
             when (state) {
                 Bootstrap.State.Idle -> {
                     var choosing by remember { mutableStateOf(false) }
-                    if (!choosing) Button("einrichten") { choosing = true }
+                    if (!choosing) Button("set up") { choosing = true }
                     else SetupChooser(app.packageGroups, app.bootstrap.choice ?: art.faeartz.kittylauncher.linux.SetupChoice(),
                         taken = remember { art.faeartz.kittylauncher.linux.SetupChoice.takenNames(app.proot.rootfs) }, onBack = { choosing = false }) { c ->
                         app.bootstrap.choice = c
@@ -214,14 +214,14 @@ class TerminalActivity : ComponentActivity() {
                     if (p != null) LinearProgressIndicator(progress = { p }, color = Palette.pink, trackColor = Palette.surfaceHigh, modifier = Modifier.fillMaxWidth())
                     else LinearProgressIndicator(color = Palette.pink, trackColor = Palette.surfaceHigh, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
-                    Button("abbrechen", onCancel)
+                    Button("cancel", onCancel)
                 }
                 is Bootstrap.State.Failed -> {
                     Text(state.message, color = Palette.hotPink, fontFamily = mono, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button("nochmal", onStart)
-                        Button("auswahl ändern") { app.bootstrap.changeChoice() }
+                        Button("try again", onStart)
+                        Button("change selection") { app.bootstrap.changeChoice() }
                     }
                 }
                 Bootstrap.State.Done -> {}

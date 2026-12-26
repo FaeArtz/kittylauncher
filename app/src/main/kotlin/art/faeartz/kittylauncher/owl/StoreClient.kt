@@ -76,12 +76,12 @@ class StoreClient(private val context: Context) {
     private fun fetch(path: String, max: Int): ByteArray {
         testDir?.let { t ->
             val f = File(t, path).canonicalFile
-            check(f.path.startsWith(t.canonicalPath + File.separator)) { "Pfad außerhalb" }
-            check(f.length() <= max) { "zu groß" }
+            check(f.path.startsWith(t.canonicalPath + File.separator)) { "path outside the store" }
+            check(f.length() <= max) { "too big" }
             return f.readBytes()
         }
         val url = URL(baseUrl + path)
-        check(url.protocol == "https") { "Store nur über https" }
+        check(url.protocol == "https") { "store only over https" }
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 20_000
@@ -89,8 +89,8 @@ class StoreClient(private val context: Context) {
         }
         try {
             val code = conn.responseCode
-            check(code == 200) { if (code == 404) "Store nicht gefunden (noch privat?)" else "Store: HTTP $code" }
-            check(conn.contentLengthLong <= max) { "zu groß" }
+            check(code == 200) { if (code == 404) "store not found" else "Store: HTTP $code" }
+            check(conn.contentLengthLong <= max) { "too big" }
             conn.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)
@@ -98,7 +98,7 @@ class StoreClient(private val context: Context) {
                     val n = input.read(buf)
                     if (n < 0) break
                     out.write(buf, 0, n)
-                    check(out.size() <= max) { "zu groß" }
+                    check(out.size() <= max) { "too big" }
                 }
                 return out.toByteArray()
             }

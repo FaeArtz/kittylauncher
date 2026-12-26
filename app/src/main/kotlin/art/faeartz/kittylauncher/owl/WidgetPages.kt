@@ -69,7 +69,7 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
         }
         if (mine.isEmpty()) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("noch keine widgets hier", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+                Text("no widgets here yet", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
                 OutlineButton("+ widget", onClick = onAdd)
             }
@@ -91,7 +91,7 @@ private fun Missing(p: Placement, onMenu: () -> Unit) {
         Modifier.fillMaxSize().border(1.dp, Palette.selection, RoundedCornerShape(8.dp))
             .pointerInput(p) { detectTapGestures(onLongPress = { onMenu() }) },
         contentAlignment = Alignment.Center,
-    ) { Text("widget fehlt:\n${p.widget}", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp) }
+    ) { Text("widget missing:\n${p.widget}", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp) }
 }
 
 @Composable
@@ -160,12 +160,12 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
         ) {
             Text("widget ${p.w}×${p.h}", color = Palette.lilac, fontFamily = Mono, fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("breiter") { onMove(p.copy(w = p.w + 1)) }
-                OutlineButton("schmaler") { onMove(p.copy(w = p.w - 1)) }
+                OutlineButton("wider") { onMove(p.copy(w = p.w + 1)) }
+                OutlineButton("narrower") { onMove(p.copy(w = p.w - 1)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("höher") { onMove(p.copy(h = p.h + 1)) }
-                OutlineButton("flacher") { onMove(p.copy(h = p.h - 1)) }
+                OutlineButton("taller") { onMove(p.copy(h = p.h + 1)) }
+                OutlineButton("shorter") { onMove(p.copy(h = p.h - 1)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlineButton("←") { onMove(p.copy(col = p.col - 1)) }
@@ -174,13 +174,13 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
                 OutlineButton("→") { onMove(p.copy(col = p.col + 1)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("seite ←") { onMove(p.copy(page = p.page - 1)) }
-                OutlineButton("seite →") { onMove(p.copy(page = p.page + 1)) }
+                OutlineButton("page ←") { onMove(p.copy(page = p.page - 1)) }
+                OutlineButton("page →") { onMove(p.copy(page = p.page + 1)) }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (p.widget != Cats.WIDGET) OutlineButton("rechte") { showRights = true }
-                OutlineButton("entfernen", onClick = onRemove)
-                OutlineButton("fertig", onClick = onDismiss)
+                if (p.widget != Cats.WIDGET) OutlineButton("permissions") { showRights = true }
+                OutlineButton("remove", onClick = onRemove)
+                OutlineButton("done", onClick = onDismiss)
             }
         }
     }
@@ -197,14 +197,14 @@ private fun RightsDialog(app: KittyApp, widget: String, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().background(Palette.surface, RoundedCornerShape(8.dp)).border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("rechte", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
+            Text("permissions", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
             val r = rights
             val used = r?.let { RightKinds.used(it) }.orEmpty()
             when {
                 r == null -> Text("…", color = Palette.dim, fontFamily = Mono)
-                used.isEmpty() -> Text("dieses widget braucht keine rechte.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                used.isEmpty() -> Text("this widget needs no permissions.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
                 else -> {
-                    Text("entzogen heißt: es bekommt statt der werte einen fehler, aktionen werden verweigert.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                    Text("revoked means: it gets an error instead of the values, actions are refused.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                     for (cat in used) {
                         val on = cat !in revoked
                         Row(Modifier.fillMaxWidth().clickable {
@@ -227,21 +227,21 @@ private fun RightsDialog(app: KittyApp, widget: String, onDismiss: () -> Unit) {
                 }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (tx) "[x] " else "[ ] ", color = if (tx) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
                     Column {
-                        Text("befehle in termux statt im arch", color = if (tx) Palette.foreground else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
-                        Text("z. b. für termux-api wie termux-battery-status", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                        Text("commands in termux instead of arch", color = if (tx) Palette.foreground else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
+                        Text("e.g. for termux-api like termux-battery-status", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                     }
                 }
             }
-            OutlineButton("fertig", onClick = onDismiss)
+            OutlineButton("done", onClick = onDismiss)
         }
     }
 }
 
 /** Dieselbe Form wie die Rechte eines OWL-Widgets. */
 private val CATS_INFO: JSONObject get() = JSONObject()
-    .put("description", "Pixelkatzen, die zeigen, wer hungrig ist: Futter, Klo, Medikamente, Gewicht, Tierarzt, mit Verlauf und Erinnerungen")
+    .put("description", "Pixel cats that show who is hungry: food, litter, medication, weight, vet, with history and reminders")
     .put("size", JSONArray(listOf(4, 2)))
-    .put("actions", JSONArray(listOf("erinnerungen (aus, bis du sie einschaltest)")))
+    .put("actions", JSONArray(listOf("reminders (off until you switch them on)")))
 
 private sealed interface Pick {
     data class Local(val e: CatalogEntry) : Pick
@@ -258,7 +258,7 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
     val widgets = app.widgets
     val client = widgets.storeClient
     val scope = rememberCoroutineScope()
-    var tab by remember { mutableStateOf("dabei") }
+    var tab by remember { mutableStateOf("built in") }
     var entries by remember { mutableStateOf<List<CatalogEntry>?>(null) }
     var store by remember { mutableStateOf<StoreClient.Result?>(null) }
     var pick by remember { mutableStateOf<Pick?>(null) }
@@ -295,53 +295,53 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
             val r = rights
             if (p == null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text("widget hinzufügen", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                    for (t in listOf("dabei", "store")) {
+                    Text("add widget", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                    for (t in listOf("built in", "store")) {
                         Text(t, color = if (tab == t) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 14.sp,
                             modifier = Modifier.clickable { tab = t }.padding(vertical = 4.dp))
                     }
                 }
-                if (tab == "dabei") {
+                if (tab == "built in") {
                     LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         items(entries.orEmpty(), key = { it.id }) { e ->
                             Row(Modifier.fillMaxWidth().clickable { pick = Pick.Local(e) }.padding(vertical = 8.dp)) {
                                 Text(e.title, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                                Text(if (e.bundled) "dabei" else if (e.fromStore) "store" else "importiert", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                                Text(if (e.bundled) "built in" else if (e.fromStore) "store" else "imported", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                             }
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        OutlineButton(".owl importieren", onClick = onImport)
-                        OutlineButton("abbrechen") { onDone(null) }
+                        OutlineButton("import .owl", onClick = onImport)
+                        OutlineButton("cancel") { onDone(null) }
                     }
                 } else {
                     StoreList(store, client, refresh, onPick = { pick = Pick.Store(it) }, onRetry = { store = null; scope.launch { store = client.catalog() } })
-                    OutlineButton("abbrechen") { onDone(null) }
+                    OutlineButton("cancel") { onDone(null) }
                 }
             } else {
                 val title = when (p) { is Pick.Local -> p.e.title; is Pick.Store -> p.e.name }
                 Text(title, color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
                 if (p is Pick.Store) {
-                    Text(listOf(p.e.author.ifBlank { null }?.let { "von $it" }, "v${p.e.version}", p.e.license.ifBlank { null }).filterNotNull().joinToString(" · "),
+                    Text(listOf(p.e.author.ifBlank { null }?.let { "by $it" }, "v${p.e.version}", p.e.license.ifBlank { null }).filterNotNull().joinToString(" · "),
                         color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                 }
                 when {
                     problem != null -> {
-                        Text("geht nicht: $problem", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
-                        OutlineButton("zurück") { pick = null }
+                        Text("not possible: $problem", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+                        OutlineButton("back") { pick = null }
                     }
-                    r == null -> Text(if (p is Pick.Store) "lade und prüfe…" else "…", color = Palette.dim, fontFamily = Mono)
+                    r == null -> Text(if (p is Pick.Store) "loading and checking…" else "…", color = Palette.dim, fontFamily = Mono)
                     r.has("error") -> {
-                        Text("lässt sich nicht laden: Zeile ${r.optInt("line")}: ${r.optString("error")}", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
-                        OutlineButton("zurück") { pick = null }
+                        Text("can't be loaded: line ${r.optInt("line")}: ${r.optString("error")}", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+                        OutlineButton("back") { pick = null }
                     }
                     else -> {
                         r.optString("description").takeIf { it.isNotEmpty() }?.let { Text(it, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp) }
                         val extra = added
                         if (extra != null && extra.length() > 0) {
-                            Text("neu in dieser version:", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+                            Text("new in this version:", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
                             Rights(extra)
-                            Text("bisher schon:", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                            Text("already before:", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
                         }
                         Rights(r)
                         val update = p is Pick.Store && client.isInstalled(p.e.id)
@@ -349,12 +349,12 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
                             if (update) {
                                 val e = (p as Pick.Store).e
                                 val tiles = widgets.placements.value.count { it.widget == "store:${e.id}" }
-                                OutlineButton(if (tiles > 0) "deinstallieren ($tiles kachel${if (tiles == 1) "" else "n"})" else "deinstallieren", Palette.dim) {
+                                OutlineButton(if (tiles > 0) "uninstall ($tiles tile${if (tiles == 1) "" else "s"})" else "uninstall", Palette.dim) {
                                     widgets.uninstallStore(e.id)
                                     refresh++
                                     pick = null
                                 }
-                                OutlineButton("aktualisieren") {
+                                OutlineButton("update") {
                                     val e = (p as Pick.Store).e
                                     client.install(e, source ?: return@OutlineButton)
                                     widgets.reload("store:${e.id}")
@@ -365,7 +365,7 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
                             // Gezeigt wird die neue Version samt Rechten; dann auch die neue anlegen (Ashleys Fund).
                             // Eine Datei pro Widget: die schon liegenden Kacheln bekommen sie mit.
                             val newer = p is Pick.Store && update && client.installedSha(p.e.id) != p.e.sha256
-                            OutlineButton(if (newer) "aktualisieren + dazulegen" else if (update) "dazulegen" else "hinzufügen") {
+                            OutlineButton(if (newer) "update + add another" else if (update) "add another" else "add") {
                                 val src = source ?: return@OutlineButton
                                 val entry = when (p) {
                                     is Pick.Local -> p.e
@@ -382,7 +382,7 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
                                 val h = size?.optDouble(1, 2.0)?.toInt() ?: 2
                                 onDone(widgets.add(entry, w, h, page, GRID_COLS, rows))
                             }
-                            OutlineButton("zurück") { pick = null }
+                            OutlineButton("back") { pick = null }
                         }
                     }
                 }
@@ -394,13 +394,13 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
 @Composable
 private fun ColumnScope.StoreList(result: StoreClient.Result?, client: StoreClient, installedTick: Int, onPick: (StoreEntry) -> Unit, onRetry: () -> Unit) {
     when {
-        result == null -> Text("lade store…", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+        result == null -> Text("loading store…", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
         result.entries.isEmpty() -> {
-            Text("store nicht erreichbar: ${result.error ?: "leer"}", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
-            OutlineButton("nochmal", onClick = onRetry)
+            Text("can't reach the store: ${result.error ?: "empty"}", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+            OutlineButton("try again", onClick = onRetry)
         }
         else -> {
-            if (result.offline) Text("offline, letzter stand", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            if (result.offline) Text("offline, last known state", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(result.entries, key = { it.id }) { e ->
                     val sha = remember(e.id, result, installedTick) { client.installedSha(e.id) }
@@ -411,7 +411,7 @@ private fun ColumnScope.StoreList(result: StoreClient.Result?, client: StoreClie
                             when {
                                 sha == null -> {}
                                 sha != e.sha256 -> Text("  update", color = Palette.pink, fontFamily = Mono, fontSize = 11.sp)
-                                else -> Text("  da", color = Palette.violet, fontFamily = Mono, fontSize = 11.sp)
+                                else -> Text("  installed", color = Palette.violet, fontFamily = Mono, fontSize = 11.sp)
                             }
                         }
                         if (e.description.isNotEmpty()) Text(e.description, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, maxLines = 2)
@@ -427,14 +427,14 @@ private fun ColumnScope.StoreList(result: StoreClient.Result?, client: StoreClie
 private fun Rights(r: JSONObject) {
     fun list(k: String): List<String> = r.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     val groups = listOf(
-        "führt im Arch aus" to list("commands"),
-        "verbindet sich mit" to list("hosts"),
-        "liest Dateien im Arch" to list("files"),
-        "liest vom Handy" to list("android"),
-        "kann auslösen" to list("actions"),
+        "runs in Arch" to list("commands"),
+        "connects to" to list("hosts"),
+        "reads files in Arch" to list("files"),
+        "reads from the phone" to list("android"),
+        "can trigger" to list("actions"),
     ).filter { it.second.isNotEmpty() }
     if (groups.isEmpty()) {
-        Text("dieses widget zeigt nur an: keine befehle, kein netz, keine dateien.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+        Text("this widget only displays things: no commands, no network, no files.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
         return
     }
     Column(Modifier.border(1.dp, Palette.selection, RoundedCornerShape(6.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

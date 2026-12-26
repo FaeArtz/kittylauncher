@@ -19,20 +19,20 @@ class SafNode(private val resolver: ContentResolver, private val folders: PurrFo
     private fun node(e: PurrFolders.Entry) = SafNode(resolver, folders, e)
 
     override fun children(): List<Node> = folders.children(entry).map(::node)
-    override fun input(): InputStream = resolver.openInputStream(entry.uri) ?: throw IOException("lesen ging nicht: $name")
+    override fun input(): InputStream = resolver.openInputStream(entry.uri) ?: throw IOException("can't read: $name")
 
     private fun make(name: String, mime: String): SafNode {
-        val uri = DocumentsContract.createDocument(resolver, entry.uri, mime, name) ?: throw IOException("anlegen ging nicht: $name")
+        val uri = DocumentsContract.createDocument(resolver, entry.uri, mime, name) ?: throw IOException("can't create: $name")
         return node(PurrFolders.Entry(entry.tree, DocumentsContract.getDocumentId(uri), name, mime, 0, 0))
     }
 
     override fun create(name: String): Pair<Node, OutputStream> {
         val n = make(name, PurrFolders.mimeOf(name))
-        return n to (resolver.openOutputStream(n.entry.uri, "wt") ?: throw IOException("schreiben ging nicht: $name"))
+        return n to (resolver.openOutputStream(n.entry.uri, "wt") ?: throw IOException("can't write: $name"))
     }
 
     override fun mkdir(name: String): Node = make(name, Document.MIME_TYPE_DIR)
-    override fun delete() { if (!DocumentsContract.deleteDocument(resolver, entry.uri)) throw IOException("löschen ging nicht: $name") }
+    override fun delete() { if (!DocumentsContract.deleteDocument(resolver, entry.uri)) throw IOException("can't delete: $name") }
     // Gibt null zurück, wenn die ID gleich bleibt: kein Fehler
     override fun rename(newName: String) { DocumentsContract.renameDocument(resolver, entry.uri, newName) }
 }

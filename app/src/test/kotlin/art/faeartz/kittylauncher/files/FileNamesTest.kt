@@ -8,8 +8,8 @@ import java.time.LocalDateTime
 class FileNamesTest {
     @Test fun fremdeNamen() {
         assertEquals("a.jpg", FileNames.clean("../../a.jpg"))
-        assertEquals("datei", FileNames.clean(".."))
-        assertEquals("datei", FileNames.clean(null))
+        assertEquals("file", FileNames.clean(".."))
+        assertEquals("file", FileNames.clean(null))
         assertEquals("x_y", FileNames.clean("x\u0000y"))
     }
 

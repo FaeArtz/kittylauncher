@@ -11,10 +11,10 @@ const BUILDER_KEY: &str = include_str!("alarm-builder.asc");
 pub const BUILDER_FINGERPRINT: &str = "68b3537f39a313b3e574d06777193f152bdbe6a6";
 
 fn builder() -> Result<SignedPublicKey, String> {
-    let (key, _) = SignedPublicKey::from_string(BUILDER_KEY).map_err(|e| format!("Schlüssel: {e}"))?;
+    let (key, _) = SignedPublicKey::from_string(BUILDER_KEY).map_err(|e| format!("key: {e}"))?;
     let fp = hex(key.fingerprint().as_bytes());
     if fp != BUILDER_FINGERPRINT {
-        return Err(format!("falscher eingebauter Schlüssel {fp}"));
+        return Err(format!("wrong built-in key {fp}"));
     }
     Ok(key)
 }
@@ -31,10 +31,10 @@ pub fn verify_image(signature: &[u8], data: impl Read) -> Result<(), String> {
     } else {
         DetachedSignature::from_bytes(signature)
     }
-    .map_err(|e| format!("Signatur unlesbar: {e}"))?;
+    .map_err(|e| format!("signature unreadable: {e}"))?;
     sig.signature
         .verify(&key, data)
-        .map_err(|e| format!("Signatur ungültig: {e}"))
+        .map_err(|e| format!("signature invalid: {e}"))
 }
 
 /// Liest durch und meldet alle 8 MB die gelesenen Bytes; gibt `keep_going` false zurück, endet das Lesen
@@ -97,7 +97,7 @@ mod tests {
     #[test]
     fn muell_als_signatur_wird_abgelehnt() {
         let err = verify_image(b"keine signatur", &b"daten"[..]).unwrap_err();
-        assert!(err.starts_with("Signatur unlesbar"), "{err}");
+        assert!(err.starts_with("signature unreadable"), "{err}");
     }
 
     /// Mit echtem Image: KITTY_ALARM_TARBALL=<tar.gz> (daneben <tar.gz>.sig) cargo test -- --ignored
@@ -114,7 +114,7 @@ mod tests {
         assert!(
             verify_image(&sig, tampered)
                 .unwrap_err()
-                .starts_with("Signatur ungültig")
+                .starts_with("signature invalid")
         );
     }
 }

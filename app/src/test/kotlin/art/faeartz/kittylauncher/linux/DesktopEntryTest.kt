@@ -30,7 +30,7 @@ class DesktopEntryTest {
         assertTrue("shell" in e.keywords)
     }
 
-    @Test fun deutscherNameUndAktionenIgnoriert() {
+    @Test fun englischerNameUndAktionenIgnoriert() {
         val e = DesktopEntry.parse("firefox", """
             [Desktop Entry]
             Name=Firefox
@@ -43,7 +43,7 @@ class DesktopEntryTest {
             Name=New Private Window
             Exec=/usr/lib/firefox/firefox --private-window %u
         """.trimIndent())!!
-        assertEquals("Firefox-Webbrowser", e.name)
+        assertEquals("Firefox", e.name)
         assertEquals(listOf("/usr/lib/firefox/firefox"), e.argv())
         assertEquals(Group.Internet, Group.ofLinux(e.categories))
     }

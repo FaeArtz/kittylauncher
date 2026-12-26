@@ -43,4 +43,5 @@ if [ ! -f "$SRC" ]; then
 fi
 (cd "$DIST" && sha256sum "kittylauncher-$VERSION.apk" "third-party-sources-$VERSION.tar.gz" | tee "SHA256SUMS-$VERSION")
 echo
-echo "veröffentlichen: gh release create v$VERSION --prerelease --title 'kittylauncher $VERSION' --notes-file <datei> $APK $SRC"
+echo "veröffentlichen: gh release create v$VERSION --prerelease --title 'kittylauncher $VERSION' --notes-file <datei> --target $(git rev-parse HEAD) $APK $SRC $DIST/SHA256SUMS-$VERSION"
+[ -z "$(git status --porcelain)" ] || echo "ACHTUNG: es gibt nicht committete Änderungen, die APK passt zu keinem Commit"

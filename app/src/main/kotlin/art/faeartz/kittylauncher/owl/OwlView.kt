@@ -446,7 +446,7 @@ fun Node(n: OwlNode, ctx: OwlContext, scope: NodeScope) {
                     ) { n.children.forEach { Node(it, ctx, NodeScope.Column(this)) } }
                 }
             }
-            else -> Text("${n.type} kommt später", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = common(n, ctx, scope))
+            else -> Text("${n.type} comes later", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = common(n, ctx, scope))
         }
     }
 }

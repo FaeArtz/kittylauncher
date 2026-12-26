@@ -166,11 +166,11 @@ class CatsTest {
     }
 
     @Test fun texte() {
-        assertEquals("gerade", CatLogic.ago(0, 30_000))
-        assertEquals("vor 5 std", CatLogic.ago(0, 5 * 3_600_000L))
-        assertEquals("vor 3 tagen", CatLogic.ago(0, 73 * 3_600_000L))
-        assertEquals("seit 07:00", CatLogic.foodLine(fed(t(25, 18), lil.copy(food = times)), lil.copy(food = times), t(26, 8), zone))
-        assertEquals("ok bis 18:00", CatLogic.foodLine(fed(t(26, 7), lil.copy(food = times)), lil.copy(food = times), t(26, 8), zone))
-        assertEquals("um 18:00", CatLogic.foodLine(CatsState(listOf(lil)), lil.copy(food = times), t(26, 8), zone))
+        assertEquals("just now", CatLogic.ago(0, 30_000))
+        assertEquals("5 h ago", CatLogic.ago(0, 5 * 3_600_000L))
+        assertEquals("3 days ago", CatLogic.ago(0, 73 * 3_600_000L))
+        assertEquals("since 07:00", CatLogic.foodLine(fed(t(25, 18), lil.copy(food = times)), lil.copy(food = times), t(26, 8), zone))
+        assertEquals("ok until 18:00", CatLogic.foodLine(fed(t(26, 7), lil.copy(food = times)), lil.copy(food = times), t(26, 8), zone))
+        assertEquals("at 18:00", CatLogic.foodLine(CatsState(listOf(lil)), lil.copy(food = times), t(26, 8), zone))
     }
 }

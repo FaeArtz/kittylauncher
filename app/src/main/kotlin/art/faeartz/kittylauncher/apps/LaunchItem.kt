@@ -45,14 +45,14 @@ sealed interface LaunchItem {
     }
 
     data object Files : LaunchItem {
-        override val label = "kittylauncher Dateien"
+        override val label = "kittylauncher Files"
         override val group = Group.Tools
         override val key = "t:files"
-        override val keywords = listOf("dateien", "files", "ordner", "handy")
+        override val keywords = listOf("dateien", "files", "ordner", "handy", "phone", "folders")
     }
 
     data object Settings : LaunchItem {
-        override val label = "kittylauncher Einstellungen"
+        override val label = "kittylauncher Settings"
         override val group = Group.System
         override val key = "t:settings"
         override val keywords = listOf("settings", "einstellungen", "optionen")

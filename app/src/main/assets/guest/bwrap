@@ -1,8 +1,8 @@
 #!/bin/bash
-# bwrap-Ersatz: unter proot gibt es keine Namespaces, das echte bwrap bricht immer ab. gdk-pixbuf lädt Bilder
-# aber über glycin, und das startet seine Lader mit bwrap: ohne diesen Ersatz stürzt jedes GTK-Programm ab,
-# sobald es ein SVG-Icon braucht. Die Sandbox-Optionen fallen weg, Umgebung und Ordner bleiben, das Programm läuft direkt.
-# Wie viele Argumente jede Option nimmt, steht in bwrap(1); eine unbekannte mit Argument würde das Programm verschieben.
+# bwrap replacement: proot has no namespaces, so the real bwrap always fails. gdk-pixbuf loads images
+# through glycin, which starts its loaders with bwrap: without this every GTK program crashes
+# as soon as it needs an SVG icon. Sandbox options are dropped, environment and folders stay, the program runs directly.
+# bwrap(1) says how many arguments each option takes, an unknown one with an argument would shift the program.
 while [ $# -gt 0 ]; do case "$1" in
  --setenv) export "$2=$3"; shift 3;;
  --unsetenv) unset "$2"; shift 2;;

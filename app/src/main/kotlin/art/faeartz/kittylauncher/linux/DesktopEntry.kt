@@ -15,7 +15,7 @@ data class DesktopEntry(
     fun argv(): List<String> = DesktopEntryParser.execArgs(exec)
 
     companion object {
-        fun parse(id: String, text: String, lang: String = "de"): DesktopEntry? = DesktopEntryParser.parse(id, text, lang)
+        fun parse(id: String, text: String, lang: String = "en"): DesktopEntry? = DesktopEntryParser.parse(id, text, lang)
     }
 }
 

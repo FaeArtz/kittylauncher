@@ -1,6 +1,6 @@
-widget "akku" {
+widget "battery" {
   size: 2x2
-  meta { owl: 10; description: "Akkustand als Ring"; version: "1.0"; license: "MIT" }
+  meta { owl: 10; description: "Battery level as a ring"; version: "1.0"; license: "MIT" }
 
   source bat = android.battery every 30s
 
@@ -15,7 +15,7 @@ widget "akku" {
       align: center
       gap: 0
       Text { text: bat == null ? "…" : "${level}%"; style: title; color: foreground }
-      Text { text: bat != null && bat.charging ? "lädt" : "akku"; style: label }
+      Text { text: bat != null && bat.charging ? "charging" : "battery"; style: label }
     }
   }
 }

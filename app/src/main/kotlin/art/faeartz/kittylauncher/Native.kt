@@ -47,5 +47,5 @@ object Native {
     @JvmStatic external fun owl(op: String, id: Long, arg: String): String
 
     /** Versionszeile des Kerns, oder ein Hinweis, falls die .so fehlt. */
-    fun versionLine(): String = if (loaded) version() else "kitty-core nicht geladen"
+    fun versionLine(): String = if (loaded) version() else "kitty-core not loaded"
 }

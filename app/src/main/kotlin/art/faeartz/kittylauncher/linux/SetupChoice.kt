@@ -17,10 +17,10 @@ data class SetupChoice(
     fun problem(repeat: String, taken: Set<String> = emptySet()): String? = when {
         user == null -> null
         user.isEmpty() -> EMPTY_NAME
-        !validName(user) -> "name: kleinbuchstaben, ziffern, _ und -, am anfang ein buchstabe oder _, höchstens 32"
-        user in RESERVED || user in taken -> "den namen gibt es im system schon (als konto oder gruppe)"
-        sudo == Sudo.PASS && password.length < 4 -> "passwort: mindestens 4 zeichen"
-        sudo == Sudo.PASS && password != repeat -> "die passwörter sind nicht gleich"
+        !validName(user) -> "name: lowercase letters, digits, _ and -, starting with a letter or _, 32 at most"
+        user in RESERVED || user in taken -> "the system already uses that name (as an account or group)"
+        sudo == Sudo.PASS && password.length < 4 -> "password: at least 4 characters"
+        sudo == Sudo.PASS && password != repeat -> "the passwords don't match"
         else -> null
     }
 
@@ -51,7 +51,7 @@ data class SetupChoice(
 
     companion object {
         /** Noch nichts getippt: kein Fehler, nur ein Hinweis. */
-        const val EMPTY_NAME = "name eingeben"
+        const val EMPTY_NAME = "enter a name"
         private val NAME = Regex("^[a-z_][a-z0-9_-]{0,31}$")
         /** Konten und Gruppen im Arch-ARM-Image (Stand 08/2026) plus unser Bau-Benutzer; [taken] ergänzt den echten Stand. */
         private val RESERVED = setOf(

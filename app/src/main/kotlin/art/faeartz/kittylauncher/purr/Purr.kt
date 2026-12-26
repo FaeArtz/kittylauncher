@@ -8,15 +8,16 @@ package art.faeartz.kittylauncher.purr
  * beendet), die App legt sofort <id>.ack an und schreibt dann <id>.done: erste Zeile der Status, danach
  * die Antwort (meist JSON). Dateien gehen über <id>.in/ (Linux → Handy) und <id>.out/ (Handy → Linux).
  */
+/** [id] steht in den gespeicherten Einstellungen und bleibt darum deutsch, gezeigt wird überall [label]. */
 enum class Area(val id: String, val label: String, val commands: List<String>, val about: String) {
-    BASIS("basis", "basis", listOf("battery", "notify", "share", "open", "clipboard"),
-        "akku, benachrichtigungen, teilen, öffnen, zwischenablage"),
-    FILES("dateien", "handy-dateien", listOf("folders", "ls", "get", "put", "pick"),
-        "freigegebene ordner lesen und schreiben, dateiauswahl"),
-    LOCATION("standort", "standort", listOf("location"), "ungefährer standort"),
-    SENSORS("sensoren", "sensoren", listOf("steps", "environment"), "schritte, luftdruck, licht, temperatur"),
-    CALENDAR("kalender", "kalender", listOf("calendar"), "termine der nächsten tage"),
-    CONTACTS("kontakte", "kontakte", listOf("contacts"), "kontakte suchen");
+    BASIS("basis", "basic", listOf("battery", "notify", "share", "open", "clipboard"),
+        "battery, notifications, share, open, clipboard"),
+    FILES("dateien", "files", listOf("folders", "ls", "get", "put", "pick"),
+        "read and write shared folders, file picker"),
+    LOCATION("standort", "location", listOf("location"), "approximate location"),
+    SENSORS("sensoren", "sensors", listOf("steps", "environment"), "steps, air pressure, light, temperature"),
+    CALENDAR("kalender", "calendar", listOf("calendar"), "events of the next days"),
+    CONTACTS("kontakte", "contacts", listOf("contacts"), "search contacts");
 
     companion object {
         fun byId(id: String) = entries.firstOrNull { it.id == id }
@@ -68,7 +69,7 @@ object Purr {
     /** Anzeigename eines freigegebenen Ordners aus seiner Tree-ID ("primary:DCIM/Camera" → "Camera"). */
     fun folderName(treeDocId: String, taken: Collection<String>): String {
         val tail = treeDocId.substringAfter(':').trimEnd('/').substringAfterLast('/')
-        val base = tail.ifEmpty { treeDocId.substringBefore(':').ifEmpty { "ordner" } }.replace('/', '_')
+        val base = tail.ifEmpty { treeDocId.substringBefore(':').ifEmpty { "folder" } }.replace('/', '_')
         if (base !in taken) return base
         var i = 2
         while ("$base-$i" in taken) i++
@@ -76,73 +77,74 @@ object Purr {
     }
 
     fun usage(enabled: Set<Area>): String = buildString {
-        append("purr: das handy für linux, skripte und agents (antwort als json)\n\n")
+        append("purr: your phone for linux, scripts and agents (answers in json)\n\n")
         fun line(l: String) {
             // "befehl   beschreibung": Beschreibungen in einer Spalte, auch bei langen Befehlen
             val cmd = l.substringBefore("  ").trim()
             val about = l.substringAfter("  ").trim()
             append("  purr ").append(cmd.padEnd(32)).append(' ').append(about).append('\n')
         }
-        line("version  version, befehle und was erlaubt ist")
-        line("help  diese hilfe")
+        line("version  version, commands and what is allowed")
+        line("help  this help")
         for ((area, lines) in HELP) {
-            append("\n[${area.label}]").append(if (area in enabled) "\n" else " aus, einschalten in kittylauncher → einstellungen → purr\n")
+            append("\n[${area.label}]").append(if (area in enabled) "\n" else " off, switch it on in kittylauncher → settings → purr\n")
             for (l in lines) line(l)
         }
-        append("\nexit-codes: 0 ok, 1 nichts zu sagen, 2 falsche argumente, 3 nicht erlaubt,\n")
-        append("            4 kittylauncher antwortet nicht, 5 fehler, 6 gerade nicht (kittylauncher ist nicht vorne)\n")
+        append("\nexit codes: 0 ok, 1 nothing to report, 2 wrong arguments, 3 not allowed,\n")
+        append("            4 kittylauncher does not answer, 5 error, 6 not right now (kittylauncher is not in front)\n")
     }
 
     private val HELP = listOf(
         Area.BASIS to listOf(
             "battery                      {level, charging, status, plugged, saver, temp, voltage, health, technology, cycles}",
-            "notify <titel> [text]        benachrichtigung am handy",
-            "share <datei>...             android-teilen-menü für die dateien",
-            "open <url|datei>             in der passenden android-app öffnen",
-            "clipboard                    zwischenablage lesen (nur wenn kittylauncher vorne ist)",
-            "clipboard set <text>         zwischenablage setzen (oder: echo text | purr clipboard set)",
+            "notify <title> [text]        notification on the phone",
+            "share <file>...              android share sheet for the files",
+            "open <url|file>              open in the matching android app",
+            "clipboard                    read the clipboard (only while kittylauncher is in front)",
+            "clipboard set <text>         set the clipboard (or: echo text | purr clipboard set)",
         ),
         Area.FILES to listOf(
-            "folders                      freigegebene ordner: [{name}]",
-            "ls [ordner[/pfad]]           inhalt: [{name, dir, size, modified}]",
-            "get <ordner/pfad>... <ziel>  vom handy nach linux kopieren, wie cp -r",
-            "put <datei>... <ordner[/pfad]>  von linux aufs handy kopieren, wie cp -r",
-            "pick [ziel]                  android-dateiauswahl, kopiert nach ziel (standard ~/Downloads)",
+            "folders                      shared folders: [{name}]",
+            "ls [folder[/path]]           contents: [{name, dir, size, modified}]",
+            "get <folder/path>... <dest>  copy from the phone to linux, like cp -r",
+            "put <file>... <folder[/path]>  copy from linux to the phone, like cp -r",
+            "pick [dest]                  android file picker, copies to dest (default ~/Downloads)",
         ),
-        Area.LOCATION to listOf("location                     {lat, lon, accuracy (m), time, provider}, ungefähr"),
+        Area.LOCATION to listOf("location                     {lat, lon, accuracy (m), time, provider}, approximate"),
         Area.SENSORS to listOf(
-            "steps                        {today, since, sinceBoot}: schritte heute",
-            "environment                  {pressure (hPa), altitude (m), light (lux), temp (°C), humidity (%)}, null ohne sensor",
+            "steps                        {today, since, sinceBoot}: steps today",
+            "environment                  {pressure (hPa), altitude (m), light (lux), temp (°C), humidity (%)}, null without a sensor",
         ),
-        Area.CALENDAR to listOf("calendar [tage]              termine ab jetzt, standard 7 tage"),
-        Area.CONTACTS to listOf("contacts [suche]             [{name, phones, emails}], höchstens 50 (hinweis auf stderr, wenn es mehr gibt)"),
+        Area.CALENDAR to listOf("calendar [days]              events from now on, default 7 days"),
+        Area.CONTACTS to listOf("contacts [search]            [{name, phones, emails}], 50 at most (a note on stderr if there are more)"),
     )
 
-    const val BLOCK_START = "<!-- purr: von kittylauncher verwaltet, wird bei jedem start neu geschrieben -->"
+    const val BLOCK_START = "<!-- purr: managed by kittylauncher, rewritten on every start -->"
+    /** Anfang des Blocks bis 0.1.0-beta.1: wird erkannt und ersetzt. */
+    const val OLD_BLOCK_START = "<!-- purr: von kittylauncher verwaltet, wird bei jedem start neu geschrieben -->"
     const val BLOCK_END = "<!-- /purr -->"
 
     /** Was Agents über purr wissen sollen; landet in ihren Anleitungsdateien (CLAUDE.md, AGENTS.md). */
     val AGENT_TEXT = """
-        |## Das Handy: `purr`
+        |## The phone: `purr`
         |
-        |Du läufst in Arch Linux auf einem Android-Handy (kittylauncher). Mit `purr` erreichst du das Handy,
-        |die Antwort ist JSON. `purr help` zeigt alle Befehle und welche Bereiche der Mensch freigegeben hat.
+        |You are running in Arch Linux on an Android phone (kittylauncher). `purr` lets you reach the phone and answers
+        |in JSON. `purr help` shows all commands and which areas the user has switched on.
         |
-        |- `purr notify "titel" "text"`: Benachrichtigung, z. B. wenn eine lange Aufgabe fertig ist.
+        |- `purr notify "title" "text"`: notification, e.g. when a long task is done.
         |- `purr battery`, `purr location`, `purr steps`, `purr environment`, `purr calendar 7`, `purr contacts name`
-        |- `purr share datei`, `purr open url-oder-datei`, `purr clipboard` / `purr clipboard set text`
-        |- Handy-Dateien: `purr folders`, `purr ls Ordner`, `purr get Ordner/datei .`, `purr put datei Ordner`, `purr pick`
+        |- `purr share file`, `purr open url-or-file`, `purr clipboard` / `purr clipboard set text`
+        |- Phone files: `purr folders`, `purr ls Folder`, `purr get Folder/file .`, `purr put file Folder`, `purr pick`
         |
-        |Exit-Code 3 heißt: der Bereich ist aus oder Android erlaubt es nicht. Dann nicht weiter versuchen, sondern dem Menschen sagen, dass er
-        |ihn in kittylauncher → Einstellungen → purr einschalten kann. Exit-Code 1: nichts zu sagen (kein Standort,
-        |keine Datei). Exit-Code 6: erlaubt, geht aber nur, solange kittylauncher vorne ist; später nochmal versuchen.
-        |`purr` fragt nie selbst nach Rechten.
+        |Exit code 3 means the area is off or Android does not allow it. Don't keep trying, tell the user they can switch
+        |it on in kittylauncher → Settings → purr. Exit code 1: nothing to report (no location, no file). Exit code 6:
+        |allowed, but only works while kittylauncher is in front, try again later. `purr` never asks for permissions itself.
     """.trimMargin()
 
     /** Setzt den verwalteten Block in [existing] ein oder ersetzt ihn; der Rest der Datei bleibt, wie er ist. */
     fun mergeBlock(existing: String?, text: String = AGENT_TEXT): String {
         val block = "$BLOCK_START\n$text\n$BLOCK_END\n"
-        val old = existing.orEmpty()
+        val old = existing.orEmpty().replace(OLD_BLOCK_START, BLOCK_START)
         val s = old.indexOf(BLOCK_START)
         val e = old.indexOf(BLOCK_END, if (s >= 0) s else 0)
         if (s >= 0 && e > s) {

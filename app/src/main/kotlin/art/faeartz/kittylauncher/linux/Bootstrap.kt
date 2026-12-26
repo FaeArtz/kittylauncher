@@ -62,34 +62,34 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
             }
             configure()
             proot.prepare()
-            guest("Fork-Test", "echo forks | cat")
-            guest("Schlüssel einrichten", "pacman-key --init && pacman-key --populate archlinuxarm")
+            guest("Fork test", "echo forks | cat")
+            guest("Setting up keys", "pacman-key --init && pacman-key --populate archlinuxarm")
             // Die Mirrorliste im Image ist Monate alt (tote Mirrors, Geo-IP landet auf hängenden)
-            guest("Mirrors messen", "/usr/local/bin/kitty-mirrors")
+            guest("Measuring mirrors", "/usr/local/bin/kitty-mirrors")
             // Kernel, Firmware und Initramfs braucht unter proot niemand: 1,3 GB, und mkinitcpio
             // würde bei jedem Update minutenlang ein Initramfs bauen.
-            guest("Kernel und Firmware entfernen", TRIM_SCRIPT)
+            guest("Removing kernel and firmware", TRIM_SCRIPT)
             // Das Image selbst auch: nur das Grundsystem auf Stand bringen, keine Extra-Pakete
-            guest("System aktualisieren", "pacman -Syu --noconfirm && rm -rf /var/cache/pacman/pkg/*", timeoutMin = 40)
+            guest("Updating the system", "pacman -Syu --noconfirm && rm -rf /var/cache/pacman/pkg/*", timeoutMin = 40)
             // Nur was ausgewählt wurde (plus sudo, wenn ein Benutzer sudo haben soll)
             val install = choice.packages + choice.extraPackages
             if (install.isNotEmpty()) {
-                guest("Pakete installieren", Packages.command(install, emptySet(), groups, confirm = false) + " && rm -rf /var/cache/pacman/pkg/*", timeoutMin = 60)
+                guest("Installing packages", Packages.command(install, emptySet(), groups, confirm = false) + " && rm -rf /var/cache/pacman/pkg/*", timeoutMin = 60)
             }
             if (choice.user != null) {
-                guest("Benutzer ${choice.user} anlegen", choice.userScript(), input = if (choice.sudo == Sudo.PASS) choice.password + "\n" else null)
+                guest("Creating user ${choice.user}", choice.userScript(), input = if (choice.sudo == Sudo.PASS) choice.password + "\n" else null)
             }
             File(proot.rootfs, Proot.INSTALLED_MARKER).apply { parentFile?.mkdirs(); writeText("1\n") }
             _state.value = State.Done
         } catch (e: kotlinx.coroutines.CancellationException) {
-            _state.value = State.Failed("abgebrochen", log.toList())
+            _state.value = State.Failed("cancelled", log.toList())
             throw e
         } catch (e: Throwable) {
             _state.value = State.Failed(e.message ?: e.toString(), log.toList())
         }
     }
 
-    private fun checkCancelled() = check(!cancelled) { "abgebrochen" }
+    private fun checkCancelled() = check(!cancelled) { "cancelled" }
 
     /** "latest" wandert: fortgesetzt wird nur, solange If-Range sagt, dass es dieselbe Datei ist. */
     private fun download(): File {
@@ -99,8 +99,8 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         val validator = File(cacheDir, "$TARBALL.version")
         val have = if (partial.isFile && validator.isFile) partial.length() else 0L
         val free = proot.filesDir.usableSpace
-        check(free > NEEDED_BYTES - have) { "Zu wenig Speicher: ${NEEDED_BYTES shr 30} GB nötig, ${free shr 30} GB frei" }
-        report("Lade Arch Linux ARM", 0f)
+        check(free > NEEDED_BYTES - have) { "Not enough storage: ${NEEDED_BYTES shr 30} GB needed, ${free shr 30} GB free" }
+        report("Downloading Arch Linux ARM", 0f)
         val conn = (URL(ROOTFS_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 60_000
@@ -129,38 +129,38 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
                         done += n
                         if (done - last > 4 shl 20) {
                             last = done
-                            report("Lade Arch Linux ARM: ${done shr 20} / ${if (total > 0) total shr 20 else "?"} MB",
+                            report("Downloading Arch Linux ARM: ${done shr 20} / ${if (total > 0) total shr 20 else "?"} MB",
                                 if (total > 0) done.toFloat() / total else null)
                         }
                     }
                 }
             }
-            check(total <= 0 || partial.length() == total) { "Download abgebrochen, bitte nochmal" }
+            check(total <= 0 || partial.length() == total) { "Download interrupted, please try again" }
         } finally {
             conn.disconnect()
         }
-        check(partial.renameTo(target)) { "Konnte Download nicht ablegen" }
+        check(partial.renameTo(target)) { "Could not store the download" }
         validator.delete()
         return target
     }
 
     /** Signatur liegt neben dem Image und wird jedes Mal frisch geholt: "latest" kann sich geändert haben. */
     private fun verify(tarball: File) {
-        report("Prüfe Signatur", 0f)
+        report("Checking signature", 0f)
         val sig = File(cacheDir, "$TARBALL.sig")
         val conn = (URL("$ROOTFS_URL.sig").openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
             readTimeout = 60_000
         }
         try {
-            check(conn.responseCode in 200..299) { "Signatur: HTTP ${conn.responseCode}" }
+            check(conn.responseCode in 200..299) { "Signature: HTTP ${conn.responseCode}" }
             conn.inputStream.use { input -> sig.outputStream().use { input.copyTo(it) } }
         } finally {
             conn.disconnect()
         }
         val total = tarball.length().coerceAtLeast(1)
         val error = Native.verifyImage(sig.path, tarball.path) { read, _ ->
-            report("Prüfe Signatur: ${read shr 20} / ${total shr 20} MB", read.toFloat() / total)
+            report("Checking signature: ${read shr 20} / ${total shr 20} MB", read.toFloat() / total)
             !cancelled
         }
         sig.delete()
@@ -169,28 +169,28 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         if (error != null) {
             // Nicht wiederverwenden: beim nächsten Versuch frisch laden
             tarball.delete()
-            error("Image abgelehnt: $error")
+            error("Image rejected: $error")
         }
     }
 
     private fun extract(tarball: File) {
-        report("Entpacke", 0f)
+        report("Unpacking", 0f)
         art.faeartz.kittylauncher.files.Trees.delete(proot.rootfs)
         val total = tarball.length().coerceAtLeast(1)
         val error = Native.extractRootfs(tarball.path, proot.rootfs.path) { read, entries ->
-            report("Entpacke: $entries Dateien", read.toFloat() / total)
+            report("Unpacking: $entries files", read.toFloat() / total)
             !cancelled
         }
         if (error != null) {
             art.faeartz.kittylauncher.files.Trees.delete(proot.rootfs)
             // Ein kaputtes Archiv nicht ewig wiederverwenden
             if (!cancelled) tarball.delete()
-            error("Entpacken: $error")
+            error("Unpacking: $error")
         }
     }
 
     private fun configure() {
-        report("Richte ein")
+        report("Setting up")
         val root = proot.rootfs
         // resolv.conf ist im Image ein absoluter Symlink nach /run/systemd: erst löschen, sonst schreiben wir durch.
         fun write(path: String, text: String) = File(root, path).apply { delete(); parentFile?.mkdirs(); writeText(text) }
@@ -224,11 +224,11 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
             }
             if (System.nanoTime() > deadline) {
                 process.destroyForcibly()
-                error("$step hängt (mehr als $timeoutMin min)")
+                error("$step is stuck (more than $timeoutMin min)")
             }
         }
         reader.join(1_000)
-        check(process.exitValue() == 0) { "$step fehlgeschlagen (Exit ${process.exitValue()})" }
+        check(process.exitValue() == 0) { "$step failed (exit ${process.exitValue()})" }
     }
 
     companion object {

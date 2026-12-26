@@ -100,7 +100,7 @@ fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
         // Doppelt getippt ist nicht doppelt gefüttert
         val fresh = ids.filter { id -> s.last(kind, id)?.let { System.currentTimeMillis() - it.at > 60_000 } ?: true }
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        undo = if (fresh.isEmpty()) "gerade erst eingetragen" to emptyList() else "$who ${kind.done}".trim() to cats.log(kind, fresh)
+        undo = if (fresh.isEmpty()) "you just added that" to emptyList() else "$who ${kind.done}".trim() to cats.log(kind, fresh)
     }
 
     Column(
@@ -115,22 +115,22 @@ fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
             val u = undo
             if (u != null) {
                 Text(u.first, color = Palette.foreground, fontFamily = Mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                if (u.second.isNotEmpty()) Chip("rückgängig", Palette.pink) { cats.remove(u.second); undo = null }
+                if (u.second.isNotEmpty()) Chip("undo", Palette.pink) { cats.remove(u.second); undo = null }
             } else {
-                Text("katzen", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
+                Text("cats", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, maxLines = 1, modifier = Modifier.weight(1f))
                 if (s.litter.mode != Mode.OFF) {
                     val last = s.last(Care.LITTER, null)
                     val due = CatLogic.litterDue(s, now, zone)
-                    Chip("klo " + (last?.let { CatLogic.span(now - it.at) } ?: "?"), if (due != null && now >= due) Palette.pink else Palette.dim) {
+                    Chip("litter " + (last?.let { CatLogic.span(now - it.at) } ?: "?"), if (due != null && now >= due) Palette.pink else Palette.dim) {
                         log(Care.LITTER, listOf(null), "")
                     }
                 }
-                if (s.cats.size > 1) Chip("alle", Palette.lilac) { log(Care.FOOD, s.cats.map { it.id }, "alle") }
+                if (s.cats.size > 1) Chip("all", Palette.lilac) { log(Care.FOOD, s.cats.map { it.id }, "all") }
             }
         }
         if (s.cats.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text("antippen: katzen anlegen", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+                Text("tap to add your cats", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
             }
             return@Column
         }
@@ -145,7 +145,7 @@ fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
                         val feed by rememberUpdatedState { log(Care.FOOD, listOf(c.id), c.name) }
                         Column(
                             Modifier.width(each).fillMaxHeight().clip(RoundedCornerShape(8.dp))
-                                .semantics { contentDescription = "${c.name}, ${pose.label}, $line. Antippen: gefüttert" }
+                                .semantics { contentDescription = "${c.name}, ${pose.label}, $line. Tap: fed" }
                                 .pointerInput(c.id) {
                                     detectTapGestures(onTap = { feed() }, onLongPress = {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)

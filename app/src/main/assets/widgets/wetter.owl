@@ -1,6 +1,6 @@
-widget "wetter" {
+widget "weather" {
   size: 4x2
-  meta { owl: 10; description: "Wetter von wttr.in, Stadt antippen zum Ändern"; version: "1.0"; license: "MIT" }
+  meta { owl: 10; description: "Weather from wttr.in, tap the city to change it"; version: "1.0"; license: "MIT" }
 
   state city = "Berlin" persist
   state editing = false
@@ -8,7 +8,7 @@ widget "wetter" {
   source now = clock every 1m
 
   let cur = w != null && w.ok ? w.out.current_condition[0] : null
-  // wttr.in hängt nachts noch beim Vortag: nur Tage ab heute
+  // wttr.in still shows the day before at night: only days from today on
   let today = fmtTime(now ?? 0, "yyyy-MM-dd")
   let days = w != null && w.ok ? take(filter(w.out.weather, d => d.date >= today), 3) : []
 
@@ -17,7 +17,7 @@ widget "wetter" {
     Row {
       align: center
       if editing {
-        Input { text: city; placeholder: "stadt"; weight: 1; focus: true; onSubmit: { city = trim(value); editing = false } }
+        Input { text: city; placeholder: "city"; weight: 1; focus: true; onSubmit: { city = trim(value); editing = false } }
       } else {
         Text { text: city; style: title; color: accent; onTap: editing = true }
       }

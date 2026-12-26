@@ -63,7 +63,7 @@ object Shared {
         val cats = ids.sortedWith(compareBy({ order[it] ?: Int.MAX_VALUE }, { it })).mapNotNull { id ->
             val base = local.cats.firstOrNull { it.id == id }
             val look = v("cat/$id/look")?.let { runCatching { CatLook.from(JSONObject(it)) }.getOrNull() } ?: base?.look ?: return@mapNotNull null
-            val empty = Cat(id, "katze", look)
+            val empty = Cat(id, "cat", look)
             Cat(
                 id, v("cat/$id/name")?.take(60)?.ifBlank { null } ?: empty.name, look,
                 plan(v("cat/$id/food"), empty.food), plan(v("cat/$id/meds"), empty.meds), v("cat/$id/vet")?.toLongOrNull(),
@@ -103,8 +103,8 @@ object Shared {
     /** Wirft, wenn es keine Katzendatei ist: dann darf sie nicht überschrieben werden. */
     fun decode(text: String): Map<String, Item> {
         val j = JSONObject(text)
-        check(j.optString("kittylauncher") == "cats") { "die datei gehört nicht zu den katzen" }
-        check(j.getInt("version") <= VERSION) { "die datei ist von einer neueren version, bitte kittylauncher aktualisieren" }
+        check(j.optString("kittylauncher") == "cats") { "this file does not belong to the cats" }
+        check(j.getInt("version") <= VERSION) { "this file is from a newer version, please update kittylauncher" }
         val o = j.getJSONObject("items")
         return o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { Item(it.getLong("t"), if (it.has("v")) it.getString("v") else null) } }
     }

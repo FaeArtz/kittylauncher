@@ -1,21 +1,27 @@
 package art.faeartz.kittylauncher.apps
 
-import android.content.pm.ApplicationInfo
-
-/** Ordner im Drawer, für Android- und Linux-Apps gleich benannt. Reihenfolge = Anzeige. */
+/**
+ * Ordner im Drawer, für Android- und Linux-Apps gleich benannt. Reihenfolge = Anzeige. Die Namen der Einträge
+ * stehen in den Einstellungen (zugeklappt, selbst verschoben): nicht umbenennen.
+ */
 enum class Group(val label: String) {
+    Communication("Communication"),
+    Social("Social"),
     Internet("Internet"),
-    Communication("Kommunikation"),
-    Office("Büro"),
-    Graphics("Grafik"),
-    Media("Multimedia"),
-    Development("Entwicklung"),
-    Games("Spiele"),
-    Navigation("Navigation"),
-    Education("Bildung"),
-    Tools("Werkzeuge"),
+    Ai("AI"),
+    Media("Music & video"),
+    Games("Games"),
+    Graphics("Photos & art"),
+    Shopping("Shopping & food"),
+    Money("Money"),
+    Navigation("Travel"),
+    Health("Health"),
+    Office("Office"),
+    Education("Learning"),
+    Development("Development"),
+    Tools("Tools"),
     System("System"),
-    Other("Sonstiges");
+    Other("Other");
 
     companion object {
         /** freedesktop-Kategorien (Haupt- und wichtige Zusatzkategorien) → Gruppe; spezifische zuerst. */
@@ -34,19 +40,6 @@ enum class Group(val label: String) {
                 "System" in c || "Settings" in c -> System
                 else -> Other
             }
-        }
-
-        /** ApplicationInfo.category (API 26+) → Gruppe. */
-        fun ofAndroid(category: Int): Group = when (category) {
-            ApplicationInfo.CATEGORY_GAME -> Games
-            ApplicationInfo.CATEGORY_AUDIO, ApplicationInfo.CATEGORY_VIDEO -> Media
-            ApplicationInfo.CATEGORY_IMAGE -> Graphics
-            ApplicationInfo.CATEGORY_SOCIAL -> Communication
-            ApplicationInfo.CATEGORY_NEWS -> Internet
-            ApplicationInfo.CATEGORY_MAPS -> Navigation
-            ApplicationInfo.CATEGORY_PRODUCTIVITY -> Office
-            ApplicationInfo.CATEGORY_ACCESSIBILITY -> System
-            else -> Other
         }
     }
 }

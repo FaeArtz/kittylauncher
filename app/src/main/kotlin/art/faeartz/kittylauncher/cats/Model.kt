@@ -6,17 +6,17 @@ import java.util.UUID
 
 /** Was man eintragen kann. [perCat] = false: gilt für alle (ein Katzenklo gehört nicht einer Katze). */
 enum class Care(val id: String, val label: String, val done: String, val perCat: Boolean = true) {
-    FOOD("food", "futter", "gefüttert"),
-    MEDS("meds", "medikament", "medikament gegeben"),
-    VET("vet", "tierarzt", "beim tierarzt"),
-    WEIGHT("weight", "gewicht", "gewogen"),
-    LITTER("litter", "katzenklo", "klo sauber", perCat = false);
+    FOOD("food", "food", "fed"),
+    MEDS("meds", "medication", "medication given"),
+    VET("vet", "vet", "vet visit"),
+    WEIGHT("weight", "weight", "weighed"),
+    LITTER("litter", "litter box", "litter cleaned", perCat = false);
 
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
 }
 
 enum class Mode(val id: String, val label: String) {
-    OFF("off", "aus"), HOURS("hours", "alle x stunden"), TIMES("times", "feste zeiten");
+    OFF("off", "off"), HOURS("hours", "every x hours"), TIMES("times", "fixed times");
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } ?: OFF }
 }
 

@@ -2,9 +2,9 @@ package art.faeartz.kittylauncher.agent
 
 /** Coding-Agents, die die Leiste ansprechen kann. Laufen im Arch, im Terminal. */
 enum class Agent(val id: String, val label: String, val binary: String, val npmPackage: String, val about: String) {
-    Claude("claude", "Claude Code", "claude", "@anthropic-ai/claude-code", "Anthropic, Login mit Claude-Konto oder API-Key"),
-    OpenCode("opencode", "opencode", "opencode", "opencode-ai", "offen, viele Anbieter und lokale Modelle"),
-    Codex("codex", "Codex", "codex", "@openai/codex", "OpenAI, Login mit ChatGPT-Konto oder API-Key");
+    Claude("claude", "Claude Code", "claude", "@anthropic-ai/claude-code", "Anthropic, log in with a Claude account or API key"),
+    OpenCode("opencode", "opencode", "opencode", "opencode-ai", "open source, many providers and local models"),
+    Codex("codex", "Codex", "codex", "@openai/codex", "OpenAI, log in with a ChatGPT account or API key");
 
     /** Startbefehl mit erstem Prompt; leerer Prompt = einfach starten. */
     fun command(prompt: String): String {
@@ -30,7 +30,7 @@ enum class Agent(val id: String, val label: String, val binary: String, val npmP
      */
     fun runOrHint(prompt: String): String {
         val run = command(prompt)
-        return "$run || { $binary --version >/dev/null 2>&1 || echo '→ $label startet nicht. kittylauncher-einstellungen → agent: neu installieren'; }"
+        return "$run || { $binary --version >/dev/null 2>&1 || echo '→ $label does not start. kittylauncher settings → agent: reinstall'; }"
     }
 
     companion object {

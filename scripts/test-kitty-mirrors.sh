@@ -45,7 +45,7 @@ first=$(echo "$servers" | awk '{print $1}')
 echo "$servers" | grep -q 'alt\.' && fail "veralteter Mirror drin: $servers"
 echo "$servers" | grep -q 'tot\.' && fail "toter Mirror drin: $servers"
 [ "$(echo "$servers" | awk '{print $NF}')" = mirror.archlinuxarm.org ] || fail "Geo-IP nicht als Rückfall am Ende: $servers"
-echo "$out" | grep -q '^alt .* veraltet$' || fail "veraltet nicht angezeigt: $out"
+echo "$out" | grep -q '^alt .* outdated$' || fail "veraltet nicht angezeigt: $out"
 cmp -s "$t/mirrorlist.kitty-orig" "$t/orig" || fail "Original nicht gesichert"
 [ -e "$t/marker" ] || fail "Marker fehlt"
 

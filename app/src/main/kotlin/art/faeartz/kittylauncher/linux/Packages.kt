@@ -58,7 +58,7 @@ object Packages {
         if (repo.isNotEmpty()) parts += "pacman -S --needed$yes ${repo.joinToString(" ")}"
         val helpers = install.filter { it in aur }.sorted()
         when {
-            helpers.size == 2 -> parts += "kitty-aur beide"
+            helpers.size == 2 -> parts += "kitty-aur both"
             helpers.size == 1 -> parts += "kitty-aur ${helpers[0]}"
         }
         val gone = remove.filter { it !in aur }.sorted()

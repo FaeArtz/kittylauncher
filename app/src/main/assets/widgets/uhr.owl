@@ -1,14 +1,14 @@
-widget "uhr" {
+widget "clock" {
   size: 2x2
   padding: 6
-  meta { owl: 10; description: "Analoge Uhr in Lila und Pink"; version: "1.0"; license: "MIT" }
+  meta { owl: 10; description: "Analog clock in purple and pink"; version: "1.0"; license: "MIT" }
 
   source now = clock every 1s
   let h = num(fmtTime(now, "H"))
   let m = num(fmtTime(now, "m"))
   let s = num(fmtTime(now, "s"))
 
-  // 0 Grad ist 12 Uhr, im Uhrzeigersinn
+  // 0 degrees is 12 o'clock, clockwise
   Canvas {
     fill: true
     let cx = width / 2

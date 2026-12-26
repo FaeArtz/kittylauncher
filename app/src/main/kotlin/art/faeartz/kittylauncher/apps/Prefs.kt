@@ -13,7 +13,7 @@ class Prefs(context: Context) {
     var showIcons by mutableStateOf(sp.getBoolean("icons", true)); private set
     var agent by mutableStateOf(Agent.byId(sp.getString("agent", null))); private set
     var favorites by mutableStateOf(sp.getString("favorites", "")!!.split('\n').filter { it.isNotEmpty() }); private set
-    var layout by mutableStateOf(sp.getString("layout", "de")!!); private set
+    var layout by mutableStateOf(sp.getString("layout", null) ?: if (java.util.Locale.getDefault().language == "de") "de" else "us"); private set
     /** Zugeklappte Gruppen im Drawer, als "tab:Gruppe". */
     var collapsed by mutableStateOf(sp.getStringSet("collapsed", emptySet())!!.toSet()); private set
 
@@ -43,6 +43,16 @@ class Prefs(context: Context) {
     fun chooseIcons(on: Boolean) { showIcons = on; sp.edit().putBoolean("icons", on).apply() }
     fun chooseAgent(a: Agent?) { agent = a; sp.edit().putString("agent", a?.id).apply() }
     fun toggleFavorite(key: String) { favorites = Favorites.toggle(favorites, key); sp.edit().putString("favorites", favorites.joinToString("\n")).apply() }
+    /** Selbst verschobene Apps: Schlüssel → Gruppe. Gespeichert als "schlüssel=Gruppe". */
+    var movedApps by mutableStateOf(sp.getStringSet("groups", emptySet())!!.mapNotNull { l ->
+        Group.entries.firstOrNull { it.name == l.substringAfterLast('=') }?.let { l.substringBeforeLast('=') to it }
+    }.toMap()); private set
+    fun groupOf(item: LaunchItem): Group = movedApps[item.key] ?: item.group
+    /** null = wieder automatisch. */
+    fun moveApp(key: String, group: Group?) {
+        movedApps = if (group == null) movedApps - key else movedApps + (key to group)
+        sp.edit().putStringSet("groups", movedApps.map { (k, g) -> "$k=${g.name}" }.toSet()).apply()
+    }
     fun chooseLayout(l: String) { layout = l; sp.edit().putString("layout", l).apply() }
     fun toggleCollapsed(key: String) {
         collapsed = if (key in collapsed) collapsed - key else collapsed + key

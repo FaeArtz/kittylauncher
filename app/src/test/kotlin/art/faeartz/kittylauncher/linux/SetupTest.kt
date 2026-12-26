@@ -50,7 +50,7 @@ class SetupTest {
 
     @Test fun befehle() {
         assertEquals("pacman -S --needed --noconfirm btop htop", Packages.command(setOf("htop", "btop"), emptySet(), groups, confirm = false))
-        assertEquals("pacman -S --needed --noconfirm base-devel git && kitty-aur beide",
+        assertEquals("pacman -S --needed --noconfirm base-devel git && kitty-aur both",
             Packages.command(setOf("yay", "paru"), emptySet(), groups, confirm = false))
         assertEquals("pacman -S --needed base-devel git && kitty-aur paru", Packages.command(setOf("paru"), emptySet(), groups, confirm = true))
         assertEquals("pacman -Rns htop yay-bin && rm -f /usr/local/bin/yay", Packages.command(emptySet(), setOf("yay", "htop"), groups, confirm = true))
@@ -72,9 +72,9 @@ class SetupTest {
         assertNull(SetupChoice(user = "_x").problem(""))
         assertTrue(SetupChoice(user = "Finn").problem("")!!.startsWith("name"))
         assertTrue(SetupChoice(user = "1x").problem("")!!.startsWith("name"))
-        assertEquals("den namen gibt es im system schon (als konto oder gruppe)", SetupChoice(user = "alarm").problem(""))
-        assertEquals("passwort: mindestens 4 zeichen", SetupChoice(user = "finn", sudo = Sudo.PASS, password = "abc").problem("abc"))
-        assertEquals("die passwörter sind nicht gleich", SetupChoice(user = "finn", sudo = Sudo.PASS, password = "geheim").problem("geheim2"))
+        assertEquals("the system already uses that name (as an account or group)", SetupChoice(user = "alarm").problem(""))
+        assertEquals("password: at least 4 characters", SetupChoice(user = "finn", sudo = Sudo.PASS, password = "abc").problem("abc"))
+        assertEquals("the passwords don't match", SetupChoice(user = "finn", sudo = Sudo.PASS, password = "geheim").problem("geheim2"))
         assertNull(SetupChoice(user = "finn", sudo = Sudo.PASS, password = "geheim").problem("geheim"))
     }
 

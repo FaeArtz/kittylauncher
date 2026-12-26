@@ -40,13 +40,13 @@ class CatShare(context: Context, private val cats: Cats) {
     private fun cloud(a: Account) = Nextcloud(a.server, a.login, a.password, a.user)
 
     fun login(address: String, open: (String) -> Unit) {
-        val server = Nextcloud.address(address) ?: return say("das ist keine https-adresse")
+        val server = Nextcloud.address(address) ?: return say("that is not an https address")
         login?.cancel()
         _state.update { it.copy(waiting = true, message = null) }
         login = scope.launch {
             try {
                 val l = runInterruptible { Nextcloud.startLogin(server) }
-                check(l.url.startsWith("https://") && l.endpoint.startsWith("https://")) { "die nextcloud nennt eine adresse ohne https" }
+                check(l.url.startsWith("https://") && l.endpoint.startsWith("https://")) { "the nextcloud gave an address without https" }
                 kotlinx.coroutines.withContext(Dispatchers.Main) { open(l.url) }
                 // Der Zugang gilt 20 Minuten; Netzaussetzer beim App-Wechsel sind normal
                 var got: Nextcloud.Companion.Account? = null
@@ -55,8 +55,8 @@ class CatShare(context: Context, private val cats: Cats) {
                     got = try { runInterruptible { Nextcloud.poll(l) } } catch (e: IOException) { null }
                     if (got != null) break
                 }
-                val acc = got ?: error("die anmeldung ist abgelaufen")
-                check(acc.server.startsWith("https://")) { "die nextcloud nennt eine adresse ohne https" }
+                val acc = got ?: error("the login has expired")
+                check(acc.server.startsWith("https://")) { "the nextcloud gave an address without https" }
                 val (user, name) = again { Nextcloud.user(acc) }
                 val a = Account(acc.server, acc.login, acc.password, user, name)
                 lock.withLock {
@@ -69,7 +69,7 @@ class CatShare(context: Context, private val cats: Cats) {
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                Log.w(TAG, "anmelden", e)
+                Log.w(TAG, "login", e)
                 _state.update { it.copy(waiting = false, message = why(e)) }
             }
         }
@@ -83,7 +83,7 @@ class CatShare(context: Context, private val cats: Cats) {
     fun disconnect() {
         val a = account ?: return
         sp.edit().clear().apply()
-        _state.value = State(message = "getrennt, die katzen bleiben auf dem handy")
+        _state.value = State(message = "disconnected, the cats stay on this phone")
         scope.launch { runCatching { cloud(a).logout() } }
     }
 
@@ -93,7 +93,7 @@ class CatShare(context: Context, private val cats: Cats) {
             sync()
             try {
                 runInterruptible { cloud(a).share(FILE, user) }
-                say("für $user freigegeben. jetzt das andere handy verbinden.")
+                say("shared with $user. now connect the other phone.")
             } catch (e: Exception) { say(why(e)) }
         }
     }
@@ -107,7 +107,7 @@ class CatShare(context: Context, private val cats: Cats) {
 
     fun now(quiet: Boolean = false) {
         if (account == null) return
-        if (!quiet) say("gleicht ab …")
+        if (!quiet) say("syncing …")
         scope.launch { sync(quiet) }
     }
 
@@ -131,12 +131,12 @@ class CatShare(context: Context, private val cats: Cats) {
                 delay(300L * (i + 1))
             }
             cats.sync()
-            if (!done) say("gerade viel los, gleich nochmal")
-            else if (!quiet || _state.value.message?.startsWith(OOPS) == true) say("abgeglichen")
+            if (!done) say("busy right now, trying again soon")
+            else if (!quiet || _state.value.message?.startsWith(OOPS) == true) say("synced")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: Exception) {
-            Log.i(TAG, "abgleich: $e")
+            Log.i(TAG, "sync: $e")
             say(why(e))
         }
     }
@@ -149,13 +149,13 @@ class CatShare(context: Context, private val cats: Cats) {
 
     private fun why(e: Exception) = OOPS + when (e) {
         is Nextcloud.Http, is IllegalStateException -> e.message
-        is IOException -> "keine verbindung zur nextcloud, die einträge kommen später nach"
+        is IOException -> "can't reach the nextcloud, your entries will follow later"
         else -> e.message ?: e.javaClass.simpleName
     }
 
     companion object {
         private const val TAG = "cats"
         private const val OOPS = "✗ "
-        const val FILE = "kittylauncher-katzen.json"
+        const val FILE = "kittylauncher-cats.json"
     }
 }

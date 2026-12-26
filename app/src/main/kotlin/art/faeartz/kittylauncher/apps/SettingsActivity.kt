@@ -43,23 +43,23 @@ class SettingsActivity : ComponentActivity() {
                 Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             ) {
-                Text("einstellungen", color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.padding(bottom = 16.dp))
+                Text("settings", color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.padding(bottom = 16.dp))
 
-                Section("aussehen")
-                Toggle("app-icons zeigen", "aus = reine textliste im terminal-look", p.showIcons) { p.chooseIcons(it) }
+                Section("look")
+                Toggle("show app icons", "off = plain text list, terminal style", p.showIcons) { p.chooseIcons(it) }
 
                 Section("agent")
                 for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
-                Choice("jedes mal fragen", "keiner als standard", p.agent == null) { p.chooseAgent(null) }
+                Choice("ask every time", "no default", p.agent == null) { p.chooseAgent(null) }
                 p.agent?.let { a ->
-                    if (app.proot.installed) Link("${a.label} im arch neu installieren") {
+                    if (app.proot.installed) Link("reinstall ${a.label} in arch") {
                         startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, a.label,
-                            rootCommand = "echo '→ installiere ${a.label} neu…' && ${a.install}"))
+                            rootCommand = "echo '→ reinstalling ${a.label}…' && ${a.install}"))
                     }
                 }
 
-                Section("linux-tastatur")
-                for ((id, label) in listOf("de" to "deutsch", "us" to "englisch (us)")) {
+                Section("linux keyboard")
+                for ((id, label) in listOf("de" to "german", "us" to "english (us)")) {
                     Choice(label, null, p.layout == id) {
                         p.chooseLayout(id)
                         runCatching { Native.waylandLayout(id) }
@@ -67,7 +67,7 @@ class SettingsActivity : ComponentActivity() {
                 }
 
                 if (app.proot.installed) {
-                    Section("linux-pakete")
+                    Section("linux packages")
                     LinuxPackages(app)
                 }
 
@@ -80,11 +80,11 @@ class SettingsActivity : ComponentActivity() {
                     if (intent.getBooleanExtra(SHOW_HANDY, false)) { kotlinx.coroutines.delay(300); handySpot.bringIntoView() }
                 }
                 Column(Modifier.bringIntoViewRequester(handySpot)) {
-                    Section("handy-dateien im linux")
+                    Section("phone files in linux")
                     HandySection(app)
                 }
 
-                Section("purr (handy-befehl)")
+                Section("purr (phone command)")
                 PurrSection(app)
 
                 val updateSpot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
@@ -97,13 +97,13 @@ class SettingsActivity : ComponentActivity() {
                 }
 
                 Section("android")
-                Link("standard-launcher wählen") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
-                Link("begrüßung nochmal zeigen") {
+                Link("choose default launcher") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                Link("show the welcome screens again") {
                     p.showWelcomeAgain()
                     startActivity(Intent(this@SettingsActivity, art.faeartz.kittylauncher.HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                     finish()
                 }
-                Link("quellcode und lizenzen") {
+                Link("source code and licenses") {
                     runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(art.faeartz.kittylauncher.update.Updates.REPO))) }
                 }
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
@@ -118,16 +118,16 @@ class SettingsActivity : ComponentActivity() {
 
     @Composable private fun UpdateSection(app: KittyApp) {
         val u = app.updates
-        Toggle("nach updates schauen", "einmal am tag bei github, installiert wird erst, wenn du tippst", u.auto) { u.chooseAuto(it) }
+        Toggle("check for updates", "once a day on github, nothing gets installed until you tap", u.auto) { u.chooseAuto(it) }
         val r = u.available
-        if (r == null) Link("jetzt nachsehen") { u.checkNow() }
+        if (r == null) Link("check now") { u.checkNow() }
         else {
-            Text("${r.tag} ist da (${r.size / 1_000_000} mb)", color = Palette.lilac, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+            Text("${r.tag} is out (${r.size / 1_000_000} mb)", color = Palette.lilac, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
             if (r.notes.isNotEmpty()) Text(r.notes.take(1500), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
-            Text("der launcher startet dabei neu, offene linux-programme werden beendet.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
-            Link("installieren") { u.install() }
+            Text("this restarts the launcher and closes running linux programs.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            Link("install") { u.install() }
         }
-        Text(listOfNotNull("installiert: ${u.current}", u.status).joinToString(" · "), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        Text(listOfNotNull("installed: ${u.current}", u.status).joinToString(" · "), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
     }
 
     /** Bereich, der nach der Android-Erlaubnis eingeschaltet werden soll. */
@@ -138,7 +138,7 @@ class SettingsActivity : ComponentActivity() {
             // Basis geht auch ohne Benachrichtigungen, nur "purr notify" dann nicht
             if (granted || it == art.faeartz.kittylauncher.purr.Area.BASIS) (application as KittyApp).purrPrefs.setArea(it, true)
             // Fragt Android nicht mehr (zweimal abgelehnt), passiert sonst sichtbar nichts
-            if (!granted) android.widget.Toast.makeText(this, "android-erlaubnis fehlt: app-infos → berechtigungen", android.widget.Toast.LENGTH_LONG).show()
+            if (!granted) android.widget.Toast.makeText(this, "android permission missing: app info → permissions", android.widget.Toast.LENGTH_LONG).show()
         }
         purrPending = null
         purrTick++
@@ -169,14 +169,14 @@ class SettingsActivity : ComponentActivity() {
     @Composable private fun PurrSection(app: KittyApp) {
         val pp = app.purrPrefs
         @Suppress("UNUSED_EXPRESSION") purrTick
-        Text("\"purr\" im linux gibt skripten und agents zugriff aufs handy (purr help zeigt alles). jeder bereich ist aus, bis du ihn einschaltest.",
+        Text("\"purr\" in linux gives scripts and agents access to your phone (purr help shows everything). every area is off until you switch it on.",
             color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         for (a in art.faeartz.kittylauncher.purr.Area.entries) {
             val perm = purrPermission(a)
             val granted = perm == null || androidx.core.content.ContextCompat.checkSelfPermission(this, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val on = pp.allowed(a)
-            val hint = a.about + (if (a == art.faeartz.kittylauncher.purr.Area.FILES) " (ordner unter handy-dateien)" else "") + when {
-                on && !granted -> " · android-erlaubnis fehlt: aus- und wieder einschalten"
+            val hint = a.about + (if (a == art.faeartz.kittylauncher.purr.Area.FILES) " (folders under phone files)" else "") + when {
+                on && !granted -> " · android permission missing: switch off and on again"
                 else -> ""
             }
             Toggle(a.label, hint, on) { want ->
@@ -206,13 +206,13 @@ class SettingsActivity : ComponentActivity() {
         val pp = app.purrPrefs
         @Suppress("UNUSED_EXPRESSION") purrTick
         val scope = rememberCoroutineScope()
-        Choice("aus", "/sdcard zeigt nur, was linux selbst dort anlegt (download, documents, pictures …)",
+        Choice("off", "/sdcard only shows what linux created there itself (download, documents, pictures …)",
             h.mode == art.faeartz.kittylauncher.files.StorageMode.OFF) { h.choose(art.faeartz.kittylauncher.files.StorageMode.OFF) }
-        Choice("einzelne ordner", "freigegebene ordner liegen als kopie in ~/handy/<ordner>, abgleich jede minute solange linux läuft. braucht den platz doppelt.",
+        Choice("single folders", "shared folders are copied to ~/phone/<folder> and synced every minute while linux runs. needs the space twice.",
             h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) { h.choose(art.faeartz.kittylauncher.files.StorageMode.FOLDERS) }
         val granted = h.allFilesGranted()
-        Choice("ganzer speicher", "android-recht \"zugriff auf alle dateien\": ~/handy zeigt direkt auf /sdcard, ohne kopie" +
-            if (h.mode == art.faeartz.kittylauncher.files.StorageMode.ALL && !granted) " · recht fehlt noch, tippen" else "",
+        Choice("whole storage", "android's \"all files access\": ~/phone points straight to /sdcard, no copy. every linux program and agent can then read, change and delete all of it" +
+            if (h.mode == art.faeartz.kittylauncher.files.StorageMode.ALL && !granted) " · permission missing, tap" else "",
             h.mode == art.faeartz.kittylauncher.files.StorageMode.ALL) {
             h.choose(art.faeartz.kittylauncher.files.StorageMode.ALL)
             if (!h.allFilesGranted()) {
@@ -223,36 +223,36 @@ class SettingsActivity : ComponentActivity() {
             }
         }
         if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS || pp.allowed(art.faeartz.kittylauncher.purr.Area.FILES)) {
-            Text("freigegebene ordner" + if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) " (in ~/handy und für purr)" else " (für purr)",
+            Text("shared folders" + if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) " (in ~/phone and for purr)" else " (for purr)",
                 color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
             for ((name, uri) in pp.folders) {
                 Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(name, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                    Text("[entfernen]", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable {
+                    Text("[remove]", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable {
                         runCatching { contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
                         pp.removeFolder(name)
                     }.padding(6.dp))
                 }
             }
-            if (pp.folders.isEmpty()) Text("noch kein ordner freigegeben", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
-            Box(Modifier.padding(start = 16.dp)) { Link("ordner freigeben") { pickFolder.launch(null) } }
+            if (pp.folders.isEmpty()) Text("no folder shared yet", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
+            Box(Modifier.padding(start = 16.dp)) { Link("share a folder") { pickFolder.launch(null) } }
             if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) {
-                Text("entfernte ordner: die kopie in ~/handy bleibt liegen, wird aber nicht mehr abgeglichen.",
+                Text("removed folders: the copy in ~/phone stays, but is no longer synced.",
                     color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
                 for ((name, q) in h.questions) {
-                    Text("$name: ${q.text}. nichts wurde gelöscht.", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
+                    Text("$name: ${q.text}. nothing was deleted.", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(start = 16.dp, top = 8.dp))
                     Box(Modifier.padding(start = 16.dp)) {
-                        Link("stimmt so, auch auf der anderen seite löschen (${q.count})") {
+                        Link("that's right, delete on the other side too (${q.count})") {
                             if (!h.running) scope.launch { h.syncNow(mapOf(name to art.faeartz.kittylauncher.files.FolderSync.Answer.Delete(q.count))) }
                         }
                     }
                     Box(Modifier.padding(start = 16.dp)) {
-                        Link("nein, zurückholen") { if (!h.running) scope.launch { h.syncNow(mapOf(name to art.faeartz.kittylauncher.files.FolderSync.Answer.Restore)) } }
+                        Link("no, bring them back") { if (!h.running) scope.launch { h.syncNow(mapOf(name to art.faeartz.kittylauncher.files.FolderSync.Answer.Restore)) } }
                     }
                 }
                 h.status?.let { Text(it, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp)) }
                 Box(Modifier.padding(start = 16.dp)) {
-                    Link(if (h.running) "gleicht ab …" else "jetzt abgleichen") { if (!h.running) scope.launch { h.syncNow() } }
+                    Link(if (h.running) "syncing …" else "sync now") { if (!h.running) scope.launch { h.syncNow() } }
                 }
             }
         }
@@ -270,38 +270,38 @@ class SettingsActivity : ComponentActivity() {
         val permitted = remember(termuxTick) { t.permitted }
         var test by remember { mutableStateOf<String?>(null) }
         val scope = rememberCoroutineScope()
-        Text("termux kann neben dem arch laufen: \"tx befehl\" in der leiste, agents, widget-befehle und ~/.shortcuts im drawer.",
+        Text("termux can run next to arch: \"tx command\" in the bar, agents, widget commands and ~/.shortcuts in the drawer.",
             color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
-        Status(installed, "termux ist installiert", "termux fehlt (am besten von f-droid oder github, die play-version ist veraltet)")
+        Status(installed, "termux is installed", "termux is missing (best from f-droid or github, the play version is outdated)")
         if (!installed) return
-        Status(permitted, "darf befehle in termux ausführen", "berechtigung fehlt")
-        if (!permitted) OutlineButton("berechtigung erlauben") { askTermux.launch(art.faeartz.kittylauncher.termux.Termux.PERMISSION) }
-        Text("einmal in termux ausführen, damit termux befehle von kittylauncher annimmt:", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        Status(permitted, "may run commands in termux", "permission missing")
+        if (!permitted) OutlineButton("grant permission") { askTermux.launch(art.faeartz.kittylauncher.termux.Termux.PERMISSION) }
+        Text("run this once in termux so it accepts commands from kittylauncher:", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
         Text(art.faeartz.kittylauncher.termux.Termux.SETUP_COMMAND, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineButton("kopieren", Palette.dim) {
+            OutlineButton("copy", Palette.dim) {
                 getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
                     android.content.ClipData.newPlainText("termux", art.faeartz.kittylauncher.termux.Termux.SETUP_COMMAND))
-                android.widget.Toast.makeText(this@SettingsActivity, "kopiert", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this@SettingsActivity, "copied", android.widget.Toast.LENGTH_SHORT).show()
             }
-            OutlineButton("termux öffnen", Palette.dim) { t.openSession(this@SettingsActivity, null, "termux") }
+            OutlineButton("open termux", Palette.dim) { t.openSession(this@SettingsActivity, null, "termux") }
         }
         if (permitted) {
             Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlineButton("verbindung testen") {
+                OutlineButton("test connection") {
                     test = "…"
                     scope.launch {
                         val r = withContext(Dispatchers.IO) { t.run("echo ok; uname -m", 10.0) }
-                        test = if (r.code == 0 && r.out.startsWith("ok")) "✓ termux antwortet (${r.out.lines().getOrNull(1).orEmpty()})" else "✗ ${r.err.ifBlank { "code ${r.code}" }}"
+                        test = if (r.code == 0 && r.out.startsWith("ok")) "✓ termux answers (${r.out.lines().getOrNull(1).orEmpty()})" else "✗ ${r.err.ifBlank { "code ${r.code}" }}"
                     }
                 }
             }
             test?.let { Text(it, color = if (it.startsWith("✓")) Palette.lilac else Palette.hotPink, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
         }
-        Text("agents laufen in", color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
+        Text("agents run in", color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
         val p = app.prefs
-        Choice("arch", "standard; claude code, opencode und codex laufen dort sicher", p.agentBackend == "arch") { p.chooseAgentBackend("arch") }
-        Choice("termux", "fragt beim ersten mal, ob nodejs + agent installiert werden; nicht jeder agent läuft unter termux", p.agentBackend == "termux") { p.chooseAgentBackend("termux") }
+        Choice("arch", "default, claude code, opencode and codex all work there", p.agentBackend == "arch") { p.chooseAgentBackend("arch") }
+        Choice("termux", "asks the first time whether to install nodejs + agent. not every agent works in termux", p.agentBackend == "termux") { p.chooseAgentBackend("termux") }
     }
 
     @Composable private fun Status(ok: Boolean, yes: String, no: String) {
@@ -322,7 +322,7 @@ class SettingsActivity : ComponentActivity() {
                 selected = now
             }
         }
-        Text("haken = installiert. abhaken entfernt das paket wieder.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        Text("checked = installed. uncheck to remove a package.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         PackagePicker(groups, selected, installed) { selected = it }
         val add = selected - installed
         val remove = installed - selected
@@ -333,11 +333,11 @@ class SettingsActivity : ComponentActivity() {
             ).joinToString("\n")
             Text(summary, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("verwerfen", Palette.dim) { selected = installed }
-                OutlineButton("im terminal anwenden") {
+                OutlineButton("discard", Palette.dim) { selected = installed }
+                OutlineButton("apply in terminal") {
                     // Als root vor der Shell, mit frischer Datenbank (sonst 404 bei veralteten Paketen)
                     val command = "pacman -Sy && " + Packages.command(add, remove, groups, confirm = true)
-                    startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, "pakete", rootCommand = command))
+                    startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, "packages", rootCommand = command))
                 }
             }
         }
@@ -353,7 +353,7 @@ class SettingsActivity : ComponentActivity() {
                 Text(label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
                 Text(hint, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             }
-            Text(if (on) "[an]" else "[aus]", color = if (on) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 15.sp)
+            Text(if (on) "[on]" else "[off]", color = if (on) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 15.sp)
         }
     }
 

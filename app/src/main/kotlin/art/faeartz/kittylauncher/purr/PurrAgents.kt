@@ -26,6 +26,6 @@ object PurrAgents {
                 f.parentFile?.mkdirs()
                 f.writeText(new)
             }
-        }.onFailure { android.util.Log.w("purr", "anleitung für agents: $home/$rel", it) }
+        }.onFailure { android.util.Log.w("purr", "agent instructions: $home/$rel", it) }
     }
 }

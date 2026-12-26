@@ -1,18 +1,18 @@
 #!/bin/bash
-# kitty-aur: installiert yay oder paru (die fertigen -bin-Pakete aus dem AUR, nichts wird kompiliert).
-#   kitty-aur yay | paru | beide
-# makepkg läuft nie als root. Gebaut wird darum als versteckter Benutzer kitty-aur; als root rufen
-# Wrapper in /usr/local/bin yay/paru über ihn auf. Ein normaler Benutzer nutzt yay/paru direkt.
+# kitty-aur: installs yay or paru (the prebuilt -bin packages from the AUR, nothing gets compiled).
+#   kitty-aur yay | paru | both
+# makepkg never runs as root, so a hidden user kitty-aur does the building. As root, wrappers in
+# /usr/local/bin call yay/paru through that user. A normal user runs yay/paru directly.
 set -euo pipefail
 builder=kitty-aur
 home=/var/lib/kitty-aur
 
-usage() { echo "kitty-aur yay | paru | beide" >&2; exit 2; }
+usage() { echo "kitty-aur yay | paru | both" >&2; exit 2; }
 [ $# -eq 1 ] || usage
 case "$1" in
     yay) helpers=(yay) ;;
     paru) helpers=(paru) ;;
-    beide|both) helpers=(yay paru) ;;
+    both|beide) helpers=(yay paru) ;;
     *) usage ;;
 esac
 
@@ -23,29 +23,29 @@ fi
 need=()
 for p in base-devel git sudo; do pacman -Qq "$p" >/dev/null 2>&1 || need+=("$p"); done
 if [ ${#need[@]} -gt 0 ]; then
-    echo "→ brauche zuerst: ${need[*]}"
+    echo "→ needed first: ${need[*]}"
     pacman -S --needed --noconfirm "${need[@]}"
 fi
 
 if ! id "$builder" >/dev/null 2>&1; then
     useradd -r -m -d "$home" -s /bin/bash "$builder"
 fi
-# Nur root kann zu kitty-aur wechseln (kein Passwort gesetzt), sudo braucht er für pacman -U
+# Only root can switch to kitty-aur (no password set), it needs sudo for pacman -U
 echo "$builder ALL=(ALL:ALL) NOPASSWD: ALL" > /etc/sudoers.d/20-kitty-aur
 chmod 440 /etc/sudoers.d/20-kitty-aur
 
 for h in "${helpers[@]}"; do
     if pacman -Qq "$h-bin" >/dev/null 2>&1 || pacman -Qq "$h" >/dev/null 2>&1; then
-        echo "→ $h ist schon da"
+        echo "→ $h is already installed"
     else
-        echo "→ baue $h-bin aus dem AUR"
+        echo "→ building $h-bin from the AUR"
         su - "$builder" -c "set -e; rm -rf build/$h-bin; mkdir -p build; cd build; \
             git clone -q https://aur.archlinux.org/$h-bin.git; cd $h-bin; makepkg -si --noconfirm --needed"
         rm -rf "$home/build/$h-bin"
     fi
     cat > "/usr/local/bin/$h" <<WRAP
 #!/bin/bash
-# kittylauncher (kitty-aur): als root über $builder, weil makepkg nicht als root läuft
+# kittylauncher (kitty-aur): as root through $builder, because makepkg does not run as root
 if [ "\$(id -u)" = 0 ]; then exec su - $builder -c "cd /tmp && /usr/bin/$h \$(printf '%q ' "\$@")"; fi
 exec /usr/bin/$h "\$@"
 WRAP

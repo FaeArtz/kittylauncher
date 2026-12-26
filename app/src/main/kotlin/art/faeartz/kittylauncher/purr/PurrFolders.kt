@@ -26,7 +26,7 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(e.tree, e.docId)
         val out = ArrayList<Entry>()
         // Keine Antwort ist ein Fehler, kein leerer Ordner: der Abgleich hielte sonst alles für gelöscht
-        val cursor = resolver.query(uri, columns, null, null, null) ?: throw IOException("ordner nicht lesbar: ${e.name}")
+        val cursor = resolver.query(uri, columns, null, null, null) ?: throw IOException("folder not readable: ${e.name}")
         cursor.use { c ->
             while (c.moveToNext()) out += Entry(
                 e.tree, c.getString(0), c.getString(1) ?: "?", c.getString(2) ?: "",
@@ -80,7 +80,7 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
             for (c in children(e)) copyOut(c, File(dest, safe(c.name)))
         } else {
             resolver.openInputStream(e.uri)?.use { i -> dest.outputStream().use { i.copyTo(it) } }
-                ?: throw IOException("lesen ging nicht: ${e.name}")
+                ?: throw IOException("can't read: ${e.name}")
         }
     }
 
@@ -91,14 +91,14 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
         val existing = children(parent).firstOrNull { it.name == src.name }
         if (src.isDirectory) {
             val dir = existing?.takeIf { it.dir } ?: create(parent, src.name, Document.MIME_TYPE_DIR)
-                ?: throw IOException("ordner anlegen ging nicht: ${src.name}")
+                ?: throw IOException("can't create folder: ${src.name}")
             written += dir.name + "/"
             for (c in src.listFiles().orEmpty().sortedBy { it.name }) written += copyIn(c, dir).map { "${dir.name}/$it" }
         } else {
             val target = existing?.takeIf { !it.dir } ?: create(parent, src.name, mimeOf(src.name))
-                ?: throw IOException("datei anlegen ging nicht: ${src.name}")
+                ?: throw IOException("can't create file: ${src.name}")
             resolver.openOutputStream(target.uri, "wt")?.use { o -> src.inputStream().use { it.copyTo(o) } }
-                ?: throw IOException("schreiben ging nicht: ${src.name}")
+                ?: throw IOException("can't write: ${src.name}")
             written += target.name
         }
         return written

@@ -71,8 +71,8 @@ class PurrTest {
 
     @Test fun hilfeZeigtAusgeschalteteBereiche() {
         val h = Purr.usage(setOf(Area.BASIS))
-        assertTrue(h.contains("[basis]\n"))
-        assertTrue(h.contains("[standort] aus, einschalten"))
+        assertTrue(h.contains("[basic]\n"))
+        assertTrue(h.contains("[location] off, switch it on"))
     }
 
     @Test fun json() {
@@ -92,6 +92,9 @@ class PurrTest {
         assertTrue(again.startsWith(mine))
         assertTrue(again.contains("zwei") && !again.contains("eins"))
         assertTrue(again.endsWith("noch was von mir\n"))
+        // Der deutsche Block von früher wird ersetzt, nicht verdoppelt
+        val old = "meins\n\n" + Purr.OLD_BLOCK_START + "\nalter text\n" + Purr.BLOCK_END + "\nrest\n"
+        assertEquals("meins\n\n" + Purr.BLOCK_START + "\nneu\n" + Purr.BLOCK_END + "\nrest\n", Purr.mergeBlock(old, "neu"))
         // Unverändert, wenn schon aktuell: dann schreibt PurrAgents nichts
         assertEquals(again, Purr.mergeBlock(again, "zwei"))
     }

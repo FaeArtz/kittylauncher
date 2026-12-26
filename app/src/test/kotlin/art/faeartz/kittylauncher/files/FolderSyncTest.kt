@@ -82,10 +82,10 @@ class FolderSyncTest {
         assertEquals(listOf("a.txt"), r.conflicts)
         assertEquals("linux", read(local, "a.txt"))
         assertEquals("linux", read(phone, "a.txt"))
-        assertEquals("handy!", read(local, "a (vom handy).txt"))
+        assertEquals("handy!", read(local, "a (from phone).txt"))
         // Die Konfliktkopie geht beim nächsten Mal auch aufs Handy
         sync()
-        assertEquals("handy!", read(phone, "a (vom handy).txt"))
+        assertEquals("handy!", read(phone, "a (from phone).txt"))
     }
 
     @Test fun loeschenInBeideRichtungen() {
@@ -128,9 +128,9 @@ class FolderSyncTest {
     }
 
     @Test fun konfliktNameMitUndOhneEndung() {
-        assertEquals("bild (vom handy).jpg", FolderSync.conflictName("bild.jpg"))
-        assertEquals("README (vom handy)", FolderSync.conflictName("README"))
-        assertEquals(".bashrc (vom handy)", FolderSync.conflictName(".bashrc"))
+        assertEquals("bild (from phone).jpg", FolderSync.conflictName("bild.jpg"))
+        assertEquals("README (from phone)", FolderSync.conflictName("README"))
+        assertEquals(".bashrc (from phone)", FolderSync.conflictName(".bashrc"))
     }
 
     /** Linux neu installiert oder Modus gewechselt: die Originale auf dem Handy dürfen nicht weg. */
@@ -156,8 +156,8 @@ class FolderSyncTest {
         put(phone, "b.txt", "eins"); put(local, "b.txt", "zwei")
         val r = sync()
         assertEquals(listOf("b.txt"), r.conflicts)
-        assertEquals(setOf("a.txt", "b.txt", "b (vom handy).txt"), local.list()!!.toSet())
-        assertEquals("eins", read(local, "b (vom handy).txt"))
+        assertEquals(setOf("a.txt", "b.txt", "b (from phone).txt"), local.list()!!.toSet())
+        assertEquals("eins", read(local, "b (from phone).txt"))
     }
 
     @Test fun symlinkZaehltNichtAlsGeloescht() {

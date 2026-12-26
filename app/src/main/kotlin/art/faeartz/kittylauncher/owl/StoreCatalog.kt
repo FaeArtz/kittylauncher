@@ -32,7 +32,7 @@ object StoreCatalog {
      */
     fun parse(text: String): List<StoreEntry> {
         val root = JSONObject(text)
-        require(root.optInt("format") == 1) { "unbekanntes Katalogformat ${root.opt("format")}" }
+        require(root.optInt("format") == 1) { "unknown catalog format ${root.opt("format")}" }
         val list = root.optJSONArray("widgets") ?: return emptyList()
         return (0 until list.length()).mapNotNull { i ->
             val o = list.optJSONObject(i) ?: return@mapNotNull null
@@ -64,8 +64,8 @@ object StoreCatalog {
 
     /** null, wenn die geladene Datei die aus dem Katalog ist; sonst warum nicht. */
     fun verify(e: StoreEntry, data: ByteArray): String? = when {
-        data.size != e.bytes -> "Größe stimmt nicht (${data.size} statt ${e.bytes} Bytes)"
-        sha256(data) != e.sha256 -> "Prüfsumme stimmt nicht"
+        data.size != e.bytes -> "wrong size (${data.size} instead of ${e.bytes} bytes)"
+        sha256(data) != e.sha256 -> "checksum does not match"
         else -> null
     }
 }
@@ -82,10 +82,10 @@ object RightKinds {
     val ALL = listOf(SHELL, NET, FILES, ANDROID)
 
     fun label(cat: String) = when (cat) {
-        SHELL -> "befehle im arch"
-        NET -> "netz"
-        FILES -> "dateien im arch"
-        ANDROID -> "daten vom handy"
+        SHELL -> "commands in arch"
+        NET -> "network"
+        FILES -> "files in arch"
+        ANDROID -> "phone data"
         else -> cat
     }
 

@@ -1,0 +1,31 @@
+name: Something is broken
+description: A crash, something that looks wrong or doesn't work
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What did you do, what did you expect, what happened instead? Screenshots help.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: kittylauncher version
+      description: Settings, at the very bottom under updates
+      placeholder: 0.1.0-beta.2
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: Galaxy Z Flip5, Android 16
+    validations:
+      required: true
+  - type: input
+    id: keyboard
+    attributes:
+      label: Keyboard app
+      description: Only if it is about typing
+      placeholder: Gboard, SwiftKey, Samsung
