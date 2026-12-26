@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -41,10 +42,16 @@ fun OwlCanvas(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     val density = LocalDensity.current.density
     var size by remember { mutableStateOf(Size.Zero) }
     var ops by remember { mutableStateOf<JSONArray?>(null) }
-    val frame = ctx.frame.value
-    val renders = ctx.renders.value
-    LaunchedEffect(id, renders, size, frame) {
-        if (size.width > 0 && size.height > 0) ops = ctx.draw(id, size.width / density, size.height / density)
+    // Außerhalb der Composition gelesen: ein Bild soll nur neu malen, nicht die Kachel neu aufbauen
+    LaunchedEffect(id, size, ctx) {
+        if (size.width <= 0 || size.height <= 0) return@LaunchedEffect
+        var mark = ""
+        var moving by mutableStateOf(false)
+        snapshotFlow { ctx.renders.value to if (moving && !ctx.framed()) ctx.frame.value else 0L }.collect {
+            val d = ctx.draw(id, size.width / density, size.height / density, mark)
+            moving = d?.moving == true
+            if (d == null) { ops = null; mark = "" } else if (d.ops != null) { ops = d.ops; mark = d.mark }
+        }
     }
     Canvas(modifier.onSizeChanged { size = Size(it.width.toFloat(), it.height.toFloat()) }) {
         ops?.let { scale(density, density, Offset.Zero) { CanvasPainter(this, ctx.images).ops(it) } }

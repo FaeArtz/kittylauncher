@@ -6,15 +6,19 @@ import art.faeartz.kittylauncher.terminal.TerminalActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.ZoneId
+
+/** Eine Zeichnung aus der Engine. [ops] fehlt, wenn sie noch dieselbe ist; [moving]: das nächste Bild kann anders aussehen. */
+class Drawn(val ops: JSONArray?, val mark: String, val moving: Boolean)
 
 /**
  * Ein laufendes Widget: lädt es in die Engine, fragt Quellen ab, tickt Trigger und hält den Baum aktuell.
@@ -50,6 +54,12 @@ class WidgetHost(
     private val started = System.nanoTime()
     private var tile = JSONObject()
     private var needsLinux = false
+    /** Kennzeichen des letzten Baums und der zuletzt gespeicherten Werte: Gleiches schickt die Engine nicht noch einmal. */
+    private var treeMark = ""
+    private var savedMark = ""
+    private val rendering = kotlinx.coroutines.sync.Mutex()
+    /** Die Farben ändern sich fast nie, also nur bei einem Themenwechsel mitschicken. */
+    private var sentColors: Map<String, Long>? = null
     private val sourceErrors = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** Hinweis statt leerer Werte, solange Linux fehlt und das Widget Befehle braucht. */
     private val linuxHint: String? get() = when {
@@ -70,7 +80,8 @@ class WidgetHost(
     /** Hat es `every frame`? Dann läuft vor jedem Bild erst [frame]. */
     var framed = false; private set
     /** `fps:` des Widgets, sonst 30. */
-    val fps: Int get() = (OwlValues.num(_tree.value?.optJSONObject("p")?.opt("fps")) ?: 30.0).toInt().coerceIn(1, 60)
+    val fps: Int get() = (OwlValues.num(_tree.value?.optJSONObject("p")?.opt("fps")) ?: 30.0).toInt().coerceIn(1, if (power.isPowerSaveMode) SAVER_FPS else 60)
+    private val power = context.getSystemService(android.os.PowerManager::class.java)
     private var lastFrame = 0L
     private var hosts = emptySet<String>()
     val seconds: Double get() = (System.nanoTime() - started) / 1e9
@@ -125,6 +136,7 @@ class WidgetHost(
 
     suspend fun load(): Boolean {
         if (id != 0L) return true
+        sentColors = null
         val r = Owl.call("load", 0, JSONObject().put("src", source).put("host", hostInfo()).put("restore", store.restore(instance)))
         if (r.has("error")) {
             _error.value = if (r.has("line")) "line ${r.optInt("line")}: ${r.optString("error")}" else r.optString("error")
@@ -145,8 +157,9 @@ class WidgetHost(
     private fun hostInfo(): JSONObject {
         val now = System.currentTimeMillis() / 1000.0
         val offset = ZoneId.systemDefault().rules.getOffset(java.time.Instant.now()).totalSeconds
+        val colors = OwlTheme.colors
         return JSONObject()
-            .put("theme", OwlTheme.json())
+            .apply { if (colors !== sentColors) { put("theme", OwlTheme.json()); sentColors = colors } }
             .put("lang", art.faeartz.kittylauncher.UI_LOCALE.language)
             .put("now", now)
             .put("time", (System.nanoTime() - started) / 1e9)
@@ -188,10 +201,12 @@ class WidgetHost(
             while (isActive) {
                 val now = System.currentTimeMillis()
                 Owl.call("host", id, hostInfo())
-                handle(Owl.call("tick", id, JSONObject().put("now", now / 1000.0)))
-                pollSources(now)
+                val t = Owl.call("tick", id, JSONObject().put("now", now / 1000.0))
+                handle(t)
+                val fastest = pollSources(now)
                 render()
-                delay(TICK_MS)
+                val pause = pause(System.currentTimeMillis(), animated || t.optBoolean("quick"), fastest)
+                withTimeoutOrNull(pause) { wake.receive() }
             }
         }
     }
@@ -207,8 +222,13 @@ class WidgetHost(
         id = 0
     }
 
-    private suspend fun pollSources(now: Long) {
-        val list = Owl.call("sources", id).optJSONArray("sources") ?: return
+    /** Weckt [start] vor der Zeit: nach einem Tippen kann eine Quelle etwas anderes wollen. */
+    private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
+
+    /** Fragt ab, was fällig ist; gibt den kürzesten Abstand aller Quellen in Millisekunden zurück. */
+    private suspend fun pollSources(now: Long): Long {
+        var fastest = Long.MAX_VALUE
+        val list = Owl.call("sources", id).optJSONArray("sources") ?: return fastest
         for (i in 0 until list.length()) {
             val s = list.getJSONObject(i)
             val name = s.getString("name")
@@ -216,6 +236,7 @@ class WidgetHost(
             val arg = if (s.isNull("arg")) null else s.get("arg").toString()
             // Musik ohne eigenes `every` jede Sekunde, sonst hinkt das Cover dem Song eine Minute nach
             val every = (s.optDouble("every", 60.0).let { if (kind == "android.media") minOf(it, 1.0) else it } * 1000).toLong()
+            fastest = minOf(fastest, every)
             val changed = arg != lastArg[name] && (now - (lastRun[name] ?: 0)) >= 1000
             val due = now - (lastRun[name] ?: 0) >= every
             if (kind == "file" && arg != null) {
@@ -227,7 +248,7 @@ class WidgetHost(
                 continue
             }
             if (name in running) continue
-            lastRun[name] = now
+            lastRun[name] = counted(now, every)
             lastArg[name] = arg ?: ""
             // Recht entzogen: die Quelle bekommt einen Fehler statt eines Werts, die Kachel zeigt warum
             val cat = RightKinds.ofSource(kind)
@@ -251,6 +272,7 @@ class WidgetHost(
                 }
             }
         }
+        return fastest
     }
 
     /** Langsame Quellen laufen nebenher, damit eine hängende nicht die anderen aufhält. */
@@ -264,30 +286,37 @@ class WidgetHost(
             if (failed) sourceErrors[name] = "$name: ${r.err.lineSequence().first { it.isNotBlank() }.take(120)}" else sourceErrors.remove(name)
             handle(Owl.call("setSource", id, JSONObject().put("name", name).put("out", r.out).put("err", r.err).put("code", r.code)))
             render()
+            wake.trySend(Unit)
         }
     }
 
     suspend fun render() {
         if (id == 0L) return
-        val r = Owl.call("render", id)
+        // Der Reihe nach, sonst überholt ein alter Baum einen neuen
+        rendering.withLock { renderNow() }
+    }
+
+    private suspend fun renderNow() {
+        val r = Owl.call("render", id, JSONObject().put("seen", treeMark))
         if (r.has("error")) {
             _error.value = r.optString("error")
         } else {
             _error.value = r.optJSONArray("errors")?.takeIf { it.length() > 0 }?.optString(0) ?: linuxHint ?: sourceErrors.values.firstOrNull()
-            _tree.value = r.getJSONObject("tree")
+            r.optJSONObject("tree")?.let { _tree.value = it; treeMark = r.optString("mark") }
+            // Auch bei gleichem Baum: eine Zeichnung kann Werte lesen, die darin nicht vorkommen
             _renders.value++
         }
     }
 
-    suspend fun draw(canvas: Int, w: Float, h: Float): JSONArray? {
+    /** [seen] ist das Kennzeichen der Zeichnung, die schon zu sehen ist; ist sie noch dieselbe, fehlen die `ops`. */
+    suspend fun draw(canvas: Int, w: Float, h: Float, seen: String): Drawn? {
         if (id == 0L) return null
-        if (animated) Owl.call("host", id, JSONObject().put("time", (System.nanoTime() - started) / 1e9))
-        val r = Owl.call("draw", id, JSONObject().put("canvas", canvas).put("w", w.toDouble()).put("h", h.toDouble()))
+        val r = Owl.call("draw", id, JSONObject().put("canvas", canvas).put("w", w.toDouble()).put("h", h.toDouble()).put("time", seconds).put("seen", seen))
         if (r.has("error")) {
             _error.value = r.optString("error")
             return null
         }
-        return r.optJSONArray("ops")
+        return Drawn(r.optJSONArray("ops"), r.optString("mark"), r.optBoolean("moving"))
     }
 
     fun fire(handler: Int, args: JSONObject = JSONObject()) {
@@ -295,6 +324,7 @@ class WidgetHost(
             if (id == 0L) return@launch
             handle(Owl.call("fire", id, JSONObject().put("handler", handler).put("args", args)))
             render()
+            wake.trySend(Unit)
         }
     }
 
@@ -304,8 +334,10 @@ class WidgetHost(
             return
         }
         r.optJSONArray("actions")?.let { act(it) }
-        val p = Owl.call("persisted", id)
+        val r2 = Owl.call("persisted", id, JSONObject().put("seen", savedMark))
+        val p = r2.optJSONObject("values") ?: return
         store.save(instance, p.optJSONObject("plain"), p.optJSONObject("secret"))
+        savedMark = r2.optString("mark")
     }
 
     private suspend fun act(list: JSONArray) {
@@ -330,6 +362,7 @@ class WidgetHost(
         images.forget()
         // sonst liest file() erst nach der nächsten Dateiänderung wieder
         fileStamps.clear()
+        wake.trySend(Unit)
     }
 
     /** Für `x = run("…")`: Befehl im Arch, Ausgabe getrimmt als neuer Wert. */
@@ -343,5 +376,12 @@ class WidgetHost(
 
     companion object {
         const val TICK_MS = 250L
+        /** Ab wann der Abstand zur nächsten Abfrage zählt: ab der vollen Sekunde, sonst überspringen Uhren ab und zu eine. */
+        fun counted(now: Long, every: Long): Long = if (every >= 1000) now - now % 1000 else now
+
+        /** Bis zum nächsten Nachsehen: ruhigen Widgets reicht jede volle Sekunde (Uhren springen dann auch genau). */
+        fun pause(now: Long, quick: Boolean, fastest: Long): Long = if (quick || fastest < 1000) TICK_MS else 1000 - now % 1000
+        /** Mehr Bilder pro Sekunde gibt es im Energiesparmodus nicht. */
+        const val SAVER_FPS = 10
     }
 }

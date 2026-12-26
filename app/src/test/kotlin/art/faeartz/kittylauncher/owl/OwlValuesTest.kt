@@ -63,4 +63,22 @@ class OwlValuesTest {
             "dark_background", "selection", "cursor") + (0..15).map { "color$it" }
         for (n in names) assertTrue(n, OwlTheme.colors.containsKey(n))
     }
+
+    @Test fun ruhigeWidgetsSchlafenBisZurVollenSekunde() {
+        assertEquals(300, WidgetHost.pause(5_700, quick = false, fastest = 1000))
+        assertEquals(1000, WidgetHost.pause(5_000, quick = false, fastest = Long.MAX_VALUE))
+        assertEquals(WidgetHost.TICK_MS, WidgetHost.pause(5_700, quick = true, fastest = 60_000))
+        assertEquals(WidgetHost.TICK_MS, WidgetHost.pause(5_700, quick = false, fastest = 250))
+    }
+
+    @Test fun sekundenUhrLaesstKeineSekundeAus() {
+        // Krummer Start, ein Tippen zwischendurch, einmal eine Millisekunde zu früh geweckt
+        var last = 0L
+        val shown = ArrayList<Long>()
+        for (now in listOf(10_700L, 10_950, 11_000, 11_999, 12_000, 12_950, 13_002, 14_001)) {
+            if (now - last >= 1000) { shown += now / 1000; last = WidgetHost.counted(now, 1000) }
+        }
+        assertEquals(listOf(10L, 11, 12, 13, 14), shown)
+        assertEquals(10_700, WidgetHost.counted(10_700, 250))
+    }
 }

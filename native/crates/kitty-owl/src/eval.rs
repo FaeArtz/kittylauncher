@@ -102,20 +102,66 @@ pub const THEME: &[&str] = &[
     "color15",
 ];
 
-/** Lokale Namen: Lambda-Parameter, `let` in Knoten und Handlern, for-Variablen. */
+/// Lokale Namen: Lambda-Parameter, `let` in Knoten und Handlern, for-Variablen.
+///
+/// Eine Kette statt einer Liste: ein neuer Name kostet so immer gleich viel, egal wie viele es schon gibt. Eine
+/// Zeichnung legt pro Bild schnell tausend an.
 #[derive(Clone, Default)]
 pub struct Scope {
-    vars: Rc<Vec<(Rc<str>, Value)>>,
+    last: Option<Rc<Var>>,
+}
+
+/// Namen stehen im Quelltext und wiederholen sich in jedem Bild: einmal anlegen, danach nur noch zeigen.
+fn intern(name: &str) -> Rc<str> {
+    thread_local! {
+        static NAMES: std::cell::RefCell<std::collections::HashSet<Rc<str>>> = Default::default();
+    }
+    NAMES.with(|n| {
+        let mut n = n.borrow_mut();
+        if let Some(r) = n.get(name) {
+            return r.clone();
+        }
+        // Mehr verschiedene hat kein Widget; so wächst die Liste nicht über Jahre
+        if n.len() > 10_000 {
+            n.clear();
+        }
+        let r: Rc<str> = name.into();
+        n.insert(r.clone());
+        r
+    })
+}
+
+struct Var {
+    name: Rc<str>,
+    value: Value,
+    before: Option<Rc<Var>>,
 }
 
 impl Scope {
     pub fn with(&self, name: &str, v: Value) -> Scope {
-        let mut vars = (*self.vars).clone();
-        vars.push((name.into(), v));
-        Scope { vars: Rc::new(vars) }
+        Scope {
+            last: Some(Rc::new(Var { name: intern(name), value: v, before: self.last.clone() })),
+        }
     }
     pub fn get(&self, name: &str) -> Option<&Value> {
-        self.vars.iter().rev().find(|(k, _)| &**k == name).map(|(_, v)| v)
+        let mut at = self.last.as_deref();
+        while let Some(v) = at {
+            if &*v.name == name {
+                return Some(&v.value);
+            }
+            at = v.before.as_deref();
+        }
+        None
+    }
+}
+
+/// Von Hand, sonst räumt sich eine sehr lange Kette rekursiv ab und sprengt den Stapel.
+impl Drop for Var {
+    fn drop(&mut self) {
+        let mut next = self.before.take();
+        while let Some(v) = next {
+            next = Rc::try_unwrap(v).ok().and_then(|mut v| v.before.take());
+        }
     }
 }
 
@@ -241,7 +287,7 @@ impl<'a> Ev<'a> {
         if THEME.contains(&n) {
             let argb = self.globals.theme(n).unwrap_or(0xff888888);
             return Ok(Value::Color(Color {
-                theme: Some(n.into()),
+                theme: Some(intern(n)),
                 argb,
             }));
         }

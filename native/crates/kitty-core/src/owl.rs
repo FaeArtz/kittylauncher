@@ -65,8 +65,50 @@ fn s<'a>(j: &'a J, k: &str) -> &'a str {
     j.get(k).and_then(J::as_str).unwrap_or("")
 }
 
+fn mark(v: &impl std::hash::Hash) -> String {
+    use std::hash::Hasher;
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    v.hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// Dasselbe wie [unless_seen] für eine Zeichnung, die schon als Text vorliegt.
+fn drawing(j: &J, ops: &str, moving: bool) -> String {
+    let mark = mark(&ops);
+    if s(j, "seen") == mark {
+        return format!(r#"{{"moving":{moving}}}"#);
+    }
+    format!(r#"{{"moving":{moving},"mark":"{mark}","ops":{ops}}}"#)
+}
+
+/// Baum oder gespeicherte Werte nur mitschicken, wenn sie anders ist als die mit dem Kennzeichen `seen`. Das Einlesen und
+/// Neuzeichnen in Kotlin kostet mehr als das Ausrechnen, und meistens hat sich nichts geändert.
+fn unless_seen(j: &J, key: &str, v: J, mut rest: J) -> J {
+    let mark = mark(&v);
+    if s(j, "seen") != mark {
+        rest[key] = v;
+        rest["mark"] = J::String(mark);
+    }
+    rest
+}
+
+fn draw(rt: &mut Runtime, j: &J) -> String {
+    let f = |k: &str| j.get(k).and_then(J::as_f64).unwrap_or(0.0);
+    let time = j.get("time").and_then(J::as_f64).unwrap_or(rt.host.time);
+    match rt.draw_at(f("canvas") as u32, f("w"), f("h"), time) {
+        Ok((ops, moving)) => drawing(j, &wire::draw(&ops), moving),
+        Err(e) => error(e.0).to_string(),
+    }
+}
+
 pub fn call(op: &str, id: i64, arg: &str) -> String {
     let j: J = if arg.is_empty() { J::Null } else { serde_json::from_str(arg).unwrap_or(J::Null) };
+    if op == "draw" {
+        return WIDGETS.with(|w| match w.borrow_mut().get_mut(&id) {
+            Some(rt) => draw(rt, &j),
+            None => error("no such widget").to_string(),
+        });
+    }
     let out = match op {
         "load" => {
             let src = s(&j, "src");
@@ -137,15 +179,11 @@ pub fn call(op: &str, id: i64, arg: &str) -> String {
             json!({})
         }),
         "render" => with(id, |rt| match rt.render(j.get("screen").and_then(J::as_bool).unwrap_or(false)) {
-            Ok(n) => json!({ "tree": wire::node(&n), "errors": std::mem::take(&mut rt.errors) }),
-            Err(e) => error(e.0),
-        }),
-        "draw" => with(id, |rt| {
-            let f = |k: &str| j.get(k).and_then(J::as_f64).unwrap_or(0.0);
-            match rt.draw(f("canvas") as u32, f("w"), f("h")) {
-                Ok(ops) => json!({ "ops": wire::draw(&ops) }),
-                Err(e) => error(e.0),
+            Ok(n) => {
+                let errors = std::mem::take(&mut rt.errors);
+                unless_seen(&j, "tree", wire::node(&n), json!({ "errors": errors }))
             }
+            Err(e) => error(e.0),
         }),
         "asset" => with(id, |rt| json!({ "base64": rt.prog.asset(s(&j, "name")) })),
         "fire" => with(id, |rt| {
@@ -175,14 +213,18 @@ pub fn call(op: &str, id: i64, arg: &str) -> String {
             Ok(a) => actions(a),
             Err(e) => error(e.0),
         }),
-        "tick" => with(id, |rt| actions(rt.tick(j.get("now").and_then(J::as_f64).unwrap_or(0.0)))),
+        "tick" => with(id, |rt| {
+            let mut out = actions(rt.tick(j.get("now").and_then(J::as_f64).unwrap_or(0.0)));
+            out["quick"] = J::Bool(rt.quick());
+            out
+        }),
         "frame" => with(id, |rt| {
             host_info(&j, &mut rt.host);
             actions(rt.frame(j.get("dt").and_then(J::as_f64).unwrap_or(0.0)))
         }),
         "persisted" => with(id, |rt| {
             let (plain, secret) = rt.persisted();
-            json!({ "plain": wire::map(&plain), "secret": wire::map(&secret) })
+            unless_seen(&j, "values", json!({ "plain": wire::map(&plain), "secret": wire::map(&secret) }), json!({}))
         }),
         "errors" => with(id, |rt| json!({ "errors": std::mem::take(&mut rt.errors) })),
         "close" => {
@@ -249,6 +291,48 @@ mod tests {
         assert_eq!(r["name"], "w");
         assert_eq!(r["size"], json!([4.0, 2.0]));
         assert_eq!(r["hosts"], json!(["api.example.org"]));
+    }
+
+    #[test]
+    fn unveraendertes_kommt_nicht_noch_einmal() {
+        let src = r#"widget "z" { state n = 0
+          let wave = sin(time)
+          Column { onTap: n = n + 1
+            Canvas { circle(1, 1, 5 + n) }
+            Canvas { circle(1, 1, 5 + wave) }
+            Canvas { if n > 0 { circle(1, 1, time) } } } }"#;
+        let id = j(call("load", 0, &json!({ "src": src }).to_string()))["id"].as_i64().unwrap();
+        let render = |seen: &str| j(call("render", id, &json!({ "seen": seen }).to_string()));
+        let draw = |c: u32, t: f64, seen: &J| j(call("draw", id, &json!({ "canvas": c, "w": 10, "h": 10, "time": t, "seen": seen }).to_string()));
+        let t = render("");
+        let again = render(t["mark"].as_str().unwrap());
+        assert!(t["tree"].is_object() && again.get("tree").is_none() && again["errors"].is_array());
+
+        let still = draw(0, 1.0, &J::Null);
+        assert_eq!((&still["moving"], still["ops"].is_array()), (&json!(false), true));
+        assert!(draw(0, 2.0, &still["mark"]).get("ops").is_none());
+
+        // time steckt in einem let außerhalb: gilt trotzdem als bewegt und wird jedes Bild neu gerechnet
+        let a = draw(1, 1.0, &J::Null);
+        let b = draw(1, 2.0, &a["mark"]);
+        assert_eq!(b["moving"], true);
+        assert_ne!(a["ops"], b["ops"]);
+        assert_eq!(draw(1, 2.0, &b["mark"])["moving"], true, "auch aus dem Zwischenspeicher");
+
+        assert_eq!(draw(2, 1.0, &J::Null)["moving"], false);
+        call("fire", id, &json!({ "handler": 0 }).to_string());
+        render("");
+        assert_eq!(draw(2, 1.0, &J::Null)["moving"], true);
+        assert!(draw(0, 2.0, &still["mark"])["ops"].is_array(), "n ist anders, also neu");
+    }
+
+    #[test]
+    fn schnelle_trigger_melden_sich() {
+        for (every, quick) in [("500ms", true), ("1s", true), ("5s", false), ("frame", false)] {
+            let src = format!("widget \"z\" {{ state n = 0 every {every} {{ n = n + 1 }} Text {{ text: n }} }}");
+            let id = j(call("load", 0, &json!({ "src": src }).to_string()))["id"].as_i64().unwrap();
+            assert_eq!(j(call("tick", id, r#"{"now":100}"#))["quick"], quick, "{every}");
+        }
     }
 
     #[test]

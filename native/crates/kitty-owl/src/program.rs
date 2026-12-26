@@ -615,7 +615,10 @@ pub struct Runtime {
     pub host: HostInfo,
     state: HashMap<String, Value>,
     sources: HashMap<String, Value>,
-    lets: RefCell<HashMap<String, Value>>,
+    /** Fertig gerechnete `let`s; true: es hat `time` gelesen und gilt nur für dieses Bild. */
+    lets: RefCell<HashMap<String, (Value, bool)>>,
+    /** Wurde `time` gelesen? Sagt nach [Runtime::draw], ob die Zeichnung mitläuft. */
+    saw_time: Cell<bool>,
     computing: RefCell<HashSet<String>>,
     history: HashMap<String, Vec<Value>>,
     prev: HashMap<String, (Value, Value)>,
@@ -644,13 +647,17 @@ impl Globals for Env<'_> {
         if let Some(v) = rt.sources.get(name) {
             return Some(v.clone());
         }
-        if let Some(v) = rt.lets.borrow().get(name) {
+        if let Some((v, timed)) = rt.lets.borrow().get(name) {
+            if *timed {
+                rt.saw_time.set(true);
+            }
             return Some(v.clone());
         }
         if let Some(l) = rt.prog.lets.iter().find(|l| l.name == name) {
             return Some(rt.let_value(l));
         }
         if name == "time" {
+            rt.saw_time.set(true);
             return Some(Value::Num(rt.host.time));
         }
         if name == "str" {
@@ -740,6 +747,7 @@ impl Runtime {
             state: HashMap::new(),
             sources: HashMap::new(),
             lets: RefCell::new(HashMap::new()),
+            saw_time: Cell::new(false),
             computing: RefCell::new(HashSet::new()),
             history: HashMap::new(),
             prev: HashMap::new(),
@@ -797,6 +805,7 @@ impl Runtime {
         if !self.computing.borrow_mut().insert(l.name.clone()) {
             return Value::Null;
         }
+        let before = self.saw_time.replace(false);
         let v = match &l.kind {
             LetKind::Expr(e) => {
                 let env = Env { rt: self };
@@ -806,7 +815,9 @@ impl Runtime {
             LetKind::Prev { .. } => self.prev.get(&l.name).map(|p| p.0.clone()).unwrap_or_default(),
         };
         self.computing.borrow_mut().remove(&l.name);
-        self.lets.borrow_mut().insert(l.name.clone(), v.clone());
+        let timed = self.saw_time.get();
+        self.saw_time.set(before || timed);
+        self.lets.borrow_mut().insert(l.name.clone(), (v.clone(), timed));
         v
     }
 
@@ -1054,6 +1065,14 @@ impl Runtime {
         out.extend(self.run_change_triggers(None));
         self.started = true;
         out
+    }
+
+    /** Hat es einen `every`-Trigger unter zwei Sekunden? Dann muss der Host öfter als jede Sekunde nachsehen. */
+    pub fn quick(&self) -> bool {
+        self.prog
+            .triggers
+            .iter()
+            .any(|t| t.kind == TriggerKind::Every && self.eval_num(&t.expr).is_some_and(|s| s < 2.0))
     }
 
     pub fn has_frames(&self) -> bool {
@@ -1532,6 +1551,17 @@ impl Runtime {
             .with("height", Value::Num(height));
         let mut count = 0;
         self.draw_items(&ev, &items, &scope, &mut count, 0)
+    }
+
+    /** Wie [Runtime::draw] für den Zeitpunkt `time`; dazu, ob das nächste Bild anders aussehen kann. */
+    pub fn draw_at(&mut self, canvas: u32, width: f64, height: f64, time: f64) -> R<(Vec<DrawOp>, bool)> {
+        if self.host.time != time {
+            self.host.time = time;
+            self.lets.borrow_mut().retain(|_, (_, timed)| !*timed);
+        }
+        self.saw_time.set(false);
+        let ops = self.draw(canvas, width, height)?;
+        Ok((ops, self.saw_time.get()))
     }
 
     fn draw_items(&self, ev: &Ev, items: &[Item], scope: &Scope, count: &mut usize, depth: usize) -> R<Vec<DrawOp>> {

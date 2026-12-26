@@ -129,9 +129,10 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
     val ctx = remember(host) {
         OwlContext(
             fire = { h, args -> host.fire(h, args) },
-            draw = { c, w, h -> host.draw(c, w, h) },
+            draw = { c, w, h, seen -> host.draw(c, w, h, seen) },
             frame = frame,
             renders = renders,
+            framed = { host.framed },
             images = host.images,
             visible = shown,
             web = host.web,

@@ -7,6 +7,7 @@ license = "MIT"
 
 [dependencies]
 regex = "1"
+serde = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 base64 = "0.22"
 unicode-normalization = "0.1"

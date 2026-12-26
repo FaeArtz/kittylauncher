@@ -1226,6 +1226,7 @@ version = "0.1.0"
 dependencies = [
  "base64",
  "regex",
+ "serde",
  "serde_json",
  "unicode-normalization",
 ]
