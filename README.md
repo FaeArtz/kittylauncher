@@ -62,7 +62,7 @@ If you already use Termux, kittylauncher can run commands and agents there too.
 ### Widgets
 
 The song that's playing with its cover, calendar, a sticky note, battery, clock, weather, 2048, a pixel bat and pacman
-updates are built in. To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
+updates are built in, and a real terminal you can put on the home screen. To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
 [widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
 from Omalauncher, and can draw images, shaders and 3D scenes. Before you add one, you see which commands it runs and which servers it talks to.
 

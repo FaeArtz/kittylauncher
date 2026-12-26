@@ -20,8 +20,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import art.faeartz.kittylauncher.KittyApp
-import art.faeartz.kittylauncher.cats.Cats
 import art.faeartz.kittylauncher.cats.CatsTile
+import art.faeartz.kittylauncher.terminal.CommandDialog
+import art.faeartz.kittylauncher.terminal.TerminalTile
+import art.faeartz.kittylauncher.terminal.TileTerminals
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
@@ -55,12 +57,14 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
         Box(area) { Box((if (scrolls) Modifier.fillMaxWidth().height(cell * usedRows) else Modifier.fillMaxSize())
             .onGloballyPositioned { drag.grids[page] = PageGrid(it, cellPx, rows) }) { mine.forEach { p ->
             key(p.instance) {
-                val native = p.widget == Cats.WIDGET
+                val native = NativeWidget.of(p.widget) != null
                 val host = remember(p.instance, generation) { if (native) null else widgets.host(p) }
                 Box(
                     Modifier.offset(cell * p.col, cell * p.row).size(cell * p.w, cell * p.h).padding(4.dp).draggedTile(drag, p),
                 ) {
-                    if (native) {
+                    if (p.widget == TileTerminals.WIDGET) {
+                        TerminalTile(app, p, visible) { drag.hold(p) }
+                    } else if (native) {
                         CatsTile(app, visible) { own -> drag.hold(p, own) }
                     } else if (host == null) {
                         Missing(p) { drag.hold(p) }
@@ -163,6 +167,11 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
 @Composable
 private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemove: () -> Unit, onResize: (Placement) -> Unit) {
     var showRights by remember { mutableStateOf(false) }
+    var showCommand by remember { mutableStateOf(false) }
+    if (showCommand) {
+        CommandDialog(app, p.instance) { showCommand = false }
+        return
+    }
     if (showRights) {
         RightsDialog(app, p.widget) { showRights = false }
         return
@@ -183,7 +192,8 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
             }
             Text("to move it, hold it and drag. the screen edge turns the page.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (p.widget != Cats.WIDGET) OutlineButton("permissions") { showRights = true }
+                if (p.widget == TileTerminals.WIDGET) OutlineButton("command") { showCommand = true }
+                if (NativeWidget.of(p.widget) == null) OutlineButton("permissions") { showRights = true }
                 OutlineButton("remove", onClick = onRemove)
                 OutlineButton("done", onClick = onDismiss)
             }
@@ -241,5 +251,3 @@ private fun RightsDialog(app: KittyApp, widget: String, onDismiss: () -> Unit) {
         }
     }
 }
-
-/** Dieselbe Form wie die Rechte eines OWL-Widgets. */

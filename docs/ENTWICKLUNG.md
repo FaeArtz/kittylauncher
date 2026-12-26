@@ -26,6 +26,10 @@ Widgets: hold a tile and drag it, the screen edge turns the page, tiles in the w
 `owl/Arrange.kt`). Holding it still opens its menu, or runs the widget's own `onLongPress` when you let go. A removed tile
 can be brought back for 8 seconds, its saved values are deleted after that.
 
+Terminal tile: `terminal/TileTerminals.kt` keeps the shells per tile in the app, not in the page. Nothing starts before you
+tap it. A tap opens it over the whole home screen (`TerminalPane.kt`, shared with the terminal window), closing leaves the
+shell running. "command" in the tile menu sets what it runs, for example `btop`.
+
 The terminal comes with two helpers from kittylauncher:
 `kitty-mirrors` measures the Arch ARM mirrors and writes down the fastest ones that are up to date (runs
 during setup, and once after updating an old installation). `kitty-aur yay`, `kitty-aur paru`

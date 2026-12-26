@@ -40,6 +40,7 @@ class KittyApp : Application() {
     val apps by lazy { art.faeartz.kittylauncher.apps.AppRepository(this) }
     val wayland by lazy { art.faeartz.kittylauncher.wayland.WaylandHost(this) }
     val widgets by lazy { art.faeartz.kittylauncher.owl.Widgets(this) }
+    val terminals by lazy { art.faeartz.kittylauncher.terminal.TileTerminals(this) }
     val cats by lazy { art.faeartz.kittylauncher.cats.Cats(this) }
     val purrPrefs by lazy { art.faeartz.kittylauncher.purr.PurrPrefs(this) }
     val purr by lazy { art.faeartz.kittylauncher.purr.PurrBridge(this, scope) }
@@ -55,7 +56,7 @@ class KittyApp : Application() {
         super.onCreate()
         // Halten Compose-Zustand: entstünden sie erst nebenbei in einem anderen Thread, während ein Fenster sich
         // aufbaut, stürzt es ab ("Reading a state that was created after the snapshot was taken")
-        prefs; purrPrefs; handy; updates; voice; voice.models; screenPrefs
+        prefs; purrPrefs; handy; updates; voice; voice.models; screenPrefs; terminals
         themes.start()
         purr.start()
         // Erinnerungen neu stellen: nach einem Absturz oder erzwungenen Stopp sind die Wecker weg

@@ -5,8 +5,21 @@ import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import art.faeartz.kittylauncher.cats.Cats
+import art.faeartz.kittylauncher.terminal.TileTerminals
 
-const val CATS_ABOUT = "Pixel cats that show who is hungry: food, litter, medication, weight, vet, with history and reminders"
+/** In Kotlin gebaute Widgets: haben keinen Quelltext, aus dem sich das lesen ließe. */
+data class NativeWidget(val id: String, val title: String, val category: String, val w: Int, val h: Int, val about: String,
+    val commands: List<String> = emptyList(), val actions: List<String> = emptyList()) {
+    companion object {
+        val ALL = listOf(
+            NativeWidget(Cats.WIDGET, "cats", "daily", 4, 2, "Pixel cats that show who is hungry: food, litter, medication, weight, vet, with history and reminders",
+                actions = listOf("reminders (off until you switch them on)")),
+            NativeWidget(TileTerminals.WIDGET, "terminal", "linux", 4, 3, "A real terminal on your home screen, a shell or a program like btop. Tap to start it and to type, hold to pick the command",
+                commands = listOf("the shell or command you choose, once you tap the tile")),
+        )
+        fun of(id: String): NativeWidget? = ALL.firstOrNull { it.id == id }
+    }
+}
 
 /** Ein Widget im Regal, egal woher; genau eins von [local] und [store] ist gesetzt. */
 data class ShelfItem(
@@ -24,7 +37,7 @@ object Shelf {
     /** Reihenfolge der bekannten Kategorien; andere aus dem Store kommen dahinter. */
     private val ORDER = listOf("daily", "time", "music & art", "linux", "games", "pen & paper")
     private val BUILT_IN = mapOf(
-        Cats.WIDGET to "daily", "asset:notes.owl" to "daily", "asset:wetter.owl" to "daily", "asset:akku.owl" to "daily",
+        "asset:notes.owl" to "daily", "asset:wetter.owl" to "daily", "asset:akku.owl" to "daily",
         "asset:calendar.owl" to "time", "asset:uhr.owl" to "time", "asset:song.owl" to "music & art",
         "asset:system.owl" to "linux", "asset:updates.owl" to "linux", "asset:2048.owl" to "games", "asset:pet.owl" to "games",
     )
@@ -33,8 +46,9 @@ object Shelf {
         val inStore = store.map { "store:${it.id}" }.toSet()
         // Installierte stehen als Store-Eintrag da; nur ohne Store (offline, dort entfernt) aus dem eigenen Bestand
         val own = local.filter { it.id !in inStore }.map { e ->
-            val (w, h) = if (e.native) 4 to 2 else size(e.source)
-            ShelfItem(e.id, e.title, if (e.native) CATS_ABOUT else about(e.source), w, h, BUILT_IN[e.id].orEmpty(),
+            val n = NativeWidget.of(e.id)
+            val (w, h) = if (n != null) n.w to n.h else size(e.source)
+            ShelfItem(e.id, e.title, n?.about ?: about(e.source), w, h, n?.category ?: BUILT_IN[e.id].orEmpty(),
                 if (e.bundled) ShelfItem.State.BUILT_IN else if (e.fromStore) ShelfItem.State.INSTALLED else ShelfItem.State.IMPORTED, local = e)
         }
         return own + store.map { e ->
@@ -72,7 +86,7 @@ object Shelf {
 
     /** Mitgeliefertes Bild eines eingebauten Widgets. */
     fun picture(context: Context, id: String): ImageBitmap? = runCatching {
-        val name = if (id == Cats.WIDGET) "cats" else id.removePrefix("asset:").removeSuffix(".owl").also { require(id.startsWith("asset:")) }
+        val name = NativeWidget.of(id)?.title ?: id.removePrefix("asset:").removeSuffix(".owl").also { require(id.startsWith("asset:")) }
         context.assets.open("previews/$name.png").use { BitmapFactory.decodeStream(it) }.asImageBitmap()
     }.getOrNull()
 }

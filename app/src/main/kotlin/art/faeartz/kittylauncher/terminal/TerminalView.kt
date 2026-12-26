@@ -112,6 +112,20 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     private var sizeChanged = true
     private var reportedExit = false
 
+    /** Pause zwischen zwei Blicken in die Session; 0 = jedes Bild. */
+    var pauseMs = 0L
+    /** Aus, solange die Ansicht nicht zu sehen ist: dann fragt sie gar nicht. */
+    var watching = true
+        set(on) {
+            if (field == on) return
+            field = on
+            if (on && isAttachedToWindow) next(0) else Choreographer.getInstance().removeFrameCallback(this)
+        }
+
+    private fun next(wait: Long) {
+        if (watching) Choreographer.getInstance().postFrameCallbackDelayed(this, wait)
+    }
+
     init {
         isFocusable = true
         isFocusableInTouchMode = true
@@ -120,7 +134,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        Choreographer.getInstance().postFrameCallback(this)
+        next(0)
     }
 
     override fun onDetachedFromWindow() {
@@ -149,7 +163,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
                 snapshot?.exitCode?.takeIf { it >= 0 && !reportedExit }?.let { reportedExit = true; onExit(it) }
             }
         }
-        Choreographer.getInstance().postFrameCallback(this)
+        next(pauseMs)
     }
 
     fun rows() = max(1, ((height - paddingTop - paddingBottom) / cellH).toInt())

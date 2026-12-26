@@ -52,7 +52,11 @@ class ShelfTest {
             assertTrue(n, File(dir, "previews/${n.removeSuffix(".owl")}.png").isFile)
             assertTrue(n, Shelf.of(listOf(local("asset:$n", n, bundled = true)), emptyList()) { null }.single().category.isNotEmpty())
         }
-        assertTrue(File(dir, "previews/cats.png").isFile)
+        for (n in NativeWidget.ALL) {
+            assertTrue(n.id, File(dir, "previews/${n.title}.png").isFile)
+            val item = Shelf.of(listOf(local(n.id, n.title, bundled = true)), emptyList()) { null }.single()
+            assertEquals(listOf(n.w, n.h, n.category, n.about), listOf(item.w, item.h, item.category, item.about))
+        }
     }
 
     @Test fun `kategorie aus dem katalog nur, wenn sie passt`() {

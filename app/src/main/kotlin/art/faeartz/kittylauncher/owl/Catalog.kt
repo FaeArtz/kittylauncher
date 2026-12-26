@@ -1,14 +1,10 @@
 package art.faeartz.kittylauncher.owl
 
 import android.content.Context
-import art.faeartz.kittylauncher.cats.Cats
 import java.io.File
 
 /** Ein Widget, das man hinzufügen kann: mitgeliefert (assets/widgets), importiert (files/widgets) oder aus dem Store. */
-data class CatalogEntry(val id: String, val title: String, val source: String, val bundled: Boolean, val fromStore: Boolean = false) {
-    /** In Kotlin gebaut statt in OWL; hat keinen Quelltext. */
-    val native: Boolean get() = id == Cats.WIDGET
-}
+data class CatalogEntry(val id: String, val title: String, val source: String, val bundled: Boolean, val fromStore: Boolean = false)
 
 class Catalog(private val context: Context, private val store: StoreClient) {
     val userDir = File(context.filesDir, "widgets")
@@ -25,7 +21,7 @@ class Catalog(private val context: Context, private val store: StoreClient) {
         val fromStore = store.installed().mapNotNull { (id, name) ->
             store.source(id)?.let { CatalogEntry("store:$id", name, it, bundled = false, fromStore = true) }
         }
-        return listOf(CatalogEntry(Cats.WIDGET, "cats", "", bundled = true)) + bundled + fromStore + user
+        return NativeWidget.ALL.map { CatalogEntry(it.id, it.title, "", bundled = true) } + bundled + fromStore + user
     }
 
     fun source(id: String): String? = when {

@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
@@ -82,7 +83,9 @@ import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
 class HomeActivity : KittyActivity() {
-    override val isHome get() = true
+    /** Im aufgeklappten Kachel-Terminal gehören Alt und Gamepad ihm, wie im großen. */
+    override val isHome get() = app.terminals.open == null
+    override val navigatesByGamepad get() = app.terminals.open == null
     private val shortcuts = kotlinx.coroutines.flow.MutableSharedFlow<Shortcut>(extraBufferCapacity = 8)
     private val barFocus = FocusRequester()
     private val drawerFocus = FocusRequester()
@@ -241,7 +244,7 @@ class HomeActivity : KittyActivity() {
         BackHandler(enabled = sheet.open || query.isNotEmpty() || isDefaultHome()) {
             if (sheet.open || query.isNotEmpty()) reset() else homePresses++
         }
-        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); menuFor = null; pendingAsk = null; pendingInstall = null } }
+        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); app.terminals.open = null; menuFor = null; pendingAsk = null; pendingInstall = null } }
 
         // Per Taste geöffnet: gleich in die Liste, sonst bleibt der Rahmen unten in der Leiste
         var byKey by remember { mutableStateOf(false) }
@@ -256,6 +259,7 @@ class HomeActivity : KittyActivity() {
         var showKeys by remember { mutableStateOf(false) }
         var speakNow by remember { mutableStateOf({}) }
         fun run(s: Shortcut) {
+            if (s.action != ShortcutAction.Help) app.terminals.open = null
             when (s.action) {
                 null -> art.faeartz.kittylauncher.apps.Favorites.resolve(prefs.favorites, items).getOrNull(s.favorite)?.let(::open)
                 ShortcutAction.Apps -> { val was = sheet.open; reset(); if (!was) { sheet.go(true); byKey = true } }
@@ -325,16 +329,22 @@ class HomeActivity : KittyActivity() {
                     val pager = rememberPagerState { pages }
                     LaunchedEffect(homePresses) { if (homePresses > 0) pager.animateScrollToPage(0) }
                     LaunchedEffect(pager) { pageFlips.collect { pager.animateScrollToPage((pager.targetPage + it).coerceIn(0, pager.pageCount - 1)) } }
+                    // Mit einer echten Tastatur sucht sich das Fenster selbst einen Fokus, etwa hinter einem Dialog oder wenn das
+                    // Kachel-Terminal zugeht. Läge er auf einer Nachbarseite, blätterte der Pager dorthin. Hinüber geht er
+                    // deshalb nur, wenn er schon in den Seiten liegt (Pfeiltasten, Gamepad).
+                    var pagesFocused by remember { mutableStateOf(false) }
                     val chips = prefs.look == Look.TERMINAL
                     if (chips) PageChips(pages, pager.currentPage, onPage = { scope.launch { pager.animateScrollToPage(it) } }, onSettings = settings) { sheet.go(true) }
+                    // Unter dem Widget-Regal und einem aufgeklappten Terminal ruhen alle Kacheln
+                    val covered = addOnPage != null || app.terminals.open != null
                     val drag = remember { art.faeartz.kittylauncher.owl.TileDrag(app.widgets) }
                     LaunchedEffect(homePresses) { if (homePresses > 0) { drag.cancel(); drag.menu = null } }
                     // Kacheln auf der ersten Seite: außer im schlichten Look immer angeboten, dort nur, wenn welche da sind
                     val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
-                    art.faeartz.kittylauncher.owl.TileDragLayer(app, drag, pager, if (grid) 0 else 1, Modifier.weight(1f).fillMaxWidth()) { HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
+                    art.faeartz.kittylauncher.owl.TileDragLayer(app, drag, pager, if (grid) 0 else 1, Modifier.weight(1f).fillMaxWidth().onFocusChanged { pagesFocused = it.hasFocus }) { HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page -> Box(Modifier.fillMaxSize().focusProperties { canFocus = pagesFocused || page == pager.currentPage }) {
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
-                                val seen = pager.currentPage == 0 && resumed && homeShown && addOnPage == null
+                                val seen = pager.currentPage == 0 && resumed && homeShown && !covered
                                 if (!grid) Spacer(Modifier.weight(1f))
                                 HomeClock(compact, seen)
                                 if (grid) Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp).onSizeChanged {
@@ -344,9 +354,9 @@ class HomeActivity : KittyActivity() {
                                 Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, compact, ::open) { menuFor = it }
                             }
                         } else {
-                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed && homeShown && addOnPage == null, drag) { addOnPage = page }
+                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed && homeShown && !covered, drag) { addOnPage = page }
                         }
-                    } }
+                    } } }
                     // Wenig Höhe: Punkte und Hinweis teilen sich eine Zeile, die auch antippbar ist
                     if (chips) Spacer(Modifier.height(8.dp))
                     else if (compact) Box(Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -386,6 +396,7 @@ class HomeActivity : KittyActivity() {
                 art.faeartz.kittylauncher.owl.WidgetShelf(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }) { addOnPage = null }
             }
         }
+        app.terminals.open?.let { art.faeartz.kittylauncher.terminal.OpenTileTerminal(app, it) }
         LaunchedEffect(imported) { if (imported > 0 && addOnPage == null) addOnPage = 1 }
         menuFor?.let { item -> ItemMenu(item, item.key in prefs.favorites, onDismiss = { menuFor = null }) { action ->
             menuFor = null

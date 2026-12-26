@@ -43,10 +43,9 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-private val CATS_INFO: JSONObject get() = JSONObject()
-    .put("description", CATS_ABOUT)
-    .put("size", JSONArray(listOf(4, 2)))
-    .put("actions", JSONArray(listOf("reminders (off until you switch them on)")))
+/** Dieselbe Form wie die Rechte eines OWL-Widgets. */
+private fun NativeWidget.info(): JSONObject = JSONObject().put("description", about).put("size", JSONArray(listOf(w, h)))
+    .put("commands", JSONArray(commands)).put("actions", JSONArray(actions))
 
 private sealed interface Pick {
     data class Local(val e: CatalogEntry) : Pick
@@ -85,7 +84,7 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
         source = null; rights = null; added = null; problem = null
         when (val p = pick) {
             null -> {}
-            is Pick.Local -> { source = p.e.source; rights = if (p.e.native) CATS_INFO else widgets.rights(p.e.source) }
+            is Pick.Local -> { source = p.e.source; rights = NativeWidget.of(p.e.id)?.info() ?: widgets.rights(p.e.source) }
             is Pick.Store -> try {
                 val text = client.download(p.e)
                 val r = widgets.rights(text)

@@ -96,6 +96,7 @@ class Widgets(private val app: KittyApp) {
     fun forgetRemoved(p: Placement) {
         if (_removed.value?.instance != p.instance) return
         _removed.value = null
+        app.terminals.end(p.instance)
         store.forget(p.instance)
     }
 
