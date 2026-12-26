@@ -110,6 +110,8 @@ class SetupTest {
         assertTrue(p.argv(listOf("true")).contains("${p.runtimeDir.path}:/run/user/1001"))
         assertTrue("XDG_RUNTIME_DIR=/run/user/1001" in p.guestEnv())
         assertTrue("SHELL=/bin/bash" in p.guestEnv())
+        // fakeroot (makepkg) braucht System-V-IPC, das proot nachbildet
+        assertTrue("--sysvipc" in p.argv(listOf("true")))
         assertEquals("sudo pacman -S x", p.root("pacman -S x"))
         val s = p.asUser("echo 'hi'")
         assertTrue(s, s.startsWith("exec su -l -w LANG,"))

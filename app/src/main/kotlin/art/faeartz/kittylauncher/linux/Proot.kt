@@ -85,7 +85,8 @@ class Proot(
         listOf(File(nativeDir, "libproot.so").path) +
             (if (killOnExit) listOf("--kill-on-exit") else emptyList()) +
             listOf(
-                "--link2symlink", "-0",
+                // Android hat kein System-V-IPC; ohne das scheitert fakeroot und damit makepkg (yay/paru)
+                "--link2symlink", "--sysvipc", "-0",
                 "-r", rootfs.path,
                 "-b", "/dev",
                 "-b", "/proc",
