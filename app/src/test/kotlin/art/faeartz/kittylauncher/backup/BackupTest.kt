@@ -82,4 +82,11 @@ class BackupTest {
         assertEquals(mapOf("file:a.owl" to setOf("net", "shell"), "store:s" to all), Fields.revoked(b, false, { if (it == "file:a.owl") "A" else "anders" }) { setOf("shell") })
         assertEquals(all, b.withRevoked(Fields.revoked(b, false, { null }) { emptySet() }).prefs["owl"]!!["revoked:store:s"])
     }
+
+    /** Vergisst jemand eine neue Einstellung in [Fields], fällt es hier auf. */
+    @Test fun `aussehen und startseite sind dabei`() {
+        val all = mapOf("ownTheme" to "1,2,3,4", "deepBlack" to true, "corners" to "round", "tileOpacity" to "60", "clock12" to true, "clockSeconds" to true,
+            "columns" to "5", "favoriteNames" to false, "swipeDown" to false, "hidden" to setOf("a:x/y"))
+        assertEquals(all, Fields.clean("kitty", all))
+    }
 }

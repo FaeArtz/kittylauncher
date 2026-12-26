@@ -23,9 +23,12 @@ Once a day the app checks GitHub for a new version. It only installs one when yo
 ### Home and apps
 
 Swipe up for all apps. They are sorted into groups like social, money or games, and if one is in the wrong place, long
-press it and pick another group. Up to six favorites stay on the home screen. You can show icons or a plain text list.
+press it and pick another group. The same menu shows the shortcuts of an app (like a new tab, only while kittylauncher is
+your default launcher) and can hide it from the list, the search still finds it. Swipe down for your notifications, or long
+press an empty spot on the home screen to change how it looks. Up to six favorites stay on the home screen. You can show icons or a plain text list.
 There are four looks (classic, terminal, night sky and pixel) and several color themes, or the colors come from your
-wallpaper. The background can be your own picture, and in two of the looks a pixel cat, fox, bunny, bat, frog or ghost
+wallpaper. You can also mix your own theme with four sliders, make the background completely black, and change the corners
+and transparency of the tiles. The background can be your own picture, and in two of the looks a pixel cat, fox, bunny, bat, frog or ghost
 sits next to the clock.
 On a Galaxy Z Flip, add the kittylauncher widget to the cover screen, a tap opens the launcher out there.
 

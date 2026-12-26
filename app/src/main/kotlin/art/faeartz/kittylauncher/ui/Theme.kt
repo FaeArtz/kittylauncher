@@ -14,10 +14,37 @@ class Theme(
 ) {
     /** Für den Rust-Kern: color0–15, Vordergrund, Hintergrund, Cursor. */
     fun terminal(): IntArray = ansi + intArrayOf(foreground, background, second)
+
+    /** Dasselbe Theme auf ganz schwarzem Grund: auf OLED bleiben diese Pixel aus. */
+    fun deepBlack() = Theme(id, label, 0, surface, surfaceHigh, selection, foreground, dim, accent, accentDeep, second, alert, third,
+        ansi.copyOf().also { if (it[0] == background) it[0] = 0 })
+}
+
+/** Rezept für das eigene Theme: drei Farbtöne (0–359) und wie kräftig die Farben sind (0–100). */
+data class Recipe(val first: Int, val second: Int, val third: Int, val strength: Int) {
+    fun theme() = Themes.derive(Themes.OWN, "your own", first.toFloat(), second.toFloat(), third.toFloat(), strength / 100f)
+    override fun toString() = "$first,$second,$third,$strength"
+
+    companion object {
+        /** null, wenn der Text kein Rezept ist (alte oder fremde Sicherung). */
+        fun parse(s: String?): Recipe? {
+            val n = s?.split(',')?.map { it.trim().toIntOrNull() ?: return null } ?: return null
+            if (n.size != 4 || n.take(3).any { it !in 0..359 } || n[3] !in 0..100) return null
+            return Recipe(n[0], n[1], n[2], n[3])
+        }
+
+        /** Startpunkt für die Regler: ungefähr das Theme, das gerade gilt. */
+        fun like(t: Theme): Recipe {
+            fun hue(c: Int) = Themes.hueAndSaturation(c).first.toInt() % 360
+            val strength = (Themes.hueAndSaturation(t.accent).second * 100).toInt().coerceIn(0, 100)
+            return Recipe(hue(t.accent), hue(t.second), hue(t.third), strength)
+        }
+    }
 }
 
 object Themes {
     const val WALLPAPER = "wallpaper"
+    const val OWN = "own"
 
     /** finn-term, 1:1 aus dem kitty-Theme in linux-rice/finn-term-theme. */
     val finnTerm = Theme(
@@ -40,7 +67,44 @@ object Themes {
         derive("sunset", "sunset", 18f, 326f, 275f),
         derive("moss", "moss", 142f, 88f, 178f, 0.7f),
         derive("ash", "ash", 262f, 262f, 262f, 0.08f),
+        known("dracula", "dracula", 0x282a36, 0x343746, 0x3a3d4e, 0x44475a, 0xf8f8f2, 0x6272a4,
+            accent = 0xbd93f9, accentDeep = 0x9a76d6, second = 0xff79c6, alert = 0xff5555, third = 0x8be9fd,
+            0x21222c, 0xff5555, 0x50fa7b, 0xf1fa8c, 0xbd93f9, 0xff79c6, 0x8be9fd, 0xf8f8f2,
+            0x6272a4, 0xff6e6e, 0x69ff94, 0xffffa5, 0xd6acff, 0xff92df, 0xa4ffff, 0xffffff),
+        known("catppuccin", "catppuccin mocha", 0x1e1e2e, 0x27273a, 0x313244, 0x45475a, 0xcdd6f4, 0x6c7086,
+            accent = 0xcba6f7, accentDeep = 0x9d80c9, second = 0xf5c2e7, alert = 0xf38ba8, third = 0x89dceb,
+            0x45475a, 0xf38ba8, 0xa6e3a1, 0xf9e2af, 0x89b4fa, 0xf5c2e7, 0x94e2d5, 0xbac2de,
+            0x585b70, 0xf38ba8, 0xa6e3a1, 0xf9e2af, 0x89b4fa, 0xf5c2e7, 0x94e2d5, 0xa6adc8),
+        known("rose-pine", "rosé pine", 0x191724, 0x1f1d2e, 0x26233a, 0x403d52, 0xe0def4, 0x6e6a86,
+            accent = 0xc4a7e7, accentDeep = 0x9079b5, second = 0xebbcba, alert = 0xeb6f92, third = 0x9ccfd8,
+            0x26233a, 0xeb6f92, 0x31748f, 0xf6c177, 0x9ccfd8, 0xc4a7e7, 0xebbcba, 0xe0def4,
+            0x6e6a86, 0xeb6f92, 0x31748f, 0xf6c177, 0x9ccfd8, 0xc4a7e7, 0xebbcba, 0xe0def4),
+        known("tokyo-night", "tokyo night", 0x1a1b26, 0x1f2335, 0x292e42, 0x3b4261, 0xc0caf5, 0x565f89,
+            accent = 0x7aa2f7, accentDeep = 0x5f7fc9, second = 0xbb9af7, alert = 0xf7768e, third = 0x7dcfff,
+            0x15161e, 0xf7768e, 0x9ece6a, 0xe0af68, 0x7aa2f7, 0xbb9af7, 0x7dcfff, 0xa9b1d6,
+            0x414868, 0xf7768e, 0x9ece6a, 0xe0af68, 0x7aa2f7, 0xbb9af7, 0x7dcfff, 0xc0caf5),
+        known("nord", "nord", 0x2e3440, 0x343b49, 0x3b4252, 0x4c566a, 0xd8dee9, 0x4c566a,
+            accent = 0x88c0d0, accentDeep = 0x5e81ac, second = 0xb48ead, alert = 0xbf616a, third = 0x8fbcbb,
+            0x3b4252, 0xbf616a, 0xa3be8c, 0xebcb8b, 0x81a1c1, 0xb48ead, 0x88c0d0, 0xe5e9f0,
+            0x4c566a, 0xbf616a, 0xa3be8c, 0xebcb8b, 0x81a1c1, 0xb48ead, 0x8fbcbb, 0xeceff4),
     )
+
+    /**
+     * Bekannte Farbschemata mit den Farben ihrer Projekte. Im Terminal unverändert; was im Launcher Schrift ist,
+     * wird bei Bedarf heller, denn als Editorfarbe dürfen manche davon blasser sein als hier.
+     */
+    private fun known(
+        id: String, label: String, background: Int, surface: Int, surfaceHigh: Int, selection: Int, foreground: Int, dim: Int,
+        accent: Int, accentDeep: Int, second: Int, alert: Int, third: Int, vararg ansi: Int,
+    ) = Theme(id, label, background, surface, surfaceHigh, selection, foreground, lift(dim, background, 3.1f),
+        lift(accent, background, 6.1f), lift(accentDeep, background, 4f), lift(second, background, 6.1f), lift(alert, background, 5.1f), lift(third, background, 6.1f), ansi)
+
+    /** [c] im selben Farbton so weit aufgehellt, dass der Kontrast auf [on] reicht. */
+    fun lift(c: Int, on: Int, want: Float): Int {
+        if (contrast(c, on) >= want) return c
+        val (h, s) = hueAndSaturation(c)
+        return readable(h, s, want * (luminance(on) + 0.05f) - 0.05f)
+    }
 
     fun byId(id: String?): Theme? = ready.firstOrNull { it.id == id }
 

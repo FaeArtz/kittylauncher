@@ -40,7 +40,11 @@ import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.Native
 import art.faeartz.kittylauncher.agent.Agent
 import art.faeartz.kittylauncher.ui.Backdrop
+import art.faeartz.kittylauncher.ui.Chips
+import art.faeartz.kittylauncher.ui.Corners
 import art.faeartz.kittylauncher.ui.Look
+import art.faeartz.kittylauncher.ui.Recipe
+import art.faeartz.kittylauncher.ui.ThemeMixer
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.Pet
 import art.faeartz.kittylauncher.ui.PetView
@@ -105,8 +109,9 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         return when (page) {
             SettingsPage.LOOK -> listOfNotNull(p.look.label, p.pet.label.takeIf { p.look.hasPet },
                 when (p.backdrop) { Backdrop.PICTURE -> "your picture"; Backdrop.NONE -> "plain background"; else -> null }).joinToString(" · ")
-            SettingsPage.COLORS -> (if (p.theme == Themes.WALLPAPER) "from wallpaper" else Themes.byId(p.theme)?.label ?: p.theme) + " · " +
+            SettingsPage.COLORS -> (if (p.theme == Themes.WALLPAPER) "from wallpaper" else if (p.theme == Themes.OWN) "your own" else Themes.byId(p.theme)?.label ?: p.theme) + " · " +
                 if (!p.showIcons) "no app icons" else (if (p.iconPack != null) "icon pack" else "app icons") + if (p.monoIcons) " in one color" else ""
+            SettingsPage.HOME -> listOfNotNull(if (p.clock12) "12 hour clock" else "24 hour clock", "${p.columns} columns", p.hiddenApps.size.takeIf { it > 0 }?.let { "$it hidden" }).joinToString(" · ")
             SettingsPage.AGENT -> p.agent?.label ?: "ask every time"
             SettingsPage.MICROPHONE -> if (p.voiceEngine == Voice.OFFLINE) "offline (whisper)" else "from your phone"
             SettingsPage.KEYBOARD -> (if (p.layout == "de") "german" else "english (us)") + if (p.shortcuts) " · shortcuts on" else " · shortcuts off"
@@ -139,6 +144,10 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 }
                 Section("background")
                 BackgroundSection(app)
+                Section("tiles")
+                if (p.look != Look.PIXEL) Chips("corners", Corners.entries.map { it to it.label }, p.corners) { p.chooseCorners(it) }
+                Chips("how solid", listOf<Pair<Int?, String>>(null to "from the look") + Prefs.OPACITIES.map { it to "$it%" }, p.opacity) { p.chooseOpacity(it) }
+                Text("see-through tiles show more of your background.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             }
             SettingsPage.COLORS -> {
                 ThemeSection(app)
@@ -150,6 +159,20 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                     Section("icon pack")
                     art.faeartz.kittylauncher.icons.IconPackSection(app, termuxTick, { l, a, on, tap -> Choice(l, a, on, tap) }, { l, tap -> Link(l, tap) })
                 }
+            }
+            SettingsPage.HOME -> {
+                Section("clock")
+                Toggle("12 hour clock", "3:07 instead of 15:07", p.clock12) { p.chooseClock12(it) }
+                Toggle("seconds", "the clock gets a bit smaller to fit them", p.clockSeconds) { p.chooseClockSeconds(it) }
+                Section("pinned apps")
+                Toggle("names", if (p.showIcons) "under the icons" else "always there while app icons are off", p.favoriteNames) { p.chooseFavoriteNames(it) }
+                Text("long press a pinned app to move it.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                Section("app list")
+                Chips("icons per row", Prefs.COLUMNS.map { it to "$it" }, p.columns) { p.chooseColumns(it) }
+                Section("gestures")
+                Toggle("swipe down", "opens your notifications from the home screen", p.swipeDown) { p.chooseSwipeDown(it) }
+                Section("hidden apps")
+                HiddenApps(app)
             }
             SettingsPage.AGENT -> {
                 for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
@@ -251,7 +274,8 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     /** Fertige Themes und das aus dem Hintergrundbild, jeweils mit seinen Farben daneben. */
     @Composable private fun ThemeSection(app: KittyApp) {
         val wall = remember { app.themes.wallpaper() }
-        for (t in Themes.ready + listOfNotNull(wall)) {
+        val own = app.prefs.ownTheme
+        for (t in Themes.ready + listOfNotNull(wall, own?.theme())) {
             val on = app.prefs.theme == t.id
             Row(Modifier.fillMaxWidth().clickable { app.themes.choose(t.id) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text(if (on) "●" else "○", color = if (on) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.width(26.dp))
@@ -263,6 +287,24 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             }
         }
         if (wall == null) Text("your wallpaper does not tell android its colors, so there is no wallpaper theme.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        if (app.prefs.theme == Themes.OWN && own != null) ThemeMixer(app, own)
+        else if (own == null) Link("mix your own") { app.themes.mix(Recipe.like(Palette.theme), save = true) }
+        Toggle("deep black", "a completely black background, whatever the theme", app.prefs.deepBlack) { app.themes.chooseBlack(it) }
+    }
+
+    /** Ausgeblendete Apps, zum Zurückholen antippen. */
+    @Composable private fun HiddenApps(app: KittyApp) {
+        val hidden = app.prefs.hiddenApps
+        if (hidden.isEmpty()) { Text("none. long press an app in the list to hide it.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp); return }
+        // Aus den Einstellungen heraus gestartet, kennt der Launcher seine Apps vielleicht noch nicht
+        val items by produceState(app.apps.lastItems) { if (value.isEmpty()) value = withContext(Dispatchers.IO) { app.apps.items() } }
+        Text("the search still finds them.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        for (key in hidden.sortedBy { k -> items.firstOrNull { it.key == k }?.label?.lowercase() ?: k }) {
+            Row(Modifier.fillMaxWidth().clickable { app.prefs.hideApp(key, false) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(items.firstOrNull { it.key == key }?.label ?: "${key.substringAfter(':').substringBefore('/')} (not installed)", color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                Text("[show again]", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp)
+            }
+        }
     }
 
     /** Welche Spracherkennung hinter dem Mikrofon in der Leiste steckt. */

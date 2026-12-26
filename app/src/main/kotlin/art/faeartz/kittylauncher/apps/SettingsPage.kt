@@ -7,6 +7,7 @@ package art.faeartz.kittylauncher.apps
 enum class SettingsPage(val id: String, val label: String, val group: String) {
     LOOK("look", "look", "appearance"),
     COLORS("colors", "colors and icons", "appearance"),
+    HOME("home", "home and apps", "appearance"),
     AGENT("agent", "agent", "input"),
     MICROPHONE("microphone", "microphone", "input"),
     KEYBOARD("keyboard", "keyboard and gamepad", "input"),

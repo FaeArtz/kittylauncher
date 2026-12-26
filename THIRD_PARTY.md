@@ -18,6 +18,9 @@ kittylauncher itself is MIT, see [LICENSE](LICENSE). It builds on and ships thes
 | [AndroidSVG](https://github.com/BigBadaboom/androidsvg) | Apache-2.0 | icons of Linux apps |
 | AndroidX, Jetpack Compose, Kotlin | Apache-2.0 | the app |
 
+The themes dracula, catppuccin mocha, rosé pine, tokyo night and nord use the color values of the projects with the same
+names. No code or files of theirs are included, and in the launcher some colors are lighter so text stays readable.
+
 All other Rust crates are listed in `native/Cargo.lock`. They are under MIT, Apache-2.0, BSD, Zlib,
 Unlicense, 0BSD, bzip2 or Unicode terms.
 

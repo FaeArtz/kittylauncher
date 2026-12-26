@@ -124,6 +124,8 @@ object Fields {
             "icons" to Type.BOOL, "agent" to Type.TEXT, "favorites" to Type.TEXT, "layout" to Type.TEXT, "theme" to Type.TEXT,
             "look" to Type.TEXT, "backdrop" to Type.TEXT, "monoIcons" to Type.BOOL, "iconPack" to Type.TEXT, "pet" to Type.TEXT, "shortcuts" to Type.BOOL,
             "voiceLanguage" to Type.TEXT, "voiceSend" to Type.BOOL, "directTouch" to Type.SET, "termFont" to Type.NUMBER,
+            "ownTheme" to Type.TEXT, "deepBlack" to Type.BOOL, "corners" to Type.TEXT, "tileOpacity" to Type.TEXT, "clock12" to Type.BOOL,
+            "clockSeconds" to Type.BOOL, "columns" to Type.TEXT, "favoriteNames" to Type.BOOL, "swipeDown" to Type.BOOL, "hidden" to Type.SET,
             "collapsed" to Type.SET, "groups" to Type.SET,
         ),
         "owl" to mapOf("placements" to Type.TEXT),

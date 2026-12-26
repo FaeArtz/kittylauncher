@@ -64,6 +64,11 @@ object Favorites {
     const val MAX = 6
     fun toggle(current: List<String>, key: String): List<String> =
         if (key in current) current - key else (current + key).take(MAX)
+    /** Tauscht mit dem Nachbarn unter den sichtbaren ([shown]); Favoriten ohne App bleiben unbemerkt, wo sie sind. */
+    fun move(current: List<String>, key: String, by: Int, shown: List<String>): List<String> {
+        val other = shown.getOrNull(shown.indexOf(key).takeIf { it >= 0 }?.plus(by) ?: return current) ?: return current
+        return current.map { if (it == key) other else if (it == other) key else it }
+    }
     fun resolve(keys: List<String>, items: List<LaunchItem>): List<LaunchItem> {
         val byKey = items.associateBy { it.key }
         return keys.mapNotNull { byKey[it] }

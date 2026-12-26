@@ -22,9 +22,16 @@ class ThemeControl(private val context: Context, private val prefs: Prefs) {
 
     fun choose(id: String) { prefs.chooseTheme(id); apply() }
 
+    fun chooseBlack(on: Boolean) { prefs.chooseDeepBlack(on); apply() }
+
+    /** Eigenes Theme sofort zeigen; gespeichert wird erst mit [save], also beim Loslassen des Reglers. */
+    fun mix(r: Recipe, save: Boolean) {
+        if (save) { prefs.saveOwnTheme(r); choose(Themes.OWN) } else show(r.theme())
+    }
+
     /** Nächstes fertiges Theme, für das Tastenkürzel. */
     fun next() {
-        val ids = Themes.ready.map { it.id } + Themes.WALLPAPER
+        val ids = Themes.ready.map { it.id } + Themes.WALLPAPER + listOfNotNull(Themes.OWN.takeIf { prefs.ownTheme != null })
         choose(ids[(ids.indexOf(prefs.theme) + 1) % ids.size])
     }
 
@@ -33,10 +40,18 @@ class ThemeControl(private val context: Context, private val prefs: Prefs) {
         Themes.fromWallpaper(it.primaryColor.toArgb(), it.secondaryColor?.toArgb(), it.tertiaryColor?.toArgb())
     }
 
-    private fun apply() {
-        val t = (if (prefs.theme == Themes.WALLPAPER) wallpaper() else Themes.byId(prefs.theme)) ?: Themes.finnTerm
+    private fun show(theme: Theme) {
+        val t = if (prefs.deepBlack) theme.deepBlack() else theme
         if (Native.loaded) runCatching { Native.termPalette(t.terminal()) }
         Palette.theme = t
+    }
+
+    private fun apply() {
+        show(when (prefs.theme) {
+            Themes.WALLPAPER -> wallpaper()
+            Themes.OWN -> prefs.ownTheme?.theme()
+            else -> Themes.byId(prefs.theme)
+        } ?: Themes.finnTerm)
         art.faeartz.kittylauncher.cover.CoverWidget.refresh(context)
     }
 }

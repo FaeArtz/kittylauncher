@@ -6,8 +6,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import art.faeartz.kittylauncher.agent.Agent
 import art.faeartz.kittylauncher.ui.Backdrop
+import art.faeartz.kittylauncher.ui.Corners
 import art.faeartz.kittylauncher.ui.Look
 import art.faeartz.kittylauncher.ui.Pet
+import art.faeartz.kittylauncher.ui.Recipe
 import art.faeartz.kittylauncher.ui.Style
 
 /** Einstellungen als Compose-State, gespeichert in SharedPreferences. */
@@ -20,6 +22,36 @@ class Prefs(context: Context) {
     var layout by mutableStateOf(sp.getString("layout", null) ?: if (java.util.Locale.getDefault().language == "de") "de" else "us"); private set
     var theme by mutableStateOf(sp.getString("theme", "finn-term")!!); private set
     fun chooseTheme(id: String) { theme = id; sp.edit().putString("theme", id).apply() }
+    /** Rezept des eigenen Themes; null, solange keins gemischt wurde. */
+    var ownTheme by mutableStateOf(Recipe.parse(sp.getString("ownTheme", null))); private set
+    fun saveOwnTheme(r: Recipe) { ownTheme = r; sp.edit().putString("ownTheme", r.toString()).apply() }
+    var deepBlack by mutableStateOf(sp.getBoolean("deepBlack", false)); private set
+    fun chooseDeepBlack(on: Boolean) { deepBlack = on; sp.edit().putBoolean("deepBlack", on).apply() }
+    var corners by mutableStateOf(Corners.byId(sp.getString("corners", null))); private set
+    fun chooseCorners(c: Corners) { corners = c; Style.corners = c; sp.edit().putString("corners", c.id).apply() }
+    /** Zahlen als Text, damit eine Sicherung mit falschem Typ nichts zum Absturz bringt. */
+    var opacity by mutableStateOf(sp.getString("tileOpacity", null)?.toIntOrNull()?.takeIf { it in OPACITIES }); private set
+    fun chooseOpacity(percent: Int?) { opacity = percent; Style.opacity = percent; sp.edit().putString("tileOpacity", percent?.toString()).apply() }
+    /** Uhr auf der Startseite. */
+    var clock12 by mutableStateOf(sp.getBoolean("clock12", false)); private set
+    fun chooseClock12(on: Boolean) { clock12 = on; sp.edit().putBoolean("clock12", on).apply() }
+    var clockSeconds by mutableStateOf(sp.getBoolean("clockSeconds", false)); private set
+    fun chooseClockSeconds(on: Boolean) { clockSeconds = on; sp.edit().putBoolean("clockSeconds", on).apply() }
+    /** Icons nebeneinander in der App-Liste. */
+    var columns by mutableStateOf(sp.getString("columns", null)?.toIntOrNull()?.takeIf { it in COLUMNS } ?: 4); private set
+    fun chooseColumns(n: Int) { columns = n; sp.edit().putString("columns", n.toString()).apply() }
+    /** Namen unter den Favoriten; ohne Icons stehen sie immer da. */
+    var favoriteNames by mutableStateOf(sp.getBoolean("favoriteNames", true)); private set
+    fun chooseFavoriteNames(on: Boolean) { favoriteNames = on; sp.edit().putBoolean("favoriteNames", on).apply() }
+    /** Auf der Startseite nach unten wischen öffnet Androids Benachrichtigungen. */
+    var swipeDown by mutableStateOf(sp.getBoolean("swipeDown", true)); private set
+    fun chooseSwipeDown(on: Boolean) { swipeDown = on; sp.edit().putBoolean("swipeDown", on).apply() }
+    /** Aus der App-Liste ausgeblendet (Schlüssel); die Suche findet sie weiter. */
+    var hiddenApps by mutableStateOf(sp.getStringSet("hidden", emptySet())!!.toSet()); private set
+    fun hideApp(key: String, on: Boolean) {
+        hiddenApps = if (on) hiddenApps + key else hiddenApps - key
+        sp.edit().putStringSet("hidden", hiddenApps).apply()
+    }
     /** Aussehen: Form, Hintergrund, App-Icons und Pixeltier (siehe ui/Look.kt). */
     var look by mutableStateOf(Look.byId(sp.getString("look", null))); private set
     var backdrop by mutableStateOf(sp.getString("backdrop", Backdrop.LOOK)!!); private set
@@ -28,7 +60,7 @@ class Prefs(context: Context) {
     var iconPack by mutableStateOf(sp.getString("iconPack", null)); private set
     fun chooseIconPack(id: String?) { iconPack = id; sp.edit().putString("iconPack", id).apply() }
     var pet by mutableStateOf(Pet.byId(sp.getString("pet", null))); private set
-    init { Style.look = look; Style.monoIcons = monoIcons; Style.pet = pet }
+    init { Style.look = look; Style.monoIcons = monoIcons; Style.pet = pet; Style.corners = corners; Style.opacity = opacity }
     fun chooseLook(l: Look) { look = l; Style.look = l; sp.edit().putString("look", l.id).apply() }
     fun chooseBackdrop(b: String) { backdrop = b; sp.edit().putString("backdrop", b).apply() }
     fun chooseMonoIcons(on: Boolean) { monoIcons = on; Style.monoIcons = on; sp.edit().putBoolean("monoIcons", on).apply() }
@@ -91,6 +123,7 @@ class Prefs(context: Context) {
     fun chooseIcons(on: Boolean) { showIcons = on; sp.edit().putBoolean("icons", on).apply() }
     fun chooseAgent(a: Agent?) { agent = a; sp.edit().putString("agent", a?.id).apply() }
     fun toggleFavorite(key: String) { favorites = Favorites.toggle(favorites, key); sp.edit().putString("favorites", favorites.joinToString("\n")).apply() }
+    fun moveFavorite(key: String, by: Int, shown: List<String>) { favorites = Favorites.move(favorites, key, by, shown); sp.edit().putString("favorites", favorites.joinToString("\n")).apply() }
     /** Selbst verschobene Apps: Schlüssel → Gruppe. Gespeichert als "schlüssel=Gruppe". */
     var movedApps by mutableStateOf(sp.getStringSet("groups", emptySet())!!.mapNotNull { l ->
         Group.entries.firstOrNull { it.name == l.substringAfterLast('=') }?.let { l.substringBeforeLast('=') to it }
@@ -105,5 +138,10 @@ class Prefs(context: Context) {
     fun toggleCollapsed(key: String) {
         collapsed = if (key in collapsed) collapsed - key else collapsed + key
         sp.edit().putStringSet("collapsed", collapsed).apply()
+    }
+
+    companion object {
+        val COLUMNS = 3..6
+        val OPACITIES = listOf(40, 60, 80, 100)
     }
 }

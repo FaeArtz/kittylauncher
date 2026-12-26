@@ -14,6 +14,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -61,6 +62,7 @@ import art.faeartz.kittylauncher.keys.KittyActivity
 import art.faeartz.kittylauncher.keys.Shortcut
 import art.faeartz.kittylauncher.keys.ShortcutAction
 import art.faeartz.kittylauncher.voice.Voice
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import art.faeartz.kittylauncher.ui.KittyUi
@@ -208,6 +210,8 @@ class HomeActivity : KittyActivity() {
         var reload by remember { mutableIntStateOf(0) }
         var firstRows by remember { mutableIntStateOf(0) }
         var addOnPage by remember { mutableStateOf<Int?>(null) }
+        // Langes Drücken auf eine freie Stelle; die Seite, auf der es war
+        var homeMenu by remember { mutableStateOf<Int?>(null) }
         var resumed by remember { mutableStateOf(true) }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { resumed = false }
         // Geteilte Katzen: beim Zurückkommen und dann jede Minute nachsehen, was das andere Handy eingetragen hat
@@ -244,7 +248,7 @@ class HomeActivity : KittyActivity() {
         BackHandler(enabled = sheet.open || query.isNotEmpty() || isDefaultHome()) {
             if (sheet.open || query.isNotEmpty()) reset() else homePresses++
         }
-        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); app.terminals.open = null; addOnPage = null; menuFor = null; pendingAsk = null; pendingInstall = null } }
+        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); app.terminals.open = null; addOnPage = null; menuFor = null; homeMenu = null; pendingAsk = null; pendingInstall = null } }
 
         // Per Taste geöffnet: gleich in die Liste, sonst bleibt der Rahmen unten in der Leiste
         var byKey by remember { mutableStateOf(false) }
@@ -301,6 +305,7 @@ class HomeActivity : KittyActivity() {
 
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
+        val pull = remember { art.faeartz.kittylauncher.ui.PullDown(64 * density) }
         val compact = art.faeartz.kittylauncher.ui.Compact.now()
         val settings = { open(LaunchItem.Settings) }
         art.faeartz.kittylauncher.ui.Backdrop.View(this, prefs.backdrop)
@@ -309,7 +314,12 @@ class HomeActivity : KittyActivity() {
             // displayCutout: außen am Flip ragen die Kameras ins Bild
             Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding().imePadding()
                 .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 12.dp)
-                .draggable(rememberDraggableState { if (query.isBlank()) sheet.drag(it) }, Orientation.Vertical, onDragStopped = { if (query.isBlank()) sheet.settle(it) }),
+                .draggable(rememberDraggableState { if (query.isBlank()) { pull.move(it); sheet.drag(it) } }, Orientation.Vertical,
+                    onDragStarted = { pull.start(sheet.progress == 0f && query.isBlank()) },
+                    onDragStopped = {
+                        if (query.isBlank()) sheet.settle(it)
+                        if (pull.end() && prefs.swipeDown) art.faeartz.kittylauncher.ui.Notifications.open(this@HomeActivity)
+                    }),
         ) {
             val searching = query.isNotBlank()
             val searchingNow by rememberUpdatedState(searching)
@@ -341,7 +351,9 @@ class HomeActivity : KittyActivity() {
                     LaunchedEffect(homePresses) { if (homePresses > 0) { drag.cancel(); drag.menu = null } }
                     // Kacheln auf der ersten Seite: außer im schlichten Look immer angeboten, dort nur, wenn welche da sind
                     val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
-                    art.faeartz.kittylauncher.owl.TileDragLayer(app, drag, pager, if (grid) 0 else 1, Modifier.weight(1f).fillMaxWidth().onFocusChanged { pagesFocused = it.hasFocus }) { HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page -> Box(Modifier.fillMaxSize().focusProperties { canFocus = pagesFocused || page == pager.currentPage }) {
+                    art.faeartz.kittylauncher.owl.TileDragLayer(app, drag, pager, if (grid) 0 else 1, Modifier.weight(1f).fillMaxWidth().onFocusChanged { pagesFocused = it.hasFocus }) { HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page -> Box(Modifier.fillMaxSize().focusProperties { canFocus = pagesFocused || page == pager.currentPage }
+                        // Kacheln und Favoriten verbrauchen ihre Berührungen selbst, hier kommt nur an, was daneben liegt
+                        .pointerInput(page) { detectTapGestures(onLongPress = { homeMenu = page }) }) {
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
                                 val seen = pager.currentPage == 0 && resumed && homeShown && !covered
@@ -398,10 +410,14 @@ class HomeActivity : KittyActivity() {
         }
         app.terminals.open?.let { art.faeartz.kittylauncher.terminal.OpenTileTerminal(app, it) }
         LaunchedEffect(imported) { if (imported > 0 && addOnPage == null) addOnPage = 1 }
-        menuFor?.let { item -> ItemMenu(item, item.key in prefs.favorites, onDismiss = { menuFor = null }) { action ->
+        homeMenu?.let { page -> HomeMenu(onDismiss = { homeMenu = null }, onWidget = if (page == 0 && compact) null else ({ homeMenu = null; addOnPage = page })) }
+        menuFor?.let { item -> ItemMenu(item, item.key in prefs.favorites, art.faeartz.kittylauncher.apps.Favorites.resolve(prefs.favorites, items).map { it.key },
+            onShortcut = { s -> menuFor = null; leaving = true; if (!art.faeartz.kittylauncher.apps.AppShortcuts.start(this, s)) { leaving = false; android.widget.Toast.makeText(this, "the app did not open that", android.widget.Toast.LENGTH_SHORT).show() } },
+            onDismiss = { menuFor = null }) { action ->
             menuFor = null
             when (action) {
                 "fav" -> prefs.toggleFavorite(item.key)
+                "hide" -> prefs.hideApp(item.key, item.key !in prefs.hiddenApps)
                 "info" -> if (item is LaunchItem.AndroidApp) startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
@@ -474,6 +490,10 @@ class HomeActivity : KittyActivity() {
         }
     }
 
+    private fun clockFormat() = DateTimeFormatter.ofPattern((if (app.prefs.clock12) "h:mm" else "HH:mm") + if (app.prefs.clockSeconds) ":ss" else "", UI_LOCALE)
+    /** am/pm steht beim Datum, neben der großen Uhr ist dafür kein Platz. */
+    private fun dateFormat(pattern: String) = DateTimeFormatter.ofPattern(pattern + if (app.prefs.clock12) " · a" else "", UI_LOCALE)
+
     /** Die Uhr im gewählten Look, im Terminal- und Pixel-Look mit dem Pixeltier daneben. */
     @Composable
     private fun HomeClock(compact: Boolean, seen: Boolean) {
@@ -486,14 +506,14 @@ class HomeActivity : KittyActivity() {
         var now by remember { mutableStateOf(LocalDateTime.now()) }
         LaunchedEffect(seen) { while (seen) { now = LocalDateTime.now(); delay(1_000) } }
         val pixel = look == Look.PIXEL
-        val size = if (compact) 34.sp else 58.sp
+        val size = (if (compact) 34 else 58).let { if (app.prefs.clockSeconds) it * 0.62f else it.toFloat() }.sp
         val body = @Composable {
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = if (compact) 6.dp else 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     val style = TextStyle(fontFamily = Mono, fontSize = size, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                         shadow = if (pixel) androidx.compose.ui.graphics.Shadow(Palette.pink.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(10f, 10f), 0.1f) else null)
-                    Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = if (pixel) Palette.foreground else Palette.lilac, style = style, maxLines = 1, softWrap = false)
-                    Text(now.format(DateTimeFormatter.ofPattern("EEE d MMMM", UI_LOCALE)).lowercase(), color = if (pixel) Palette.foreground else Palette.pink, fontFamily = Mono, fontSize = if (compact) 12.sp else 15.sp,
+                    Text(now.format(clockFormat()), color = if (pixel) Palette.foreground else Palette.lilac, style = style, maxLines = 1, softWrap = false)
+                    Text(now.format(dateFormat("EEE d MMMM")).lowercase(), color = if (pixel) Palette.foreground else Palette.pink, fontFamily = Mono, fontSize = if (compact) 12.sp else 15.sp,
                         style = if (pixel) TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Palette.background, androidx.compose.ui.geometry.Offset(4f, 4f), 6f)) else TextStyle.Default)
                 }
                 art.faeartz.kittylauncher.ui.PetView(app.prefs.pet, if (compact) 56.dp else if (pixel) 120.dp else 96.dp, awake = seen)
@@ -509,9 +529,9 @@ class HomeActivity : KittyActivity() {
         var now by remember { mutableStateOf(LocalDateTime.now()) }
         LaunchedEffect(Unit) { while (true) { now = LocalDateTime.now(); delay(1_000) } }
         Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(now.format(DateTimeFormatter.ofPattern("HH:mm")), color = if (app.prefs.look == Look.NIGHT) Palette.foreground else Palette.lilac, fontFamily = Mono, fontSize = if (compact) 36.sp else 72.sp,
+            Text(now.format(clockFormat()), maxLines = 1, softWrap = false, color = if (app.prefs.look == Look.NIGHT) Palette.foreground else Palette.lilac, fontFamily = Mono, fontSize = (if (compact) 36 else 72).let { if (app.prefs.clockSeconds) it * 0.7f else it.toFloat() }.sp,
                 style = if (app.prefs.look == Look.NIGHT) TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Palette.lilac, blurRadius = 40f)) else TextStyle.Default)
-            Text(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", UI_LOCALE)), color = Palette.pink, fontFamily = Mono, fontSize = if (compact) 13.sp else 16.sp)
+            Text(now.format(dateFormat("EEEE, d MMMM")), color = Palette.pink, fontFamily = Mono, fontSize = if (compact) 13.sp else 16.sp)
         }
     }
 
@@ -531,7 +551,7 @@ class HomeActivity : KittyActivity() {
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     if (icons) AppIcon(item, app.apps, if (compact) 42.dp else 48.dp)
-                    Text(item.label, color = Palette.foreground, fontFamily = Mono, fontSize = if (icons) 10.sp else 13.sp,
+                    if (!icons || app.prefs.favoriteNames) Text(item.label, color = Palette.foreground, fontFamily = Mono, fontSize = if (icons) 10.sp else 13.sp,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 4.dp))
                 }
             }
@@ -573,14 +593,14 @@ class HomeActivity : KittyActivity() {
         val groups by remember(items, tab) {
             derivedStateOf {
                 items.filter {
-                    when (tab) {
+                    it.key !in prefs.hiddenApps && when (tab) {
                         Tab.Android -> it is LaunchItem.AndroidApp || it is LaunchItem.Settings || it is LaunchItem.Files
                         Tab.Linux -> it is LaunchItem.LinuxApp || it is LaunchItem.Terminal
                         Tab.Termux -> it is LaunchItem.TermuxApp || it is LaunchItem.TermuxShortcut
                     }
                 }.groupBy { prefs.groupOf(it) }.toSortedMap(compareBy { it.ordinal }).map { (g, l) ->
                     val sorted = l.sortedBy { it.label.lowercase() }
-                    Triple(g, sorted, sorted.chunked(4))
+                    Triple(g, sorted, sorted.chunked(prefs.columns))
                 }
             }
         }
@@ -626,7 +646,7 @@ class HomeActivity : KittyActivity() {
                     hints[item]?.let { Text(it, color = Palette.dim, fontFamily = Mono, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
                 }
             }
-            repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
+            repeat(app.prefs.columns - row.size) { Spacer(Modifier.weight(1f)) }
         }
     }
 
@@ -741,8 +761,12 @@ class HomeActivity : KittyActivity() {
     }
 
     @Composable
-    private fun ItemMenu(item: LaunchItem, favorite: Boolean, onDismiss: () -> Unit, onAction: (String) -> Unit) {
+    private fun ItemMenu(item: LaunchItem, favorite: Boolean, shown: List<String>, onShortcut: (android.content.pm.ShortcutInfo) -> Unit, onDismiss: () -> Unit, onAction: (String) -> Unit) {
         var moving by remember { mutableStateOf(false) }
+        // null, solange gelesen wird
+        val quick by produceState<List<art.faeartz.kittylauncher.apps.AppShortcuts.Entry>?>(null, item) {
+            value = if (item is LaunchItem.AndroidApp) withContext(Dispatchers.IO) { art.faeartz.kittylauncher.apps.AppShortcuts.of(this@HomeActivity, item) } else emptyList()
+        }
         Dialog(onDismissRequest = onDismiss) {
             Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -760,9 +784,39 @@ class HomeActivity : KittyActivity() {
                     }
                     return@Column
                 }
+                quick?.takeIf { it.isNotEmpty() }?.let { list ->
+                    for (s in list) Row(Modifier.fillMaxWidth().clickable { onShortcut(s.info) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(24.dp)) { s.icon?.let { androidx.compose.foundation.Image(it, contentDescription = null, modifier = Modifier.fillMaxSize()) } }
+                        Text(s.label, color = Palette.cyan, fontFamily = Mono, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 10.dp))
+                    }
+                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp).height(1.dp).background(Palette.selection))
+                }
+                if (favorite && shown.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val at = shown.indexOf(item.key)
+                    if (at > 0) OutlineButton("‹ left", Palette.lilac) { app.prefs.moveFavorite(item.key, -1, shown) }
+                    if (at in 0 until shown.lastIndex) OutlineButton("right ›", Palette.lilac) { app.prefs.moveFavorite(item.key, 1, shown) }
+                }
                 MenuEntry(if (favorite) "unpin from favorites" else "pin to favorites") { onAction("fav") }
                 MenuEntry("move to…  (${app.prefs.groupOf(item).label.lowercase()})") { moving = true }
+                // Die Einstellungen bleiben immer in der Liste, dort holt man Verstecktes zurück
+                if (item != LaunchItem.Settings) MenuEntry(if (item.key in app.prefs.hiddenApps) "show in the app list" else "hide from the app list") { onAction("hide") }
                 if (item is LaunchItem.AndroidApp) MenuEntry("app info") { onAction("info") }
+            }
+        }
+    }
+
+    /** Langes Drücken auf eine freie Stelle der Startseite. */
+    @Composable
+    private fun HomeMenu(onDismiss: () -> Unit, onWidget: (() -> Unit)?) {
+        fun page(p: art.faeartz.kittylauncher.apps.SettingsPage?) { onDismiss(); startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(this, p)) }
+        Dialog(onDismissRequest = onDismiss) {
+            Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
+                Text("home screen", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
+                onWidget?.let { MenuEntry("add a widget", onClick = it) }
+                MenuEntry("look and background") { page(art.faeartz.kittylauncher.apps.SettingsPage.LOOK) }
+                MenuEntry("colors and icons") { page(art.faeartz.kittylauncher.apps.SettingsPage.COLORS) }
+                MenuEntry("clock, apps and gestures") { page(art.faeartz.kittylauncher.apps.SettingsPage.HOME) }
+                MenuEntry("all settings") { page(null) }
             }
         }
     }

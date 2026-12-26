@@ -45,6 +45,21 @@ object Style {
     /** Welche Icons gerade gelten (Pack samt Stand); "" = die eigenen der Apps. Gesetzt von AppRepository. */
     var iconSet by mutableStateOf("")
     var pet by mutableStateOf(Pet.CAT)
+    var corners by mutableStateOf(Corners.LOOK)
+    /** Deckkraft der Kacheln in Prozent; null = wie der [Look] es vorsieht. */
+    var opacity by mutableStateOf<Int?>(null)
+
+    fun alpha(own: Float) = opacity?.let { it / 100f } ?: own
+}
+
+/** Wie rund die Ecken von Kacheln und Leisten sind. Der Pixel-Look hat seine eigenen Rahmen. */
+enum class Corners(val id: String, val label: String, val scale: Float) {
+    SHARP("sharp", "sharp", 0f), LOOK("look", "normal", 1f), ROUND("round", "round", 1.8f);
+
+    /** Begrenzt, sonst schneidet die Rundung Schrift am Kachelrand an. */
+    fun of(own: Dp): Dp = if (this == ROUND) (own * scale).coerceAtMost(maxOf(own, 24.dp)) else own * scale
+
+    companion object { fun byId(id: String?) = entries.firstOrNull { it.id == id } ?: LOOK }
 }
 
 /** Kante der Pixelrahmen. */
@@ -53,18 +68,18 @@ private val PX = 3.dp
 /** Rahmen einer Kachel oder Leiste im gewählten [Look]; schneidet den Inhalt passend zu. */
 fun Modifier.frame(strong: Boolean = false, corner: Dp? = null): Modifier = composed {
     when (Style.look) {
-        Look.CLASSIC -> RoundedCornerShape(corner ?: 8.dp).let {
-            clip(it).background(Palette.surface.copy(alpha = 0.85f)).border(1.dp, if (strong) Palette.selection else Palette.surfaceHigh, it)
+        Look.CLASSIC -> RoundedCornerShape(Style.corners.of(corner ?: 8.dp)).let {
+            clip(it).background(Palette.surface.copy(alpha = Style.alpha(0.85f))).border(1.dp, if (strong) Palette.selection else Palette.surfaceHigh, it)
         }
-        Look.TERMINAL -> RoundedCornerShape(corner ?: 9.dp).let {
-            clip(it).background(lerp(Palette.background, Palette.surface, 0.45f).copy(alpha = 0.94f)).border(1.5.dp, if (strong) Palette.violet else Palette.selection, it)
+        Look.TERMINAL -> RoundedCornerShape(Style.corners.of(corner ?: 9.dp)).let {
+            clip(it).background(lerp(Palette.background, Palette.surface, 0.45f).copy(alpha = Style.alpha(0.94f))).border(1.5.dp, if (strong) Palette.violet else Palette.selection, it)
         }
-        Look.NIGHT -> RoundedCornerShape(corner ?: 20.dp).let {
-            clip(it).frosted().background(Palette.surface.copy(alpha = 0.62f)).border(1.dp, Color.White.copy(alpha = 0.1f), it)
+        Look.NIGHT -> RoundedCornerShape(Style.corners.of(corner ?: 20.dp)).let {
+            clip(it).frosted().background(Palette.surface.copy(alpha = Style.alpha(0.62f))).border(1.dp, Color.White.copy(alpha = 0.1f), it)
         }
         Look.PIXEL -> drawBehind {
             pixelFrame(
-                Palette.background.copy(alpha = 0.92f),
+                Palette.background.copy(alpha = Style.alpha(0.92f)),
                 if (strong) Palette.pink else Palette.violet,
                 if (strong) lerp(Palette.pink, Palette.background, 0.5f) else Palette.selection,
             )

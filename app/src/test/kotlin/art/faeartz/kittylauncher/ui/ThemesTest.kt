@@ -39,8 +39,25 @@ class ThemesTest {
     }
 
     @Test fun rotUndGruenBleibenUnterscheidbar() {
+        // rosé pine hat als Grün ein Blaugrün, auch das liegt weit genug weg
         for (t in Themes.ready.drop(1)) {
             assertTrue(t.id, Themes.hueDistance(Themes.hueAndSaturation(t.ansi[1]).first, Themes.hueAndSaturation(t.ansi[2]).first) > 90f)
         }
+    }
+
+    @Test fun ganzSchwarzBleibtLesbar() {
+        for (t in Themes.ready) { check(t.deepBlack()); assertEquals(0, t.deepBlack().background); assertEquals(0, t.deepBlack().terminal()[17]) }
+        assertNotEquals("das Original bleibt, wie es ist", 0, Themes.finnTerm.ansi[0])
+    }
+
+    @Test fun jedesEigeneThemeIstLesbar() {
+        for (h in 0 until 360 step 20) for (s in listOf(0, 30, 100)) check(Recipe(h, (h + 60) % 360, (h + 200) % 360, s).theme())
+    }
+
+    @Test fun rezeptHinUndZurueck() {
+        val r = Recipe(262, 312, 190, 80)
+        assertEquals(r, Recipe.parse(r.toString()))
+        for (bad in listOf(null, "", "1,2,3", "1,2,3,x", "360,0,0,0", "0,0,0,101", "-1,0,0,0", "1,2,3,4,5")) assertNull(bad, Recipe.parse(bad))
+        for (t in Themes.ready) assertEquals(t.id, Recipe.like(t), Recipe.parse(Recipe.like(t).toString()))
     }
 }
