@@ -147,6 +147,11 @@ class OwlContext(
     val renders: State<Long>,
     /** App-Icon nach Paketname; lädt im Hintergrund. */
     val icon: suspend (pkg: String) -> androidx.compose.ui.graphics.ImageBitmap?,
+    /**
+     * Kachel-Menü. Ein langer Druck öffnet es auch dort, wo das Widget ein onTap hat, aber kein eigenes
+     * onLongPress: sonst schluckt das Tippen den langen Druck, und man kann die Kachel nie verschieben.
+     */
+    val menu: () -> Unit = {},
 )
 
 @Composable
@@ -154,7 +159,9 @@ fun OwlTree(root: OwlNode, ctx: OwlContext, modifier: Modifier = Modifier) {
     // Das Widget selbst: padding und background der Kachel, darin die Knoten untereinander
     val pad = OwlValues.padding(root.props.opt("padding")) ?: PaddingValues(12.dp)
     var m = modifier.fillMaxSize()
-    root.handler("onTap")?.let { h -> m = m.pointerInput(h) { detectTapGestures { o -> ctx.fire(h, tapArgs(o, density)) } } }
+    root.handler("onTap")?.let { h ->
+        m = m.pointerInput(h) { detectTapGestures(onLongPress = { ctx.menu() }) { o -> ctx.fire(h, tapArgs(o, density)) } }
+    }
     if (root.has("background")) m = m.background(root, 0f)
     Column(m.padding(pad), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         root.children.forEach { Node(it, ctx, NodeScope.Column(this)) }
@@ -220,7 +227,7 @@ private fun common(n: OwlNode, ctx: OwlContext, scope: NodeScope, defaultFill: B
         m = m.pointerInput(tap, long) {
             detectTapGestures(
                 onTap = tap?.let { h -> { o: Offset -> ctx.fire(h, tapArgs(o, density)) } },
-                onLongPress = long?.let { h -> { o: Offset -> ctx.fire(h, tapArgs(o, density)) } },
+                onLongPress = long?.let { h -> { o: Offset -> ctx.fire(h, tapArgs(o, density)) } } ?: { _ -> ctx.menu() },
             )
         }
     }
