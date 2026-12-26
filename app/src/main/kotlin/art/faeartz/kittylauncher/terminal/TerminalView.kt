@@ -54,6 +54,8 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
     private val italic = Typeface.create(Typeface.MONOSPACE, Typeface.ITALIC)
     private val boldItalic = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD_ITALIC)
 
+    private val symbols = NerdSymbols(context, cellW, cellH)
+
     private val background get() = theme.background or OPAQUE
     private val cursorChars = CharArray(2)
     private var snapshot: Snapshot? = null
@@ -138,7 +140,12 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
                 line.setLength(0)
                 val start = c
                 while (c < cols && snap.fg(r, c) == fg && snap.flags(r, c) == fl) {
-                    if (fl and Snapshot.F_SPACER == 0) line.appendCodePoint(snap.char(r, c).let { if (it == 0) ' '.code else it })
+                    val cp = snap.char(r, c)
+                    if (NerdSymbols.isSymbol(cp)) {
+                        val roomy = c + 1 < cols && snap.char(r, c + 1).let { it == 0 || it == ' '.code }
+                        symbols.draw(canvas, cp, left + c * cellW, y, fg or OPAQUE, roomy)
+                    }
+                    if (fl and Snapshot.F_SPACER == 0) line.appendCodePoint(if (cp == 0 || NerdSymbols.isSymbol(cp)) ' '.code else cp)
                     c++
                 }
                 val text = line.toString()
@@ -177,7 +184,9 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
             bgPaint.color = theme.second or OPAQUE
             canvas.drawRect(x, y, x + cellW, y + cellH, bgPaint)
             val ch = snap.char(snap.cursorRow, snap.cursorCol)
-            if (ch > ' '.code) {
+            if (NerdSymbols.isSymbol(ch)) {
+                symbols.draw(canvas, ch, x, y, background, roomy = false)
+            } else if (ch > ' '.code) {
                 paint.color = background
                 paint.typeface = regular
                 val n = Character.toChars(ch, cursorChars, 0)

@@ -19,6 +19,11 @@
      "name": "noto-fonts-emoji",
      "description": "color emoji, goes with a text font",
      "mb": 11
+    },
+    {
+     "name": "ttf-nerd-fonts-symbols-mono",
+     "description": "Nerd Font icons, the built-in terminal already has them",
+     "mb": 3
     }
    ]
   },

@@ -18,6 +18,7 @@ GROUPS = [
         ("ttf-dejavu", "DejaVu, the usual base font"),
         ("ttf-ubuntu-font-family", "Ubuntu font"),
         ("noto-fonts-emoji", "color emoji, goes with a text font"),
+        ("ttf-nerd-fonts-symbols-mono", "Nerd Font icons, the built-in terminal already has them"),
     ]),
     ("terminal", "terminal windows", "terminals in their own window (next to the built-in one), they need a font", [
         ("foot", "small and fast"),
