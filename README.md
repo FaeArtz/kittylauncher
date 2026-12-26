@@ -75,7 +75,7 @@ Tested on a Galaxy Z Flip5 and a Huawei P30 lite (Android 10). If something brea
 ## Build it yourself
 
 You need the Android SDK (platform 36), NDK `30.0.16248370`, Rust with `cargo-ndk` and a few build tools. The full list
-and how the parts fit together is in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md), in German.
+and how the parts fit together is in [docs/ENTWICKLUNG.md](docs/ENTWICKLUNG.md).
 
 ```sh
 source scripts/env.sh

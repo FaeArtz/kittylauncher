@@ -1,113 +1,113 @@
-# kittylauncher: Aufbau und Entwicklung
+# kittylauncher: structure and development
 
-Kurz und auf Englisch steht alles im [README](../README.md).
+The short version is in the [README](../README.md).
 
-## Aufbau
+## Structure
 
-| Teil | Sprache | Wo |
+| Part | Language | Where |
 |---|---|---|
-| Launcher-UI, Android-Rechte | Kotlin + Compose | `app/` |
-| Kern: Rootfs-Entpacker, Signaturprüfung, PTY, Terminal (alacritty_terminal) | Rust, per JNI | `native/crates/kitty-core` |
-| proot (Termux) + 3 Bugfix-Patches aus Omalauncher | C | `scripts/fetch-proot.sh`, `patches/proot` |
-| Wayland-Compositor (Smithay, Software-Rendering in die Android-Surface) | Rust | `native/crates/kitty-compositor` |
-| libxkbcommon, statisch, Datenpfad einkompiliert | C | `scripts/fetch-xkbcommon.sh` |
+| Launcher UI, Android permissions | Kotlin + Compose | `app/` |
+| Core: rootfs extractor, signature check, PTY, terminal (alacritty_terminal) | Rust, via JNI | `native/crates/kitty-core` |
+| proot (Termux) + 3 bugfix patches from Omalauncher | C | `scripts/fetch-proot.sh`, `patches/proot` |
+| Wayland compositor (Smithay, software rendering into the Android surface) | Rust | `native/crates/kitty-compositor` |
+| libxkbcommon, static, data path compiled in | C | `scripts/fetch-xkbcommon.sh` |
 
-Home: Uhr, bis zu 6 Favoriten (lange drücken → anpinnen), hochwischen öffnet den Drawer mit den
-Reitern android/linux und Gruppen nach Kategorie (zuklappbar). Linux-Apps kommen aus den
-.desktop-Dateien im Rootfs, Icons aus hicolor/pixmaps (PNG/SVG). Die Leiste unten öffnet bei kurzen
-Eingaben die beste App, Sätze und Fragen (`?`) gehen an einen Agent (Claude Code, opencode oder
-Codex; wird beim ersten Mal per npm im Arch installiert und läuft in einem eigenen Terminal-Task).
-Icons lassen sich in den Einstellungen abschalten (reine Textliste).
+Home: a clock and up to 6 favorites (long press → pin). Swiping up opens the drawer with the tabs
+android/linux and collapsible groups by category. Linux apps come from the .desktop files in the
+rootfs, icons from hicolor/pixmaps (PNG/SVG). For short input the bar at the bottom opens the best
+matching app. Sentences and questions (`?`) go to an agent (Claude Code, opencode or Codex; it is
+installed in Arch through npm the first time and runs in its own terminal task).
+Icons can be turned off in the settings (plain text list).
 
-Im Terminal gibt es zwei Helfer von kittylauncher:
-`kitty-mirrors` misst die Arch-ARM-Mirrors und trägt die schnellsten aktuellen ein (läuft beim
-Einrichten und einmal nach dem Update von alten Installationen). `kitty-aur yay`, `kitty-aur paru`
-oder `kitty-aur both` installiert die AUR-Helfer als fertige `-bin`-Pakete; als root laufen sie
-über den Bau-Benutzer `kitty-aur`, weil makepkg nicht als root baut.
-Test ohne Netz: `scripts/test-kitty-mirrors.sh`.
+The terminal comes with two helpers from kittylauncher:
+`kitty-mirrors` measures the Arch ARM mirrors and writes down the fastest ones that are up to date (runs
+during setup, and once after updating an old installation). `kitty-aur yay`, `kitty-aur paru`
+or `kitty-aur both` installs the AUR helpers as prebuilt `-bin` packages. As root they run
+through the build user `kitty-aur`, because makepkg refuses to build as root.
+Test without network: `scripts/test-kitty-mirrors.sh`.
 
-Jedes Linux-Fenster wird eine eigene Android-Task (eigene Karte in den Recents). Finger = Maus:
-tippen klickt, lange drücken ist Rechtsklick, ziehen scrollt. Tastatur-Layouts us/de liegen fertig
-kompiliert in `native/crates/kitty-compositor/xkb` (aus xkeyboard-config 2.49, MIT), weil das
-Arch-Basis-Image kein xkeyboard-config hat.
+Every Linux window becomes its own Android task (its own card in the recents). Finger = mouse:
+tap to click, long press for a right click, drag to scroll. The us/de keyboard layouts are already
+compiled in `native/crates/kitty-compositor/xkb` (from xkeyboard-config 2.49, MIT), because the
+Arch base image has no xkeyboard-config.
 
-Das Arch-Image kommt per HTTP von archlinuxarm.org (HTTPS ist dort kaputt) und wird gegen
-den fest eingebauten Build-Schlüssel 68B3537F…2BDBE6A6 geprüft, bevor es entpackt wird.
+The Arch image comes from archlinuxarm.org over HTTP (HTTPS is broken there) and is checked against
+the built-in build key 68B3537F…2BDBE6A6 before it is extracted.
 
-## Bauen
+## Building
 
-Einmalig:
-- Android SDK mit Platform 36 und NDK `30.0.16248370`. `scripts/env.sh` nimmt ein gesetztes `ANDROID_HOME`,
-  wenn das NDK dort liegt, sonst `~/Android/Sdk`.
-- Ein eigenes Rust mit Android-Target unter `~/.local/share/kittylauncher-toolchain` (berührt das System-Rust
-  nicht): `rustup` mit `aarch64-linux-android`, dazu `cargo install cargo-ndk`.
-- Für proot und libxkbcommon: `bsdtar`, `meson`, `ninja`, `bison`, `python3`, `perl`, `shasum`
+Once:
+- Android SDK with platform 36 and NDK `30.0.16248370`. `scripts/env.sh` uses `ANDROID_HOME` if it is set and
+  the NDK is in there, otherwise `~/Android/Sdk`.
+- A separate Rust with the Android target in `~/.local/share/kittylauncher-toolchain` (does not touch the system
+  Rust): `rustup` with `aarch64-linux-android`, plus `cargo install cargo-ndk`.
+- For proot and libxkbcommon: `bsdtar`, `meson`, `ninja`, `bison`, `python3`, `perl`, `shasum`
   (Arch: `pacman -S --needed libarchive meson ninja bison python perl`).
 
-`source scripts/env.sh` setzt alles.
+`source scripts/env.sh` sets everything up.
 
 ```sh
-./gradlew assembleDebug          # baut auch den Rust-Kern
+./gradlew assembleDebug          # also builds the Rust core
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-Tests: `./gradlew testDebugUnitTest --rerun-tasks` und `source scripts/env.sh && cargo test --manifest-path native/Cargo.toml`.
-Compositor mit echten Clients auf dem PC, ohne Bildschirm (speichert Fenster als PNG):
-`cargo run --example headless -p kitty-compositor -- /tmp/k/wayland-0 7 /tmp/k/out`, dann z. B.
+Tests: `./gradlew testDebugUnitTest --rerun-tasks` and `source scripts/env.sh && cargo test --manifest-path native/Cargo.toml`.
+Compositor with real clients on the PC, without a screen (saves windows as PNG):
+`cargo run --example headless -p kitty-compositor -- /tmp/k/wayland-0 7 /tmp/k/out`, then for example
 `WAYLAND_DISPLAY=/tmp/k/wayland-0 LIBGL_ALWAYS_SOFTWARE=1 kitty --config NONE sh`.
 
-Gegen das echte Image: `KITTY_ALARM_TARBALL=<pfad>.tar.gz cargo test --release -- --ignored` (die `.sig` daneben).
+Against the real image: `KITTY_ALARM_TARBALL=<path>.tar.gz cargo test --release -- --ignored` (with the `.sig` next to it).
 
-## Paketauswahl
+## Package selection
 
-`app/src/main/assets/packages.json` kommt aus `scripts/package-sizes.py`: Gruppen und Pakete stehen
-dort oben, die Größe rechnet das Skript mit den Abhängigkeiten aus, die im Image noch fehlen.
-Neu bauen, wenn sich die Liste oder das Image ändert:
+`app/src/main/assets/packages.json` is generated by `scripts/package-sizes.py`. Groups and packages are listed
+at the top of the script, and it works out the size including the dependencies the image does not have yet.
+Run it again when the list or the image changes:
 
-    scripts/package-sizes.py <ordner mit entpackter core.db und extra.db> <image>/var/lib/pacman/local
+    scripts/package-sizes.py <folder with extracted core.db and extra.db> <image>/var/lib/pacman/local
 
-## Widget-Store
+## Widget store
 
-Die Widgets kommen aus [kittylauncher-widgets](https://github.com/FaeArtz/kittylauncher-widgets) (`catalog.json` +
-`widgets/<id>/widget.owl`, nur https, jede Datei gegen ihre SHA-256 geprüft). Den Katalog baut dort
-`scripts/build-catalog.py` mit `owl-check` von hier:
-`cargo run -q --manifest-path native/Cargo.toml --example owl-check -p kitty-core -- <dateien>`.
-Solange das Repo privat ist, lesen Debug-Builds stattdessen aus `files/store-test/` der App
-(gleicher Aufbau, z. B. per `adb push` und `run-as … cp -r`).
+The widgets come from [kittylauncher-widgets](https://github.com/FaeArtz/kittylauncher-widgets) (`catalog.json` +
+`widgets/<id>/widget.owl`, https only, every file checked against its SHA-256). The catalog is built there by
+`scripts/build-catalog.py`, using `owl-check` from this repo:
+`cargo run -q --manifest-path native/Cargo.toml --example owl-check -p kitty-core -- <files>`.
+To test the store locally, debug builds read from `files/store-test/` in the app's data instead if that folder exists
+(same layout, for example with `adb push` and `run-as … cp -r`).
 
 ## Termux
 
-Optional neben dem Arch, das immer da ist. kittylauncher spricht Termux über dessen `RUN_COMMAND`-Schnittstelle an
-und sieht nie in Termux' Dateien. Dafür einmal in Termux:
+Optional, next to Arch, which is always there. kittylauncher talks to Termux through its `RUN_COMMAND` interface
+and never sees Termux' files. Run this once in Termux:
 
     mkdir -p ~/.termux && echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings
 
-und unter Settings → termux die Berechtigung erlauben. Danach:
+and grant the permission under Settings → termux. After that:
 
-- `tx befehl` in der Leiste öffnet eine Termux-Sitzung mit dem Befehl, `tx` allein öffnet Termux
-- Settings → termux → agents run in: arch (Standard) oder termux (fragt dort, ob nodejs + Agent kommen)
-- pro Widget im Rechte-Dialog: „commands in termux instead of arch“ (z. B. für `termux-battery-status`)
-- Reiter „termux“ im Drawer: Skripte aus `~/.shortcuts` wie bei Termux:Widget, die in `tasks/` laufen im Hintergrund
+- `tx command` in the bar opens a Termux session with that command, `tx` alone opens Termux
+- Settings → termux → agents run in: arch (default) or termux (asks there before installing nodejs + the agent)
+- per widget in the permission dialog: "commands in termux instead of arch" (for example for `termux-battery-status`)
+- "termux" tab in the drawer: scripts from `~/.shortcuts` like in Termux:Widget, the ones in `tasks/` run in the background
 
-## Veröffentlichen
+## Releasing
 
-`scripts/release.sh` baut die signierte APK, die Quellen von proot & Co. und die Prüfsummen nach `dist/` und zeigt den
-Befehl zum Hochladen. Vorher `versionCode` und `versionName` in `app/build.gradle.kts` erhöhen. Der Schlüssel liegt außerhalb
-des Repos, `keystore.properties` nennt `storeFile`, `storePassword` und `keyAlias`. Ohne genau diesen Schlüssel nimmt kein
-Gerät mehr ein Update an, also gut sichern.
+`scripts/release.sh` builds the signed APK, the sources of proot and the others, and the checksums into `dist/`, and prints
+the upload command. Before that, raise `versionCode` and `versionName` in `app/build.gradle.kts`. The key lives outside
+the repo, `keystore.properties` sets `storeFile`, `storePassword` and `keyAlias`. Without exactly this key no
+device will accept an update anymore, so back it up well.
 
-Die App schaut einmal am Tag in die GitHub-Veröffentlichungen (`update/`), lädt auf Antippen die APK, prüft sie gegen
-GitHubs SHA-256 und gibt sie an Androids Installer. `./gradlew assembleFast` baut dieselbe optimierte App mit dem Debug-Schlüssel.
+Once a day the app checks the GitHub releases (`update/`). On tap it downloads the APK, checks it against
+GitHub's SHA-256 and hands it to Android's installer. `./gradlew assembleFast` builds the same optimised app with the debug key.
 
-## Katzen teilen
+## Sharing the cats
 
-`cats/Shared.kt` zerlegt den Stand in einzelne Angaben mit Änderungszeit und führt sie zusammen (die neuere gewinnt,
-Gelöschtes wird gemerkt). `cats/CatShare.kt` gleicht das mit `kittylauncher-cats.json` in der Nextcloud ab und schreibt nur,
-wenn die Datei seit dem Lesen gleich geblieben ist (ETag). Test gegen eine echte Nextcloud:
+`cats/Shared.kt` splits the state into single entries with a modification time and merges them (the newer one wins,
+deletions are remembered). `cats/CatShare.kt` syncs that with `kittylauncher-cats.json` in the Nextcloud and only writes
+if the file has not changed since it was read (ETag). Test against a real Nextcloud:
 `KITTY_NC=http://127.0.0.1:8932 KITTY_NC_USERS=a:pw,b:pw ./gradlew testDebugUnitTest --tests '*SharedTest*'`.
 
-## Regeln im Code
+## Rules in the code
 
-- Nie `deleteRecursively`: es folgt Links, `Trees.delete` nicht.
-- Klassen mit Compose-Zustand, die an `KittyApp` hängen, in `KittyApp.onCreate` anlegen, nicht erst in einem anderen Thread.
-- OWL kann noch keine Shader, kein 3D und keine Browser-Bausteine.
+- Never `deleteRecursively`: it follows links, `Trees.delete` does not.
+- Create classes with Compose state that belong to `KittyApp` in `KittyApp.onCreate`, not later on another thread.
+- OWL cannot do shaders, 3D or browser components yet.
