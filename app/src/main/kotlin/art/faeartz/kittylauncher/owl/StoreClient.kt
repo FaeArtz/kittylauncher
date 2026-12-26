@@ -1,0 +1,129 @@
+package art.faeartz.kittylauncher.owl
+
+import android.content.Context
+import android.content.pm.ApplicationInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+
+/**
+ * Der Widget-Store: catalog.json und die Widgets aus FaeArtz/kittylauncher-widgets (oder einer anderen Adresse aus
+ * den Einstellungen). Nur https. Jede Datei wird gegen die Prüfsumme aus dem Katalog geprüft, installierte liegen
+ * unter files/widgets/store/<id>.owl mit Version und Prüfsumme daneben.
+ */
+class StoreClient(private val context: Context) {
+    private val dir = File(context.filesDir, "widgets/store")
+    private val cache = File(context.filesDir, "store-catalog.json")
+    private val prefs = context.getSharedPreferences("owl", Context.MODE_PRIVATE)
+
+    var baseUrl: String
+        get() = prefs.getString("storeUrl", null) ?: DEFAULT_URL
+        set(v) { prefs.edit().putString("storeUrl", v.trim().let { if (it.endsWith("/")) it else "$it/" }).apply() }
+
+    /** Debug-Builds lesen aus files/store-test/, wenn es den Ordner gibt: so lässt sich der Store testen, solange das Repo privat ist. */
+    private val testDir: File? get() = File(context.filesDir, "store-test").takeIf {
+        it.isDirectory && (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0
+    }
+
+    /** Katalog frisch laden; ohne Netz der zuletzt geladene, mit [offline] = true. */
+    data class Result(val entries: List<StoreEntry>, val offline: Boolean, val error: String?)
+
+    suspend fun catalog(): Result = withContext(Dispatchers.IO) {
+        try {
+            val text = fetch("catalog.json", StoreCatalog.MAX_CATALOG).toString(Charsets.UTF_8)
+            val list = StoreCatalog.parse(text)
+            cache.writeText(text)
+            Result(list, offline = false, error = null)
+        } catch (e: Exception) {
+            val old = runCatching { StoreCatalog.parse(cache.readText()) }.getOrNull()
+            Result(old.orEmpty(), offline = old != null, error = e.message ?: e.toString())
+        }
+    }
+
+    /** Lädt und prüft ein Widget; der Text, wenn alles passt. */
+    suspend fun download(e: StoreEntry): String = withContext(Dispatchers.IO) {
+        val data = fetch(e.path, StoreCatalog.MAX_WIDGET)
+        StoreCatalog.verify(e, data)?.let { error("${e.name}: $it") }
+        data.toString(Charsets.UTF_8)
+    }
+
+    fun install(e: StoreEntry, text: String) {
+        dir.mkdirs()
+        File(dir, "${e.id}.owl").writeText(text)
+        File(dir, "${e.id}.json").writeText(JSONObject().put("version", e.version).put("sha256", e.sha256).put("name", e.name).toString())
+    }
+
+    fun uninstall(id: String) {
+        File(dir, "$id.owl").delete()
+        File(dir, "$id.json").delete()
+    }
+
+    fun installedSha(id: String): String? = runCatching { JSONObject(File(dir, "$id.json").readText()).optString("sha256") }.getOrNull()
+
+    fun isInstalled(id: String) = File(dir, "$id.owl").isFile
+
+    fun source(id: String): String? = File(dir, "$id.owl").takeIf { it.isFile }?.readText()
+
+    /** Installierte Store-Widgets: id → Name. */
+    fun installed(): List<Pair<String, String>> = dir.listFiles { f -> f.extension == "owl" }.orEmpty().sortedBy { it.name }.map { f ->
+        val id = f.nameWithoutExtension
+        id to (runCatching { JSONObject(File(dir, "$id.json").readText()).optString("name") }.getOrNull()?.ifBlank { null } ?: id)
+    }
+
+    private fun fetch(path: String, max: Int): ByteArray {
+        testDir?.let { t ->
+            val f = File(t, path).canonicalFile
+            check(f.path.startsWith(t.canonicalPath + File.separator)) { "Pfad außerhalb" }
+            check(f.length() <= max) { "zu groß" }
+            return f.readBytes()
+        }
+        val url = URL(baseUrl + path)
+        check(url.protocol == "https") { "Store nur über https" }
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 20_000
+            setRequestProperty("Accept", "application/json, text/plain")
+        }
+        try {
+            val code = conn.responseCode
+            check(code == 200) { if (code == 404) "Store nicht gefunden (noch privat?)" else "Store: HTTP $code" }
+            check(conn.contentLengthLong <= max) { "zu groß" }
+            conn.inputStream.use { input ->
+                val out = java.io.ByteArrayOutputStream()
+                val buf = ByteArray(16 * 1024)
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    out.write(buf, 0, n)
+                    check(out.size() <= max) { "zu groß" }
+                }
+                return out.toByteArray()
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    companion object {
+        const val DEFAULT_URL = "https://raw.githubusercontent.com/FaeArtz/kittylauncher-widgets/main/"
+    }
+}
+
+/** Entzogene Rechte pro Widget (Katalog-ID); gilt für alle Kacheln dieses Widgets. */
+class Permissions(context: Context) {
+    private val prefs = context.getSharedPreferences("owl", Context.MODE_PRIVATE)
+
+    fun revoked(widget: String): Set<String> = prefs.getStringSet("revoked:$widget", null).orEmpty()
+
+    fun allowed(widget: String, cat: String?): Boolean = cat == null || cat !in revoked(widget)
+
+    fun set(widget: String, cat: String, allowed: Boolean) {
+        val now = revoked(widget).toMutableSet().apply { if (allowed) remove(cat) else add(cat) }
+        prefs.edit().putStringSet("revoked:$widget", now).apply()
+    }
+
+    fun forget(widget: String) = prefs.edit().remove("revoked:$widget").apply()
+}

@@ -24,8 +24,11 @@ class WidgetHost(
     private val proot: Proot,
     private val scope: CoroutineScope,
     val instance: String,
+    /** Katalog-ID, an der die entzogenen Rechte hängen. */
+    val widget: String,
     private val source: String,
     private val store: WidgetStore,
+    private val permissions: Permissions,
     private val actions: ActionRunner,
 ) {
     private var id = 0L
@@ -149,6 +152,17 @@ class WidgetHost(
             if (name in running) continue
             lastRun[name] = now
             lastArg[name] = arg ?: ""
+            // Recht entzogen: die Quelle bekommt einen Fehler statt eines Werts, die Kachel zeigt warum
+            val cat = RightKinds.ofSource(kind)
+            if (!permissions.allowed(widget, cat)) {
+                sourceErrors[name] = "$name: recht entzogen (${RightKinds.label(cat!!)})"
+                if (kind.startsWith("android.")) {
+                    handle(Owl.call("setValue", id, JSONObject().put("name", name).put("value", JSONObject.NULL)))
+                } else {
+                    handle(Owl.call("setSource", id, JSONObject().put("name", name).put("out", "").put("err", "recht entzogen").put("code", 126)))
+                }
+                continue
+            }
             when (kind) {
                 "clock" -> handle(Owl.call("setValue", id, JSONObject().put("name", name).put("value", now / 1000.0)))
                 "cmd" -> if (arg != null) run(name, s.optBoolean("status")) { sources.cmd(arg, s.optDouble("timeout", 10.0)) }
@@ -226,6 +240,15 @@ class WidgetHost(
         }
         val p = Owl.call("persisted", id)
         store.save(instance, p.optJSONObject("plain"), p.optJSONObject("secret"))
+    }
+
+    /** Darf das Widget das noch? Für Aktionen ([ActionRunner]). */
+    fun allowed(cat: String?): Boolean = permissions.allowed(widget, cat)
+
+    /** Rechte geändert: alle Quellen gleich neu abfragen, damit Fehler kommen oder gehen. */
+    fun rightsChanged() {
+        lastRun.clear()
+        sourceErrors.clear()
     }
 
     /** Für `x = run("…")`: Befehl im Arch, Ausgabe getrimmt als neuer Wert. */

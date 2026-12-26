@@ -22,6 +22,11 @@ class ActionRunner(private val context: Context) {
 
     suspend fun run(host: WidgetHost, name: String, args: JSONArray): Any? {
         fun s(i: Int) = if (args.isNull(i)) "" else args.opt(i)?.toString() ?: ""
+        RightKinds.ofAction(name)?.let { cat ->
+            if (!host.allowed(cat)) {
+                return main { Toast.makeText(context, "$name(): recht entzogen (${RightKinds.label(cat)})", Toast.LENGTH_SHORT).show() }
+            }
+        }
         return when (name) {
             "run" -> withContext(Dispatchers.IO) { host.runForValue(s(0)) }
             "terminal" -> main { context.startActivity(TerminalActivity.intent(context, s(0), s(1).ifEmpty { null }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }

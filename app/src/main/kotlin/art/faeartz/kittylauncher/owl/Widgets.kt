@@ -9,8 +9,10 @@ import java.util.UUID
 
 /** Alle Widgets auf den Home-Seiten: wo sie liegen und ihre laufenden Hosts. */
 class Widgets(private val app: KittyApp) {
-    val catalog = Catalog(app)
+    val storeClient = StoreClient(app)
+    val catalog = Catalog(app, storeClient)
     val store = WidgetStore(app)
+    val permissions = Permissions(app)
     private val actions = ActionRunner(app)
     private val hosts = HashMap<String, WidgetHost>()
     private val _placements = MutableStateFlow(store.placements)
@@ -19,7 +21,24 @@ class Widgets(private val app: KittyApp) {
     fun host(p: Placement): WidgetHost? {
         hosts[p.instance]?.let { return it }
         val src = catalog.source(p.widget) ?: return null
-        return WidgetHost(app, app.proot, app.scope, p.instance, src, store, actions).also { hosts[p.instance] = it }
+        return WidgetHost(app, app.proot, app.scope, p.instance, p.widget, src, store, permissions, actions).also { hosts[p.instance] = it }
+    }
+
+    /** Neue Quelle (Store-Update): laufende Kacheln dieses Widgets schließen, sie laden beim nächsten Zeigen neu. */
+    fun reload(widget: String) {
+        val stale = _placements.value.filter { it.widget == widget }.mapNotNull { hosts.remove(it.instance) }
+        app.scope.launch { stale.forEach { it.close() } }
+        _generation.value++
+    }
+
+    private val _generation = MutableStateFlow(0)
+    /** Zählt Neuladungen; die Seiten holen ihre Hosts dann neu. */
+    val generation: StateFlow<Int> = _generation
+
+    /** Rechte geändert: laufende Kacheln merken es beim nächsten Abfragen von selbst, Fehlerleiste neu. */
+    fun setAllowed(widget: String, cat: String, allowed: Boolean) {
+        permissions.set(widget, cat, allowed)
+        _placements.value.filter { it.widget == widget }.forEach { p -> hosts[p.instance]?.rightsChanged() }
     }
 
     /** Rechte und Größe, ohne das Widget zu starten. */

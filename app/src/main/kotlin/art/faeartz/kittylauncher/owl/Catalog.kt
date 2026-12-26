@@ -3,10 +3,10 @@ package art.faeartz.kittylauncher.owl
 import android.content.Context
 import java.io.File
 
-/** Ein Widget, das man hinzufügen kann: mitgeliefert (assets/widgets) oder importiert (files/widgets). */
-data class CatalogEntry(val id: String, val title: String, val source: String, val bundled: Boolean)
+/** Ein Widget, das man hinzufügen kann: mitgeliefert (assets/widgets), importiert (files/widgets) oder aus dem Store. */
+data class CatalogEntry(val id: String, val title: String, val source: String, val bundled: Boolean, val fromStore: Boolean = false)
 
-class Catalog(private val context: Context) {
+class Catalog(private val context: Context, private val store: StoreClient) {
     val userDir = File(context.filesDir, "widgets")
 
     fun entries(): List<CatalogEntry> {
@@ -18,12 +18,16 @@ class Catalog(private val context: Context) {
             val src = f.readText()
             CatalogEntry("file:${f.name}", title(src, f.name), src, bundled = false)
         }
-        return bundled + user
+        val fromStore = store.installed().mapNotNull { (id, name) ->
+            store.source(id)?.let { CatalogEntry("store:$id", name, it, bundled = false, fromStore = true) }
+        }
+        return bundled + fromStore + user
     }
 
     fun source(id: String): String? = when {
         id.startsWith("asset:") -> runCatching { context.assets.open("widgets/${id.removePrefix("asset:")}").bufferedReader().use { it.readText() } }.getOrNull()
         id.startsWith("file:") -> File(userDir, id.removePrefix("file:")).takeIf { it.isFile }?.readText()
+        id.startsWith("store:") -> store.source(id.removePrefix("store:"))
         else -> null
     }
 
