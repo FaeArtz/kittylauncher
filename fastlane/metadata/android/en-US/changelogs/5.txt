@@ -1,0 +1,7 @@
+- three new looks: terminal, night sky and pixel
+- your own background picture, app icons in one color, a pixel pet next to the clock
+- widgets on the first page
+- widget store with big pictures, search and categories
+- settings are sorted into pages, with a gear button
+- Linux windows only redraw what changed
+- web widgets scroll, and animated widgets keep running after an update

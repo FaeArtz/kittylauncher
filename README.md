@@ -24,7 +24,9 @@ Once a day the app checks GitHub for a new version. It only installs one when yo
 
 Swipe up for all apps. They are sorted into groups like social, money or games, and if one is in the wrong place, long
 press it and pick another group. Up to six favorites stay on the home screen. You can show icons or a plain text list.
-There are several themes, or the colors come from your wallpaper.
+There are four looks (classic, terminal, night sky and pixel) and several color themes, or the colors come from your
+wallpaper. The background can be your own picture, and in two of the looks a pixel cat, fox, bunny, bat, frog or ghost
+sits next to the clock.
 On a Galaxy Z Flip, add the kittylauncher widget to the cover screen, a tap opens the launcher out there.
 
 The bar at the bottom opens apps after a few letters. Whole sentences go to a coding agent if you set one up: Claude
