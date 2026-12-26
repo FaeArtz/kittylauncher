@@ -1,0 +1,9 @@
+- sound: programs in Linux can play sound now
+- hold the power button to open the bar over any app (pick kittylauncher as assistant app)
+- five more themes, and mix your own
+- long press an app for its shortcuts, or to hide it
+- pull down on the home screen for the notifications
+- fixed: copying from Linux to Android did nothing
+- fixed: autocorrect changed commands typed on a real keyboard
+- fixed: old temporary folders piled up in /tmp
+- less power in the background
