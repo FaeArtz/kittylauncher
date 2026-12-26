@@ -30,7 +30,7 @@ val Mono = FontFamily.Monospace
 /** Icon einer App, im Hintergrund geladen; bis dahin (oder ohne Icon) der erste Buchstabe. */
 @Composable
 fun AppIcon(item: LaunchItem, repo: AppRepository, size: Dp = 44.dp) {
-    val icon by produceState<ImageBitmap?>(null, item.key) { value = withContext(Dispatchers.IO) { repo.icon(item) } }
+    val icon by produceState(repo.cachedIcon(item), item.key) { value = withContext(Dispatchers.IO) { repo.icon(item) } }
     val shape = RoundedCornerShape(size / 4)
     Box(Modifier.size(size).clip(shape), contentAlignment = Alignment.Center) {
         val bmp = icon

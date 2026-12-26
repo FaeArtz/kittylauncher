@@ -23,6 +23,12 @@ android {
             isMinifyEnabled = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
+        // Schnell wie release, aber mit dem Debug-Schlüssel: geht als Update über die Debug-App, Daten bleiben
+        create("fast") {
+            initWith(getByName("release"))
+            signingConfig = signingConfigs.getByName("debug")
+            matchingFallbacks += "release"
+        }
     }
 
     compileOptions {
@@ -43,7 +49,7 @@ val buildProot by tasks.registering(Exec::class) {
 
 // Rust-Kern vor jedem Build bauen, damit die APK nie eine alte .so mitnimmt.
 val buildNative by tasks.registering(Exec::class) {
-    val profile = if (gradle.startParameter.taskNames.any { it.contains("Release", true) }) "release" else "debug"
+    val profile = if (gradle.startParameter.taskNames.any { it.contains("Release", true) || it.contains("Fast", true) }) "release" else "debug"
     workingDir = rootProject.projectDir
     commandLine("bash", "scripts/build-native.sh", profile)
 }

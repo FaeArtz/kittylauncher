@@ -39,6 +39,9 @@ class KittyApp : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // Halten Compose-Zustand: entstünden sie erst nebenbei in einem anderen Thread, während ein Fenster sich
+        // aufbaut, stürzt es ab ("Reading a state that was created after the snapshot was taken")
+        prefs; purrPrefs; handy
         purr.start()
         // Erinnerungen neu stellen: nach einem Absturz oder erzwungenen Stopp sind die Wecker weg
         scope.launch { cats.sync() }

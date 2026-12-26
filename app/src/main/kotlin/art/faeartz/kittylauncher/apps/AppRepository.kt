@@ -71,7 +71,13 @@ class AppRepository(private val context: Context) {
         return byId.values.filter { it.id !in HIDDEN_LINUX_APPS }.map { LaunchItem.LinuxApp(it) }
     }
 
-    fun items(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Files + LaunchItem.Settings +
+    /** Letzte gelesene Liste: der Startbildschirm zeigt sie sofort, statt leer anzufangen. */
+    @Volatile var lastItems: List<LaunchItem> = emptyList(); private set
+
+    /** Liest alle Apps neu (IO). */
+    fun items(): List<LaunchItem> = readItems().also { lastItems = it }
+
+    private fun readItems(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Files + LaunchItem.Settings +
         (if (app.termux.installed) listOf(LaunchItem.TermuxApp) + termuxShortcuts.map { LaunchItem.TermuxShortcut(it) } else emptyList())
 
     /** Zuletzt gelesene ~/.shortcuts; neu erst, wenn der Termux-Reiter aufgeht (ein Lauf kann dauern). */
@@ -88,6 +94,9 @@ class AppRepository(private val context: Context) {
     fun runInTermux(from: Context, command: String) {
         app.termux.openSession(from, command.ifBlank { null }, command.ifBlank { "termux" }.take(40))?.let(::toast)
     }
+
+    /** Icon nur, wenn es schon geladen ist; darf im Main-Thread laufen. */
+    fun cachedIcon(item: LaunchItem): ImageBitmap? = icons.get(item.key)
 
     /** Icon, aus dem Cache oder frisch geladen (IO, nicht im Main-Thread aufrufen). */
     fun icon(item: LaunchItem): ImageBitmap? {

@@ -52,6 +52,7 @@ import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
@@ -61,6 +62,7 @@ class HomeActivity : ComponentActivity() {
     private val app get() = application as KittyApp
     /** Zählt Home-Tasten-Drücke, während der Launcher schon vorne ist: zurück zum Startbild. */
     private var homePresses by mutableIntStateOf(0)
+    private var firstLoad: kotlinx.coroutines.Deferred<List<LaunchItem>>? = null
     /** Zusatz für Apps mit gleichem Namen (Paket bzw. .desktop-Datei). */
     private var hints by mutableStateOf<Map<LaunchItem, String>>(emptyMap())
 
@@ -92,6 +94,10 @@ class HomeActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
         app.prefs.skipWelcomeForExisting(app.proot.installed)
+        // Apps und Favoriten-Icons schon lesen, während Compose das Fenster aufbaut
+        firstLoad = app.scope.async(Dispatchers.IO) {
+            app.apps.items().also { all -> art.faeartz.kittylauncher.apps.Favorites.resolve(app.prefs.favorites, all).forEach(app.apps::icon) }
+        }
         setContent {
             if (app.prefs.welcomed) Home()
             else art.faeartz.kittylauncher.welcome.Welcome(app) { app.prefs.finishWelcome() }
@@ -105,7 +111,7 @@ class HomeActivity : ComponentActivity() {
     private fun Home() {
         val prefs = app.prefs
         val repo = app.apps
-        var items by remember { mutableStateOf(emptyList<LaunchItem>()) }
+        var items by remember { mutableStateOf(repo.lastItems) }
         var query by remember { mutableStateOf("") }
         var mode by remember { mutableStateOf(Mode.Home) }
         var tab by remember { mutableStateOf(Tab.Android) }
@@ -122,7 +128,9 @@ class HomeActivity : ComponentActivity() {
 
         // Neu laden, wenn der Launcher wieder sichtbar wird: Apps installiert, Linux eingerichtet, pacman -S …
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++; resumed = true }
-        LaunchedEffect(reload) { items = withContext(Dispatchers.IO) { repo.items() } }
+        LaunchedEffect(reload) {
+            items = if (reload <= 1 && firstLoad != null) firstLoad!!.await().also { firstLoad = null } else withContext(Dispatchers.IO) { repo.items() }
+        }
         LaunchedEffect(items) { hints = duplicateHints(items) }
 
         var lastEnter by remember { mutableLongStateOf(0L) }
