@@ -119,17 +119,44 @@ class AppRepository(private val context: Context) {
             from.startActivity(TerminalActivity.intent(from, command, entry.name))
             return
         }
+        // Ohne Schrift beenden sich foot & Co. still. Das Image bringt keine mit; installiert wird nur nach
+        // pacmans eigener Rückfrage im Terminal.
+        if (!hasFonts()) {
+            val name = art.faeartz.kittylauncher.agent.Shell.quote(entry.name)
+            from.startActivity(TerminalActivity.intent(from,
+                "echo \"→ \"$name\" braucht eine Schrift, im Arch ist noch keine.\"; " +
+                    "pacman -Syu --needed ttf-dejavu && echo \"→ fertig, tipp \"$name\" nochmal an\"", "Schrift"))
+            return
+        }
         // Compositor muss laufen, bevor das Programm seinen Socket sucht
         LinuxService.start(from)
         app.proot.prepare()
         thread(name = "linux-app", isDaemon = true) {
             runCatching {
                 val p = app.proot.process("exec $command", keepChildren = true).start()
-                p.inputStream.bufferedReader().forEachLine { Log.i("kitty-app", "${entry.id}: $it") }
-                Log.i("kitty-app", "${entry.id} beendet: ${p.waitFor()}")
-            }.onFailure { Log.w("kitty-app", "${entry.id} startet nicht", it) }
+                val tail = ArrayDeque<String>()
+                p.inputStream.bufferedReader().forEachLine {
+                    Log.i("kitty-app", "${entry.id}: $it")
+                    if (it.isNotBlank()) { tail.addLast(it); if (tail.size > 5) tail.removeFirst() }
+                }
+                val code = p.waitFor()
+                Log.i("kitty-app", "${entry.id} beendet: $code")
+                // Sonst sieht man nur: nichts passiert
+                if (code != 0) toast("${entry.name} beendet sich (Exit $code)" + (tail.lastOrNull()?.let { ":\n${it.take(200)}" } ?: ""))
+            }.onFailure {
+                Log.w("kitty-app", "${entry.id} startet nicht", it)
+                toast("${entry.name} startet nicht: ${it.message}")
+            }
         }
     }
+
+    private fun toast(text: String) = android.os.Handler(android.os.Looper.getMainLooper()).post {
+        android.widget.Toast.makeText(app, text, android.widget.Toast.LENGTH_LONG).show()
+    }
+
+    /** Irgendeine Schriftdatei, die fontconfig findet. */
+    fun hasFonts(): Boolean = File(app.proot.rootfs, "usr/share/fonts").walkTopDown().maxDepth(4)
+        .any { it.isFile && FONT_FILE.containsMatchIn(it.name) }
 
     fun agentInstalled(agent: Agent): Boolean =
         listOf("/usr/bin/", "/usr/local/bin/", "/root/.local/bin/").any {
@@ -139,5 +166,9 @@ class AppRepository(private val context: Context) {
     fun ask(from: Context, agent: Agent, prompt: String) {
         val command = agent.installAndRun(prompt, agentInstalled(agent))
         from.startActivity(TerminalActivity.intent(from, command, agent.label))
+    }
+
+    private companion object {
+        val FONT_FILE = Regex("""\.(ttf|otf|ttc|pcf|pcf\.gz|pfb|woff2?)$""", RegexOption.IGNORE_CASE)
     }
 }

@@ -28,6 +28,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalFocusManager
@@ -60,6 +61,8 @@ class HomeActivity : ComponentActivity() {
     private val app get() = application as KittyApp
     /** Zählt Home-Tasten-Drücke, während der Launcher schon vorne ist: zurück zum Startbild. */
     private var homePresses by mutableIntStateOf(0)
+    /** Zusatz für Apps mit gleichem Namen (Paket bzw. .desktop-Datei). */
+    private var hints by mutableStateOf<Map<LaunchItem, String>>(emptyMap())
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -100,6 +103,8 @@ class HomeActivity : ComponentActivity() {
         var tab by remember { mutableStateOf(Tab.Android) }
         var menuFor by remember { mutableStateOf<LaunchItem?>(null) }
         var pendingAsk by remember { mutableStateOf<String?>(null) }
+        // Agent fehlt im Arch: erst fragen, dann installieren (nichts ungefragt)
+        var pendingInstall by remember { mutableStateOf<Pair<Agent, String>?>(null) }
         var reload by remember { mutableIntStateOf(0) }
         var addOnPage by remember { mutableStateOf<Int?>(null) }
         var resumed by remember { mutableStateOf(true) }
@@ -110,16 +115,18 @@ class HomeActivity : ComponentActivity() {
         // Neu laden, wenn der Launcher wieder sichtbar wird: Apps installiert, Linux eingerichtet, pacman -S …
         LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++; resumed = true }
         LaunchedEffect(reload) { items = withContext(Dispatchers.IO) { repo.items() } }
+        LaunchedEffect(items) { hints = duplicateHints(items) }
 
         fun reset() { query = ""; mode = Mode.Home; focus.clearFocus() }
         fun open(item: LaunchItem) { repo.launch(this, item); reset() }
         fun ask(text: String) {
             val agent = prefs.agent
             if (agent == null) { pendingAsk = text; return }
+            if (!repo.agentInstalled(agent)) { pendingInstall = agent to text; return }
             repo.ask(this, agent, text); reset()
         }
         BackHandler(enabled = mode != Mode.Home || query.isNotEmpty()) { reset() }
-        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); menuFor = null; pendingAsk = null } }
+        LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); menuFor = null; pendingAsk = null; pendingInstall = null } }
 
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
@@ -193,6 +200,11 @@ class HomeActivity : ComponentActivity() {
             prefs.chooseAgent(agent)
             pendingAsk = null
             if (text.isNotBlank()) ask(text)
+        } }
+
+        pendingInstall?.let { (agent, text) -> InstallAgent(agent, onDismiss = { pendingInstall = null }) {
+            pendingInstall = null
+            repo.ask(this, agent, text); reset()
         } }
     }
 
@@ -305,6 +317,7 @@ class HomeActivity : ComponentActivity() {
                     AppIcon(item, app.apps)
                     Text(item.label, color = Palette.foreground, fontFamily = Mono, fontSize = 10.sp, maxLines = 1,
                         overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 4.dp))
+                    hints[item]?.let { Text(it, color = Palette.dim, fontFamily = Mono, fontSize = 8.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
                 }
             }
             repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
@@ -324,6 +337,7 @@ class HomeActivity : ComponentActivity() {
             if (icons) { AppIcon(item, app.apps, 32.dp); Spacer(Modifier.width(12.dp)) }
             Text(item.label, color = if (highlight) Palette.pink else Palette.foreground, fontFamily = Mono, fontSize = 17.sp,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+            hints[item]?.let { Spacer(Modifier.width(8.dp)); Text(it, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
             if (mark && item is LaunchItem.LinuxApp) { Spacer(Modifier.width(8.dp)); LinuxMark() }
         }
     }
@@ -390,9 +404,25 @@ class HomeActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun MenuEntry(label: String, onClick: () -> Unit) {
-        Text(label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp,
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 10.dp))
+    private fun MenuEntry(label: String, modifier: Modifier = Modifier.fillMaxWidth(), color: Color = Palette.foreground, onClick: () -> Unit) {
+        Text(label, color = color, fontFamily = Mono, fontSize = 15.sp,
+            modifier = modifier.clickable(onClick = onClick).padding(vertical = 10.dp))
+    }
+
+    @Composable
+    private fun InstallAgent(agent: Agent, onDismiss: () -> Unit, onInstall: () -> Unit) {
+        Dialog(onDismissRequest = onDismiss) {
+            Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
+                Text("${agent.label} installieren?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+                Text("${agent.label} ist im Arch noch nicht da. Dafür kommen nodejs, npm und ${agent.npmPackage} (aus npm) dazu, " +
+                    "und das System wird dabei aktualisiert (pacman -Syu). Das läuft im Terminal, du siehst jeden Schritt.",
+                    color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
+                Row {
+                    MenuEntry("installieren", Modifier.weight(1f), Palette.pink, onInstall)
+                    MenuEntry("abbrechen", Modifier.weight(1f), Palette.dim, onDismiss)
+                }
+            }
+        }
     }
 
     @Composable
@@ -400,7 +430,7 @@ class HomeActivity : ComponentActivity() {
         Dialog(onDismissRequest = onDismiss) {
             Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
                 Text("welcher agent?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
-                Text("läuft im Arch im Terminal; fehlt er, wird er beim ersten Mal per npm installiert.",
+                Text("läuft im Arch im Terminal; fehlt er, fragt kittylauncher vor der Installation.",
                     color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
                 for (a in Agent.entries) {
                     val have = remember(a) { installed(a) }

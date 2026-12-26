@@ -22,3 +22,24 @@ fun <T : LaunchItem> matchApps(apps: List<T>, query: String): List<T> {
     }
     return sorted.mapNotNull { a -> rank(a)?.let { it to a } }.sortedBy { it.first }.map { it.second }
 }
+
+/**
+ * Zwei Apps mit gleichem Namen sind sonst nicht zu unterscheiden. Nur diese bekommen einen Zusatz:
+ * Android-Apps ihr Paket, Linux-Apps ihre .desktop-Datei; gleicher Name über beide Welten reicht schon
+ * der lila Marker, dann bekommt nur die Seite einen Zusatz, auf der es doppelt ist.
+ */
+fun duplicateHints(items: List<LaunchItem>): Map<LaunchItem, String> {
+    val out = HashMap<LaunchItem, String>()
+    for ((_, same) in items.groupBy { it.label.trim().lowercase() }) {
+        if (same.size < 2) continue
+        for (kind in same.groupBy { it is LaunchItem.LinuxApp }.values) {
+            if (kind.size < 2) continue
+            for (item in kind) when (item) {
+                is LaunchItem.AndroidApp -> out[item] = item.packageName
+                is LaunchItem.LinuxApp -> out[item] = item.entry.id
+                else -> {}
+            }
+        }
+    }
+    return out
+}

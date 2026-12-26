@@ -29,4 +29,17 @@ class AppMatchTest {
         val all = apps + LaunchItem.Terminal
         assertEquals(listOf("Terminal"), matchApps(all, "bash").map { it.label })
     }
+
+    @Test fun gleicheNamenBekommenZusatz() {
+        val a = LaunchItem.AndroidApp("Notizen", "com.samsung.notes", "A", Group.Other)
+        val b = LaunchItem.AndroidApp("notizen ", "org.example.notes", "A", Group.Other)
+        val linux = LaunchItem.LinuxApp(art.faeartz.kittylauncher.linux.DesktopEntry("org.gnome.Notes", "Notizen", "x", null, emptyList(), false))
+        val solo = app("Chrome")
+        val hints = duplicateHints(listOf(a, b, linux, solo))
+        assertEquals("com.samsung.notes", hints[a])
+        assertEquals("org.example.notes", hints[b])
+        // die Linux-App hat schon ihren Marker und ist auf ihrer Seite allein
+        assertEquals(null, hints[linux])
+        assertEquals(null, hints[solo])
+    }
 }
