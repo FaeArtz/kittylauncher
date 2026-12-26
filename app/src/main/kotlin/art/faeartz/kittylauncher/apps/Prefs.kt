@@ -17,6 +17,15 @@ class Prefs(context: Context) {
     /** Zugeklappte Gruppen im Drawer, als "tab:Gruppe". */
     var collapsed by mutableStateOf(sp.getStringSet("collapsed", emptySet())!!.toSet()); private set
 
+    /** Begrüßung beim ersten Start schon durch. */
+    var welcomed by mutableStateOf(sp.getBoolean("welcomed", false)); private set
+    fun finishWelcome() { welcomed = true; sp.edit().putBoolean("welcomed", true).remove("welcomeStep").apply() }
+    fun showWelcomeAgain() { welcomed = false; sp.edit().putBoolean("welcomed", false).remove("welcomeStep").apply() }
+    /** Wo die Begrüßung steht: Android startet den Launcher neu, wenn er Standard wird, dann geht es hier weiter. */
+    var welcomeStep: String?
+        get() = sp.getString("welcomeStep", null)
+        set(v) { sp.edit().putString("welcomeStep", v).apply() }
+
     fun chooseIcons(on: Boolean) { showIcons = on; sp.edit().putBoolean("icons", on).apply() }
     fun chooseAgent(a: Agent?) { agent = a; sp.edit().putString("agent", a?.id).apply() }
     fun toggleFavorite(key: String) { favorites = Favorites.toggle(favorites, key); sp.edit().putString("favorites", favorites.joinToString("\n")).apply() }

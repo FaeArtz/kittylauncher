@@ -87,7 +87,10 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
-        setContent { Home() }
+        setContent {
+            if (app.prefs.welcomed) Home()
+            else art.faeartz.kittylauncher.welcome.Welcome(app) { app.prefs.finishWelcome() }
+        }
     }
 
     private enum class Mode { Home, Drawer }

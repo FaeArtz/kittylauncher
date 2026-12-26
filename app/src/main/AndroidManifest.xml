@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- haptic() in Widgets -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Begrüßung: Linux im Hintergrund nicht vom Akku-Sparen beenden lassen (nur auf Nachfrage) -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Nur Apps mit Launcher-Eintrag sichtbar machen, kein QUERY_ALL_PACKAGES -->
     <queries>

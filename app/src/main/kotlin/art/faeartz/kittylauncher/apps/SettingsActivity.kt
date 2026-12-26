@@ -64,6 +64,11 @@ class SettingsActivity : ComponentActivity() {
 
                 Section("android")
                 Link("standard-launcher wählen") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                Link("begrüßung nochmal zeigen") {
+                    p.showWelcomeAgain()
+                    startActivity(Intent(this@SettingsActivity, art.faeartz.kittylauncher.HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
+                    finish()
+                }
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
             }
         }
