@@ -1,0 +1,122 @@
+package art.faeartz.kittylauncher.owl
+
+import android.content.Context
+import android.graphics.BitmapShader
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.RuntimeShader
+import android.graphics.Shader
+import android.os.Build
+import androidx.annotation.RequiresApi
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.platform.LocalContext
+import art.faeartz.kittylauncher.ui.Palette
+import kotlinx.coroutines.delay
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * Manche Grafiktreiber stürzen über einen Shader und reißen den Launcher mit, bei jedem Start wieder. Darum steht
+ * er beim ersten Zeichnen als "versucht" da; war das zweimal das Letzte, bleibt er bis zum nächsten Systemupdate aus.
+ */
+class ShaderGuard(context: Context) {
+    private val sp = context.getSharedPreferences("shaders", Context.MODE_PRIVATE)
+    private val seen = HashSet<String>()
+
+    init {
+        if (sp.getString("system", null) != Build.FINGERPRINT) sp.edit().clear().putString("system", Build.FINGERPRINT).commit()
+        val died = sp.all.keys.filter { it.startsWith("trying:") }.map { it.removePrefix("trying:") }
+        sp.edit().apply { died.forEach { remove("trying:$it"); putInt("died:$it", sp.getInt("died:$it", 0) + 1) } }.commit()
+    }
+
+    fun bad(id: String) = sp.getInt("died:$id", 0) >= 2
+    /** commit statt apply: es muss auf der Platte sein, bevor der Treiber drankommt. */
+    fun trying(id: String) { if (seen.add(id)) sp.edit().putBoolean("trying:$id", true).commit() }
+    fun survived(id: String) { sp.edit().remove("trying:$id").remove("died:$id").apply() }
+
+    companion object {
+        private var one: ShaderGuard? = null
+        fun of(c: Context) = one ?: ShaderGuard(c.applicationContext).also { one = it }
+    }
+}
+
+/** Wiederholendes Bild, dessen Koordinaten 0 bis 1 laufen: für `name.eval(uv)` und Texturen auf 3D-Formen. */
+internal fun ImageBitmap.unitShader(): BitmapShader = BitmapShader(asAndroidBitmap(), Shader.TileMode.REPEAT, Shader.TileMode.REPEAT)
+    .apply { setLocalMatrix(Matrix().apply { setScale(1f / width, 1f / height) }) }
+
+@Composable
+fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
+    val fallback = n.color("fallback") ?: Palette.surface
+    if (Build.VERSION.SDK_INT < 33) { Box(modifier.background(fallback)); return }
+    val code = n.props.optString("code")
+    val guard = ShaderGuard.of(LocalContext.current)
+    val id = remember(code) { StoreCatalog.sha256(code.toByteArray()).take(16) }
+    val made = remember(code) {
+        if (guard.bad(id)) Result.failure(Exception("this shader crashed the launcher on this phone, so it stays off"))
+        else runCatching { RuntimeShader("uniform float2 size;\nuniform float time;\n$code") }
+    }
+    LaunchedEffect(made) { made.exceptionOrNull()?.let { ctx.problem("shader: ${it.message?.lineSequence()?.firstOrNull { l -> l.isNotBlank() }}") } }
+    val shader = made.getOrNull()
+    if (shader == null) { Box(modifier.background(fallback)); return }
+    val paint = remember { Paint() }
+    LaunchedEffect(id) { delay(3000); guard.survived(id) }
+    Canvas(modifier) {
+        if (size.width < 1 || size.height < 1) return@Canvas
+        // liest frame: ein Shader mit time zeichnet mit jedem Bild neu
+        ctx.frame.value
+        val problem = uniforms(shader, n.props.optJSONObject("uniforms"), ctx.images)
+        if (problem != null) {
+            if (problem.isNotEmpty()) ctx.problem("shader: $problem")
+            drawRect(fallback)
+            return@Canvas
+        }
+        runCatching { shader.setFloatUniform("size", size.width, size.height); shader.setFloatUniform("time", ctx.seconds()) }
+        guard.trying(id)
+        paint.shader = shader
+        drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
+    }
+}
+
+/** null = alles gesetzt, "" = ein Bild lädt noch, sonst was nicht stimmt. */
+@RequiresApi(33)
+private fun uniforms(s: RuntimeShader, u: JSONObject?, images: OwlImages): String? {
+    for (name in u?.keys() ?: return null) {
+        val v = u.opt(name)
+        val color = OwlValues.color(v)
+        try {
+            when {
+                color != null -> try {
+                    s.setFloatUniform(name, floatArrayOf(color.red, color.green, color.blue, color.alpha))
+                } catch (_: IllegalArgumentException) {
+                    s.setColorUniform(name, android.graphics.Color.argb(color.alpha, color.red, color.green, color.blue))
+                }
+                v is String -> s.setInputShader(name, (images.get(v) ?: return "").unitShader())
+                v is JSONArray -> s.setFloatUniform(name, ArrayList<Float>().also { flat(v, it) }.toFloatArray())
+                else -> {
+                    val x = OwlValues.num(v) ?: 0.0
+                    try { s.setFloatUniform(name, x.toFloat()) } catch (_: IllegalArgumentException) { s.setIntUniform(name, x.toInt()) }
+                }
+            }
+        } catch (e: IllegalArgumentException) {
+            return "uniform '$name': ${e.message}"
+        }
+    }
+    return null
+}
+
+private fun flat(a: JSONArray, into: ArrayList<Float>) {
+    for (i in 0 until a.length()) {
+        if (into.size >= 4096) return
+        when (val x = a.opt(i)) { is JSONArray -> flat(x, into); else -> into += (OwlValues.num(x) ?: 0.0).toFloat() }
+    }
+}

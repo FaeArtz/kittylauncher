@@ -28,6 +28,8 @@ pub enum Value {
     /** Felder in Einfügereihenfolge, wie upstream (LinkedHashMap). */
     Map(Rc<Map>),
     Gradient(Rc<Gradient>),
+    /** 3D-Form für `model(…)`. */
+    Mesh(Rc<crate::space3d::Mesh>),
 }
 
 /** Kleine geordnete Map; Widgets haben selten mehr als ein paar Dutzend Felder. */
@@ -86,6 +88,7 @@ impl PartialEq for Value {
             (List(a), List(b)) => a == b,
             (Map(a), Map(b)) => a == b,
             (Gradient(a), Gradient(b)) => a == b,
+            (Mesh(a), Mesh(b)) => Rc::ptr_eq(a, b),
             _ => false,
         }
     }
@@ -112,7 +115,7 @@ impl Value {
             Value::Bool(b) => *b,
             Value::List(l) => !l.is_empty(),
             Value::Map(m) => !m.is_empty(),
-            Value::Color(_) | Value::Gradient(_) => true,
+            Value::Color(_) | Value::Gradient(_) | Value::Mesh(_) => true,
         }
     }
 
@@ -202,6 +205,7 @@ impl std::fmt::Display for Value {
                 f.write_str("}")
             }
             Value::Gradient(_) => f.write_str("<gradient>"),
+            Value::Mesh(m) => write!(f, "{m:?}"),
         }
     }
 }

@@ -85,8 +85,9 @@ pub fn call(op: &str, id: i64, arg: &str) -> String {
                         n.set(id + 1);
                         id
                     });
+                    let frames = rt.has_frames();
                     WIDGETS.with(|w| w.borrow_mut().insert(id, rt));
-                    json!({ "id": id, "zones": Runtime::zone_names(src) })
+                    json!({ "id": id, "frames": frames, "zones": Runtime::zone_names(src) })
                 }
                 Err(e) => {
                     let (line, col) = line_col(src, e.pos);
@@ -119,6 +120,7 @@ pub fn call(op: &str, id: i64, arg: &str) -> String {
                     "license": meta("license"),
                     "commands": r.commands,
                     "hosts": r.hosts,
+                    "pages": r.pages,
                     "files": r.files,
                     "android": r.android,
                     "actions": r.actions,
@@ -145,6 +147,7 @@ pub fn call(op: &str, id: i64, arg: &str) -> String {
                 Err(e) => error(e.0),
             }
         }),
+        "asset" => with(id, |rt| json!({ "base64": rt.prog.asset(s(&j, "name")) })),
         "fire" => with(id, |rt| {
             let args: Vec<(String, Value)> = j
                 .get("args")
@@ -173,6 +176,10 @@ pub fn call(op: &str, id: i64, arg: &str) -> String {
             Err(e) => error(e.0),
         }),
         "tick" => with(id, |rt| actions(rt.tick(j.get("now").and_then(J::as_f64).unwrap_or(0.0)))),
+        "frame" => with(id, |rt| {
+            host_info(&j, &mut rt.host);
+            actions(rt.frame(j.get("dt").and_then(J::as_f64).unwrap_or(0.0)))
+        }),
         "persisted" => with(id, |rt| {
             let (plain, secret) = rt.persisted();
             json!({ "plain": wire::map(&plain), "secret": wire::map(&secret) })

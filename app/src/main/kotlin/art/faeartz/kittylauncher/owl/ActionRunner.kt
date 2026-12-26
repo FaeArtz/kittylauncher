@@ -49,6 +49,8 @@ class ActionRunner(private val context: Context) {
                 context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
             }
             "refresh" -> null
+            "media" -> main { Media.control(context, s(0), args.optDouble(1).takeIf { !it.isNaN() }) }
+            "web" -> main { host.steerWeb(s(0)) }
             else -> main {
                 if (warned.add(name)) Toast.makeText(context, "kittylauncher can't do $name() yet", Toast.LENGTH_SHORT).show()
             }

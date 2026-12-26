@@ -101,7 +101,8 @@ object RightKinds {
     /** Gruppe einer Aktion, null = braucht keins. */
     fun ofAction(name: String): String? = when (name) {
         "run", "terminal" -> SHELL
-        "post", "send" -> NET
+        "post", "send", "web" -> NET
+        "media" -> ANDROID
         else -> null
     }
 
@@ -111,15 +112,15 @@ object RightKinds {
     /** Welche Gruppen ein Widget laut seinen Rechten überhaupt nutzt. */
     fun used(r: JSONObject): List<String> = buildList {
         if (list(r, "commands").isNotEmpty() || list(r, "actions").any { ofAction(it) == SHELL }) add(SHELL)
-        if (list(r, "hosts").isNotEmpty() || list(r, "actions").any { ofAction(it) == NET }) add(NET)
+        if (list(r, "hosts").isNotEmpty() || list(r, "pages").isNotEmpty() || list(r, "actions").any { ofAction(it) == NET }) add(NET)
         if (list(r, "files").isNotEmpty()) add(FILES)
-        if (list(r, "android").isNotEmpty()) add(ANDROID)
+        if (list(r, "android").isNotEmpty() || list(r, "actions").any { ofAction(it) == ANDROID }) add(ANDROID)
     }
 
     /** Was in [new] dazukommt, das in [old] nicht stand: bei einem Update fragt die App dann noch einmal. */
     fun added(old: JSONObject, new: JSONObject): JSONObject {
         val out = JSONObject()
-        for (k in listOf("commands", "hosts", "files", "android", "actions")) {
+        for (k in listOf("commands", "hosts", "pages", "files", "android", "actions")) {
             val extra = list(new, k) - list(old, k).toSet()
             if (extra.isNotEmpty()) out.put(k, org.json.JSONArray(extra))
         }

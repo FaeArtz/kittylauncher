@@ -10,6 +10,8 @@ pub mod lexer;
 pub mod parser;
 pub mod program;
 pub mod search;
+pub mod shader;
+pub mod space3d;
 pub mod time;
 pub mod value;
 pub mod wire;

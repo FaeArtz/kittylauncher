@@ -1,0 +1,98 @@
+widget "song" {
+  size: 4x2
+  padding: 10
+  meta { owl: 23; description: "The cover of the song that is playing, in any app, with buttons. Tap the cover to turn it into a record"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
+
+  source m = android.media
+  source modes = android.modes
+  state record = false persist
+  fps: modes.saver ? 10 : 30
+
+  let allowed = m == null || m.available
+  let has = m != null && m.title != null
+  let playing = m != null && m.playing
+  let tall = (tileHeight ?? 1) > (tileWidth ?? 2) * 0.8
+  // too small for buttons: the cover is what counts
+  let small = tall && (tileHeight ?? 260) < 230
+  let side = tall ? min((tileWidth ?? 170) - 28, (tileHeight ?? 260) - (small ? 58 : 140)) : (tileHeight ?? 180) - 28
+  let dur = has ? m.duration ?? 0 : 0
+  let pos = has ? clamp(m.position ?? 0, 0, max(dur, m.position ?? 0)) : 0
+
+  component Cover() {
+    Canvas {
+      size: max(side, 48)
+      onTap: record = !record
+      let r = width / 2
+      if record {
+        circle(r, r, r, fill: "#0b0710")
+        for i in range(5) { circle(r, r, r * (0.94 - i * 0.09), stroke: alpha(foreground, 0.09), width: 1) }
+        rotate(playing ? (time * 200) % 360 : 0, r, r) {
+          if m.art != null { image(m.art, r * 0.5, r * 0.5, r, r, radius: r * 0.5, fit: cover) }
+          else { circle(r, r, r * 0.5, fill: linear(0, 0, width, height, [accent, magenta])) }
+          // light on the grooves turns with it, so you see it spin
+          arc(r, r, r * 0.8, 20, 26, stroke: alpha(foreground, 0.16), width: r * 0.3)
+          arc(r, r, r * 0.8, 200, 26, stroke: alpha(foreground, 0.16), width: r * 0.3)
+        }
+        circle(r, r, r * 0.06, fill: "#0b0710")
+      } else {
+        rect(0, 0, width, height, radius: 10, fill: linear(0, 0, width, height, [alpha(accent, 0.5), alpha(magenta, 0.3)]))
+        if m.art != null { image(m.art, 0, 0, width, height, radius: 10, fit: cover) }
+        else { text("♪", r, r, size: r * 0.8, align: center, color: foreground) }
+      }
+    }
+  }
+
+  component Key(kind) {
+    Canvas {
+      size: 34
+      onTap: media(kind)
+      let c = width / 2
+      let d = kind == "previous" ? -1 : 1
+      if kind == "toggle" {
+        circle(c, c, c, fill: accent)
+        if playing {
+          rect(c - 6, c - 7, 4, 14, radius: 1, fill: background)
+          rect(c + 2, c - 7, 4, 14, radius: 1, fill: background)
+        } else {
+          path([[c - 4, c - 7], [c + 8, c], [c - 4, c + 7]], closed: true, fill: background)
+        }
+      } else {
+        path([[c - 7 * d, c - 7], [c + 4 * d, c], [c - 7 * d, c + 7]], closed: true, fill: foreground)
+        rect(d > 0 ? c + 4 : c - 7, c - 7, 3, 14, radius: 1, fill: foreground)
+      }
+    }
+  }
+
+  component Info() {
+    Column {
+      fill: width
+      gap: 2
+      Text { text: m.title; bold: !small; fontSize: small ? 12 : 14; maxLines: tall ? 1 : 2 }
+      if !small { Text { text: m.artist ?? m.app ?? ""; style: small; color: muted; maxLines: 1 } }
+      if dur > 0 && !small {
+        Spacer { height: 4 }
+        Progress { value: pos; max: dur; height: 4; color: magenta; track: lighter_background }
+      }
+      if !small {
+        Spacer { height: 4 }
+        Row { gap: 10; Key { kind: "previous" } Key { kind: "toggle" } Key { kind: "next" } }
+      }
+    }
+  }
+
+  if !allowed {
+    Column {
+      fill: true
+      justify: center
+      onTap: media("open")
+      Text { text: "♪ which song?"; color: accent }
+      Text { text: "Tap and allow notification access. Android only shows the music of other apps with it, nothing else is read."; style: small; color: muted }
+    }
+  } else { if !has {
+    Column { fill: true; justify: center; align: center; Text { text: "♪"; style: huge; color: accent } Text { text: "nothing playing"; style: small; color: muted } }
+  } else { if tall {
+    Column { fill: true; align: center; gap: 8; Cover { } Info { } }
+  } else {
+    Row { fill: true; align: center; gap: 12; Cover { } Column { weight: 1; Info { } } }
+  } } }
+}

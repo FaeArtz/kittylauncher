@@ -11,7 +11,7 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use crate::ast::{Body, Call, Decl, Expr, Handler, Item, Stmt, Widget};
-use crate::builtins::{ACTIONS, iterable};
+use crate::builtins::{ACTIONS, color_of, iterable};
 use crate::eval::{Ev, Globals, R, Scope, WidgetError, err};
 use crate::value::{Map, Value};
 
@@ -479,7 +479,81 @@ impl Program {
             collect_canvases(&c.body.items, &mut canvases);
         }
         p.canvases = canvases;
+        p.check_nodes()?;
         Ok(p)
+    }
+
+    /** Was schon beim Laden feststehen muss: Shader nicht zu schwer, Browser nur auf fest genannte Seiten. */
+    fn check_nodes(&self) -> Result<(), (String, usize)> {
+        let mut browsers = 0;
+        let mut problem = None;
+        self.walk_nodes(&mut |ty, body, pos, repeated| {
+            let found = match ty {
+                "Shader" => match body.prop("code") {
+                    Some(Expr::Lit(Value::Str(code), _)) => crate::shader::problem(code).map(|p| format!("shader: {p}")),
+                    _ => Some("a Shader needs its code: \"\"\"…\"\"\" written out in the file".into()),
+                },
+                "Browser" => {
+                    browsers += 1;
+                    let mut urls = Vec::new();
+                    let clear = body.prop("url").is_some_and(|u| links(u, &mut urls));
+                    if repeated {
+                        Some("a Browser can't go inside a for or a component; write it out, two at most".into())
+                    } else if browsers > 2 {
+                        Some("a widget has room for two Browsers; show another page by changing the url".into())
+                    } else if !clear || urls.is_empty() || urls.iter().any(|u| !u.starts_with("https://") || host_of(u).is_none()) {
+                        Some("a Browser needs url: \"https://host/page\" with the host written out".into())
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+            if problem.is_none() {
+                problem = found.map(|f| (f, pos));
+            }
+        });
+        problem.map_or(Ok(()), Err)
+    }
+
+    /** Alle Knoten der Datei: Art, Inhalt, Stelle, und ob sie in einer Schleife oder Komponente stehen. */
+    fn walk_nodes(&self, f: &mut dyn FnMut(&str, &Body, usize, bool)) {
+        fn items(list: &[Item], repeated: bool, f: &mut dyn FnMut(&str, &Body, usize, bool)) {
+            for it in list {
+                match it {
+                    Item::Node { ty, body, pos } => {
+                        f(ty, body, *pos, repeated);
+                        items(&body.items, repeated, f);
+                    }
+                    Item::Call { call, body, pos } => {
+                        // Zeichenbefehle: ihr Bild als `src` sehen lassen
+                        let src = if call.name == "image" { call.args.first() } else { call.named.iter().find(|n| n.0 == "image").map(|n| &n.1) };
+                        if let Some(e) = src.filter(|_| call.name == "image" || call.name == "model") {
+                            let b = Body { props: vec![crate::ast::Prop { name: "src".into(), value: e.clone(), pos: *pos }], ..Default::default() };
+                            f("Image", &b, *pos, repeated);
+                        }
+                        if let Some(b) = body {
+                            items(&b.items, repeated, f);
+                        }
+                    }
+                    Item::If { then, or_else, .. } => {
+                        items(&then.items, repeated, f);
+                        if let Some(b) = or_else {
+                            items(&b.items, repeated, f);
+                        }
+                    }
+                    Item::For { body, .. } => items(&body.items, true, f),
+                    Item::Let { .. } => {}
+                }
+            }
+        }
+        items(&self.widget.body.items, false, f);
+        if let Some(b) = &self.screen {
+            items(&b.items, false, f);
+        }
+        for c in self.components.values() {
+            items(&c.body.items, true, f);
+        }
     }
 
     pub fn has_screen(&self) -> bool {
@@ -979,6 +1053,23 @@ impl Runtime {
         }
         out.extend(self.run_change_triggers(None));
         self.started = true;
+        out
+    }
+
+    pub fn has_frames(&self) -> bool {
+        self.prog.triggers.iter().any(|t| t.kind == TriggerKind::Frame)
+    }
+
+    /** Ein Bild: `every frame { … }` mit `dt`, den Sekunden seit dem letzten. */
+    pub fn frame(&mut self, dt: f64) -> Vec<Action> {
+        self.invalidate();
+        let scope = Scope::default().with("dt", Value::Num(dt));
+        let mut out = Vec::new();
+        let prog = self.prog.clone();
+        for t in prog.triggers.iter().filter(|t| t.kind == TriggerKind::Frame) {
+            out.extend(self.run(&t.stmts, &scope));
+        }
+        out.extend(self.run_change_triggers(None));
         out
     }
 
@@ -1504,6 +1595,10 @@ impl Runtime {
                         Some(_) => return err(format!("{}(…) takes no {{ }}", call.name)),
                         None => Vec::new(),
                     };
+                    if call.name == "scene" {
+                        out.push(scene(ev, args, named, children, &scope)?);
+                        continue;
+                    }
                     out.push(DrawOp {
                         op: call.name.clone(),
                         args,
@@ -1522,6 +1617,67 @@ impl Runtime {
     }
 }
 
+/**
+ * `scene(camera) { model(…) }` wird hier fertig gerechnet: heraus kommt `tris` mit je einem Paket pro Bild,
+ * Zahlen als Base64 (little endian), damit pro Bild nicht zehntausende JSON-Zahlen über JNI gehen.
+ */
+fn scene(ev: &Ev, args: Vec<Value>, named: Vec<(String, Value)>, models: Vec<DrawOp>, scope: &Scope) -> R<DrawOp> {
+    use crate::space3d::{Camera, Model, Scene, vec3};
+    use base64::Engine;
+    let get = |n: &[(String, Value)], k: &str| n.iter().find(|(x, _)| x == k).map(|x| x.1.clone()).filter(|v| !v.is_null());
+    let size = |k: &str| scope.get(k).and_then(Value::num).unwrap_or(1.0) as f32;
+    let color = |v: Option<Value>| v.and_then(|v| color_of(&v, ev)).map(|c| c.argb);
+    let mut s = Scene::new(
+        Camera::of(args.first().unwrap_or(&Value::Null)),
+        size("width"),
+        size("height"),
+        vec3(get(&named, "light").as_ref(), [0.4, 1.0, 0.6]),
+        get(&named, "ambient").and_then(|v| v.num()).unwrap_or(0.35) as f32,
+        color(get(&named, "fog")),
+    );
+    for m in models {
+        if m.op != "model" {
+            return err(format!("a scene holds only model(…), not {}(…); draw it before or after the scene", m.op));
+        }
+        let mesh = match m.args.first() {
+            Some(Value::Mesh(x)) => x.clone(),
+            // die Datei lädt noch
+            Some(Value::Null) => continue,
+            _ => return err("model() needs a mesh, like model(cube())"),
+        };
+        s.add(Model {
+            mesh: &mesh,
+            at: vec3(get(&m.named, "at").as_ref(), [0.0; 3]),
+            turn: vec3(get(&m.named, "turn").as_ref(), [0.0; 3]),
+            scale: vec3(get(&m.named, "scale").as_ref(), [1.0; 3]),
+            color: color(get(&m.named, "color")).or_else(|| ev.globals.theme("foreground")).unwrap_or(0xffffffff),
+            colors: mesh.colors.iter().map(|c| color(c.clone())).collect(),
+            ambient: get(&m.named, "ambient").and_then(|v| v.num()).map(|x| x as f32),
+            smooth: get(&m.named, "smooth").map_or(mesh.smooth, |v| v.truthy()),
+            two_sided: get(&m.named, "twoSided").is_some_and(|v| v.truthy()),
+            image: get(&m.named, "image").map(|v| v.to_string()),
+        })?;
+    }
+    let b64 = |b: Vec<u8>| Value::str(base64::engine::general_purpose::STANDARD.encode(b));
+    let floats = |v: &[f32]| b64(v.iter().flat_map(|x| x.to_le_bytes()).collect());
+    let batches = s.finish().into_iter().map(|b| {
+        let mut m = Map::new();
+        m.insert("xy", floats(&b.xy));
+        m.insert("argb", b64(b.argb.iter().flat_map(|x| x.to_le_bytes()).collect()));
+        if let Some(i) = b.image {
+            m.insert("uv", floats(&b.uv));
+            m.insert("image", Value::str(i));
+        }
+        Value::map(m)
+    });
+    Ok(DrawOp {
+        op: "tris".into(),
+        args: batches.collect(),
+        named: Vec::new(),
+        children: Vec::new(),
+    })
+}
+
 /** "07:30" → Sekunden nach Mitternacht. */
 fn clock_seconds(s: &str) -> Option<f64> {
     let (h, m) = s.trim().split_once(':')?;
@@ -1536,6 +1692,8 @@ pub struct Rights {
     pub commands: Vec<String>,
     /** Hosts für http/ws/post. */
     pub hosts: Vec<String>,
+    /** Webseiten in einem Browser-Knoten; die laden selbst nach, von wo sie wollen. */
+    pub pages: Vec<String>,
     /** Dateien im Arch, die es liest. */
     pub files: Vec<String>,
     /** android.*-Quellen (Akku, Benachrichtigungen …). */
@@ -1556,6 +1714,20 @@ fn shown(e: &Expr) -> String {
             })
             .collect(),
         _ => "(built from widget values)".into(),
+    }
+}
+
+/** Alle Texte, die ein Ausdruck werden kann; false, wenn auch etwas anderes herauskommen kann. */
+fn links(e: &Expr, out: &mut Vec<String>) -> bool {
+    match e {
+        Expr::Lit(Value::Null, _) => true,
+        Expr::Lit(Value::Str(_), _) | Expr::Interp(..) => {
+            out.push(shown(e));
+            true
+        }
+        Expr::Cond(_, a, b, _) => links(a, out) & links(b, out),
+        Expr::Binary(op, a, b, _) if op == "??" => links(a, out) & links(b, out),
+        _ => false,
     }
 }
 
@@ -1615,6 +1787,43 @@ impl Program {
                 _ => {}
             }
         }
+        // Bilder und Seiten aus dem Netz, Bilder aus Linux
+        self.walk_nodes(&mut |ty, body, _, _| {
+            let mut urls = Vec::new();
+            match ty {
+                "Image" => {
+                    if let Some(e) = body.prop("src") {
+                        links(e, &mut urls);
+                    }
+                }
+                "Shader" => {
+                    if let Some(Expr::Map(m, _)) = body.prop("uniforms") {
+                        for (_, e) in m {
+                            links(e, &mut urls);
+                        }
+                    }
+                }
+                "Browser" => {
+                    if let Some(e) = body.prop("url") {
+                        links(e, &mut urls);
+                    }
+                    for h in urls.drain(..).filter_map(|u| host_of(&u)) {
+                        let js = body.prop("js").is_some_and(|e| !matches!(e, Expr::Lit(Value::Bool(false), _)));
+                        push(&mut r.pages, format!("{h}{}", if js { " (with scripts)" } else { "" }));
+                    }
+                }
+                _ => {}
+            }
+            for u in urls {
+                if u.starts_with("https://") {
+                    if let Some(h) = host_of(&u) {
+                        push(&mut r.hosts, h);
+                    }
+                } else if u.starts_with(['/', '~']) {
+                    push(&mut r.files, u);
+                }
+            }
+        });
         r.actions.sort();
         r
     }

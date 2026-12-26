@@ -119,13 +119,21 @@ class Sources(private val context: Context, private val proot: Proot) {
                     .put("temperature", i.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) / 10.0)
             }
         }
+        "media" -> Media.state(context)
+        "modes" -> JSONObject().put("saver", context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode)
         else -> null
+    }
+
+    /** Eine Datei als Bild; null, wenn es sie nicht gibt. */
+    fun bytes(path: String): ByteArray? {
+        val guest = if (path.startsWith("~/")) proot.home + path.drop(1) else path
+        return GuestFs.resolve(proot.rootfs, guest)?.takeIf { it.isFile }?.inputStream()?.use { OwlImages.readCapped(it) }
     }
 
     companion object {
         const val MAX_OUT = 4 shl 20
         const val MAX_HTTP = 1 shl 20
         /** Quellen, die kittylauncher schon kann; andere bleiben null. */
-        val SUPPORTED = setOf("cmd", "http", "file", "clock", "android.battery")
+        val SUPPORTED = setOf("cmd", "http", "file", "clock", "android.battery", "android.media", "android.modes")
     }
 }

@@ -145,8 +145,17 @@ class OwlContext(
     val frame: State<Long>,
     /** Zählt jeden neuen Baum der Engine. */
     val renders: State<Long>,
-    /** App-Icon nach Paketname; lädt im Hintergrund. */
-    val icon: suspend (pkg: String) -> androidx.compose.ui.graphics.ImageBitmap?,
+    val images: OwlImages,
+    /** Ist die Seite mit der Kachel gerade zu sehen? */
+    val visible: State<Boolean>,
+    /** `web("back")` und Co. für die Browser dieses Widgets. */
+    val web: kotlinx.coroutines.flow.Flow<String>,
+    /** Darf das Widget (noch) ins Netz? */
+    val net: () -> Boolean,
+    /** Sekunden seit dem Start, wie `time`. */
+    val seconds: () -> Float,
+    /** Fehler, den die Kachel zeigen soll. */
+    val problem: (String) -> Unit,
     /**
      * Kachel-Menü. Ein langer Druck öffnet es auch dort, wo das Widget ein onTap hat, aber kein eigenes
      * onLongPress: sonst schluckt das Tippen den langen Druck, und man kann die Kachel nie verschieben.
@@ -231,17 +240,25 @@ private fun common(n: OwlNode, ctx: OwlContext, scope: NodeScope, defaultFill: B
             )
         }
     }
-    n.handler("onDrag")?.let { h ->
+    val drag = n.handler("onDrag")
+    val dragEnd = n.handler("onDragEnd")
+    if (drag != null || dragEnd != null) {
         val density = LocalDensity.current.density
-        m = m.pointerInput(h) {
-            detectDragGestures { change, d ->
-                ctx.fire(h, JSONObject().put("dx", (d.x / density).toDouble()).put("dy", (d.y / density).toDouble())
+        m = m.pointerInput(drag, dragEnd) {
+            detectDragGestures(onDragEnd = { dragEnd?.let { ctx.fire(it, JSONObject()) } }) { change, d ->
+                if (drag != null) ctx.fire(drag, JSONObject().put("dx", (d.x / density).toDouble()).put("dy", (d.y / density).toDouble())
                     .put("x", (change.position.x / density).toDouble()).put("y", (change.position.y / density).toDouble()))
             }
         }
     }
     OwlValues.padding(n.props.opt("padding"))?.let { m = m.padding(it) }
     return m
+}
+
+/** Größe für Knoten, die selbst keinen Inhalt haben, der sie aufspannt. */
+private fun Modifier.sized(n: OwlNode, height: Dp): Modifier {
+    val wide = if (listOf("size", "width", "fill").none { n.has(it) }) fillMaxWidth() else this
+    return if (listOf("size", "height", "weight", "fill").none { n.has(it) }) wide.height(height) else wide
 }
 
 private fun hAlign(s: String?): Alignment.Horizontal = when (s) {
@@ -423,20 +440,21 @@ fun Node(n: OwlNode, ctx: OwlContext, scope: NodeScope) {
             }
             "Input" -> OwlInput(n, ctx, scope)
             "Image" -> {
-                val src = n.str("src") ?: ""
                 var m = common(n, ctx, scope)
-                if (!n.has("size") && !n.has("width") && !n.has("height")) m = m.size(32.dp)
-                val bmp by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, src) {
-                    value = if (src.startsWith("app:")) ctx.icon(src.removePrefix("app:").substringBefore('@')) else null
-                }
-                val shown = bmp
-                if (shown != null) {
-                    androidx.compose.foundation.Image(shown, n.str("label"), m)
-                } else {
-                    Box(m.border(1.dp, Palette.selection, RoundedCornerShape(4.dp)))
-                }
+                if (listOf("size", "width", "height", "fill", "weight").none { n.has(it) }) m = m.size(32.dp)
+                val shown = if (n.has("src")) ctx.images.get(n.str("src").orEmpty()) else null
+                if (shown == null) Box(m)
+                else androidx.compose.foundation.Image(shown, n.str("label"), m,
+                    contentScale = when (n.str("fit")) {
+                        "cover" -> androidx.compose.ui.layout.ContentScale.Crop
+                        "fill" -> androidx.compose.ui.layout.ContentScale.FillBounds
+                        else -> androidx.compose.ui.layout.ContentScale.Fit
+                    },
+                    colorFilter = n.color("tint")?.let { androidx.compose.ui.graphics.ColorFilter.tint(it) })
             }
-            "Canvas" -> OwlCanvas(n, ctx, common(n, ctx, scope).let { if (!n.has("size") && !n.has("width") && !n.has("height") && !n.has("weight")) it.fillMaxWidth().height(120.dp) else it })
+            "Shader" -> OwlShader(n, ctx, common(n, ctx, scope).sized(n, 120.dp))
+            "Browser" -> OwlBrowser(n, ctx, common(n, ctx, scope).sized(n, 240.dp))
+            "Canvas" -> OwlCanvas(n, ctx, common(n, ctx, scope).sized(n, 120.dp))
             "Popup" -> if (n.bool("visible")) {
                 val dismiss = n.handler("onDismiss")
                 Popup(onDismissRequest = { dismiss?.let { ctx.fire(it, JSONObject()) } }, offset = IntOffset(0, 0)) {

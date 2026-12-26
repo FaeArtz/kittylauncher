@@ -141,6 +141,16 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/purr_paths" />
         </provider>
+        <!-- Song-Widget: Android zeigt fremde Musik nur Apps mit Benachrichtigungszugriff. Liest keine Benachrichtigung -->
+        <service
+            android:name=".owl.MediaAccess"
+            android:exported="true"
+            android:label="kittylauncher music widget"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <!-- purr screen: gibt es erst, wenn der Mensch den Bereich einschaltet (ScreenService.setAvailable) -->
         <service
             android:name=".screen.ScreenService"

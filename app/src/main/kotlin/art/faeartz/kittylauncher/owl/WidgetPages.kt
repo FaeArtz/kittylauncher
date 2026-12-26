@@ -112,11 +112,14 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
     LaunchedEffect(visible, animated) {
         if (!visible || !animated) return@LaunchedEffect
         while (isActive) {
-            delay(1000L / 30)
+            val pause = 1000L / host.fps
+            delay(pause)
+            if (host.framed) host.frame()
             frame.longValue++
         }
     }
     // Die Kachel kann wandern (neue Placement): das Menü soll immer die aktuelle öffnen
+    val shown = rememberUpdatedState(visible)
     val currentMenu by rememberUpdatedState(onMenu)
     val ctx = remember(host) {
         OwlContext(
@@ -124,7 +127,12 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
             draw = { c, w, h -> host.draw(c, w, h) },
             frame = frame,
             renders = renders,
-            icon = { pkg -> withContext(Dispatchers.IO) { app.apps.packageIcon(pkg) } },
+            images = host.images,
+            visible = shown,
+            web = host.web,
+            net = { host.allowed(RightKinds.NET) },
+            seconds = { host.seconds.toFloat() },
+            problem = { host.problem(it) },
             menu = { currentMenu() },
         )
     }
@@ -429,6 +437,7 @@ private fun Rights(r: JSONObject) {
     val groups = listOf(
         "runs in Arch" to list("commands"),
         "connects to" to list("hosts"),
+        "shows web pages, which load what they want" to list("pages"),
         "reads files in Arch" to list("files"),
         "reads from the phone" to list("android"),
         "can trigger" to list("actions"),

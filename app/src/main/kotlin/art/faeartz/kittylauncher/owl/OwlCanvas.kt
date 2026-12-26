@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Fill
@@ -46,12 +47,12 @@ fun OwlCanvas(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
         if (size.width > 0 && size.height > 0) ops = ctx.draw(id, size.width / density, size.height / density)
     }
     Canvas(modifier.onSizeChanged { size = Size(it.width.toFloat(), it.height.toFloat()) }) {
-        ops?.let { scale(density, density, Offset.Zero) { CanvasPainter(this).ops(it) } }
+        ops?.let { scale(density, density, Offset.Zero) { CanvasPainter(this, ctx.images).ops(it) } }
     }
 }
 
 /** Malt die Befehle in dp (der DrawScope ist schon auf dp skaliert). */
-internal class CanvasPainter(private val d: DrawScope) {
+internal class CanvasPainter(private val d: DrawScope, private val images: OwlImages) {
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
 
     fun ops(list: JSONArray) {
@@ -114,9 +115,76 @@ internal class CanvasPainter(private val d: DrawScope) {
                 children?.let { ops(it) }
                 canvas.restore()
             }
-            // image, sprite, scene, model: kommen mit Bildern und 3D später
+            "image" -> image(a, named)
+            "sprite" -> sprite(a, named)
+            "tris" -> for (i in 0 until a.length()) triangles(a.getJSONObject(i))
             else -> {}
         }
+    }
+
+    /** `image(src, x, y, w, h)`; `radius:` rundet die Ecken (halbe Breite = rund), `fit: cover` schneidet statt zu verzerren. */
+    private fun image(a: JSONArray, named: JSONObject) {
+        val img = images.get(OwlValues.text(a.opt(0))) ?: return
+        val to = androidx.compose.ui.geometry.Rect(Offset(f(a, 1), f(a, 2)), Size(f(a, 3), f(a, 4)))
+        if (to.width <= 0 || to.height <= 0) return
+        var from = android.graphics.Rect(0, 0, img.width, img.height)
+        if (named.optString("fit") == "cover") {
+            val s = minOf(img.width / to.width, img.height / to.height)
+            val w = (to.width * s).toInt().coerceAtLeast(1)
+            val h = (to.height * s).toInt().coerceAtLeast(1)
+            from = android.graphics.Rect((img.width - w) / 2, (img.height - h) / 2, (img.width + w) / 2, (img.height + h) / 2)
+        }
+        val r = OwlValues.num(named.opt("radius"))?.toFloat() ?: 0f
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+        OwlValues.color(named.opt("color"))?.let { paint.colorFilter = android.graphics.PorterDuffColorFilter(it.toArgb(), android.graphics.PorterDuff.Mode.SRC_IN) }
+        val dst = android.graphics.RectF(to.left, to.top, to.right, to.bottom)
+        val c = d.drawContext.canvas.nativeCanvas
+        if (r <= 0f) { c.drawBitmap(img.asAndroidBitmap(), from, dst, paint); return }
+        // Als Füllung statt mit clipPath: der hätte gezackte Kanten
+        paint.shader = android.graphics.BitmapShader(img.asAndroidBitmap(), android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP).apply {
+            setLocalMatrix(android.graphics.Matrix().apply { setRectToRect(android.graphics.RectF(from), dst, android.graphics.Matrix.ScaleToFit.FILL) })
+        }
+        c.drawRoundRect(dst, r, r, paint)
+    }
+
+    /** `sprite(rows, x, y, pixel)`: ein Buchstabe je Bildpunkt, "." ist leer. Kanten auf ganzen Pixeln, sonst blitzen Fugen. */
+    private fun sprite(a: JSONArray, named: JSONObject) {
+        val rows = when (val v = a.opt(0)) {
+            is JSONArray -> (0 until v.length()).map { OwlValues.text(v.opt(it)) }
+            is String -> v.lines().map { it.trim() }.dropWhile { it.isEmpty() }.dropLastWhile { it.isEmpty() }
+            else -> return
+        }
+        val palette = named.optJSONObject("palette")
+        val one = if (palette == null) paint(named.opt("fill")) ?: paint(named.opt("color")) ?: SolidColor(Palette.foreground) else null
+        val px = f(a, 3, 1f)
+        fun snap(v: Float) = kotlin.math.round(v * d.density) / d.density
+        rows.forEachIndexed { j, row ->
+            val top = snap(f(a, 2) + j * px)
+            val bottom = snap(f(a, 2) + (j + 1) * px)
+            var i = 0
+            while (i < row.length) {
+                var k = i + 1
+                while (k < row.length && row[k] == row[i]) k++
+                val brush = if (row[i] == '.' || row[i] == ' ') null else one ?: paint(palette?.opt(row[i].toString()))
+                if (brush != null) {
+                    val left = snap(f(a, 1) + i * px)
+                    d.drawRect(brush, Offset(left, top), Size(snap(f(a, 1) + k * px) - left, bottom - top))
+                }
+                i = k
+            }
+        }
+    }
+
+    /** Fertige Dreiecke einer 3D-Szene (Rust: space3d.rs), schon von hinten nach vorn sortiert. */
+    private fun triangles(b: JSONObject) {
+        fun bytes(k: String) = java.nio.ByteBuffer.wrap(OwlImages.base64(b.optString(k))).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+        val xy = bytes("xy").asFloatBuffer().let { FloatArray(it.remaining()).also(it::get) }
+        val colors = bytes("argb").asIntBuffer().let { IntArray(it.remaining()).also(it::get) }
+        val img = if (b.has("image")) images.get(b.optString("image")) else null
+        val uv = if (img != null) bytes("uv").asFloatBuffer().let { FloatArray(it.remaining()).also(it::get) } else null
+        val paint = Paint()
+        img?.let { paint.shader = it.unitShader() }
+        d.drawContext.canvas.nativeCanvas.drawVertices(android.graphics.Canvas.VertexMode.TRIANGLES, xy.size, xy, 0, uv, 0, colors, 0, null, 0, 0, paint)
     }
 
     /** fill/stroke wie upstream: ohne beides füllt `color` oder der Vordergrund. */

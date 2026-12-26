@@ -173,7 +173,7 @@ fn arity(name: &str) -> Option<(usize, usize)> {
         "rgb" | "hsl" => (3, 4),
         "linear" => (5, 5),
         "radial" => (4, 4),
-        _ => return None,
+        _ => return crate::space3d::arity(name),
     })
 }
 
@@ -804,7 +804,7 @@ pub fn call<'e>(ev: &'e Ev<'_>, name: &str, args: Vec<Arg<'e>>) -> R<Value> {
                 colors,
             }))
         }
-        _ => return err(format!("unknown function '{name}'")),
+        _ => return crate::space3d::call(name, &(0..a.len()).map(|i| a.v(i)).collect::<Vec<_>>()),
     })
 }
 

@@ -325,3 +325,67 @@ fn mitgelieferte_widgets_laufen() {
     }
     assert!(n >= 5, "nur {n} widgets gefunden in {}", dir.display());
 }
+
+fn runtime(src: &str) -> Runtime {
+    Runtime::new(Rc::new(Program::load(src).unwrap_or_else(|e| panic!("{}", e.format(src)))), HostInfo::default())
+}
+
+fn load_error(src: &str) -> String {
+    Program::load(src).err().map(|e| e.message).unwrap_or_default()
+}
+
+#[test]
+fn szene_wird_zu_dreiecken() {
+    let r = runtime(
+        r##"widget "w" { let c = cube()
+          Canvas { circle(1, 1, 1)
+            scene({eye: [0, 0, 5]}, ambient: 1) { for x in [-1, 1] { model(c, at: [x, 0, 0], color: "#ff0000") } model(null) model(c, image: "https://a.example/x.png", color: "#ffffff") } } }"##,
+    );
+    r.render(false).unwrap();
+    let ops = r.draw(0, 100.0, 100.0).unwrap();
+    assert_eq!(ops.iter().map(|o| o.op.as_str()).collect::<Vec<_>>(), ["circle", "tris"]);
+    let images: Vec<bool> = ops[1].args.iter().map(|b| matches!(b, Value::Map(m) if m.get("image").is_some())).collect();
+    assert!(images.contains(&true) && images.contains(&false), "{images:?}");
+    let bad = runtime(r#"widget "w" { Canvas { scene({}) { rect(1, 1, 1, 1) } } }"#);
+    bad.render(false).unwrap();
+    assert!(bad.draw(0, 9.0, 9.0).is_err());
+}
+
+#[test]
+fn shader_und_browser_werden_beim_laden_geprueft() {
+    let shader = |l: &str| format!("widget \"w\" {{ Shader {{ code: \"\"\"half4 main(float2 p) {{ {l} return half4(1); }}\"\"\" }} }}");
+    assert_eq!(load_error(&shader("")), "");
+    assert!(load_error(&shader("for (int i = 0; i < 5000; i++) {}")).contains("shader"));
+    assert!(load_error("widget \"w\" { state c = \"x\" Shader { code: c } }").contains("written out"));
+    let page = |u: &str| format!("widget \"w\" {{ state u = \"https://x.example\" Browser {{ url: {u} }} }}");
+    assert_eq!(load_error(&page("u == 1 ? \"https://a.example/${enc(u)}\" : \"https://b.example\"")), "");
+    for bad in ["u", "\"http://a.example\"", "\"https://${u}/x\"", "\"javascript:alert(1)\"", "u ?? \"https://a.example\""] {
+        assert!(load_error(&page(bad)).contains("Browser"), "{bad}");
+    }
+    assert!(load_error("widget \"w\" { for x in [1] { Browser { url: \"https://a.example\" } } }").contains("for"));
+}
+
+#[test]
+fn rechte_nennen_bilder_und_seiten() {
+    let r = Program::load(
+        r#"widget "w" { state x = 1
+          Image { src: x == 1 ? "https://img.example/a.png" : "~/pics/a.png" }
+          Canvas { image("https://two.example/b.png", 0, 0, 9, 9) }
+          Browser { url: "https://news.example/"; js: true } }"#,
+    )
+    .unwrap()
+    .rights();
+    assert_eq!(r.hosts, ["img.example", "two.example"]);
+    assert_eq!(r.files, ["~/pics/a.png"]);
+    assert_eq!(r.pages, ["news.example (with scripts)"]);
+}
+
+#[test]
+fn jedes_bild_bewegt_nach_zeit() {
+    let mut r = runtime("widget \"w\" { state x = 0 every frame { x = x + 10 * dt } Text { text: x } }");
+    assert!(r.has_frames());
+    r.tick(1000.0);
+    r.frame(0.5);
+    r.frame(0.1);
+    assert_eq!(r.state("x").and_then(Value::num), Some(6.0));
+}

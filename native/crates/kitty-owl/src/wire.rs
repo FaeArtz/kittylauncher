@@ -8,7 +8,7 @@ use crate::value::{Map, Value};
 
 pub fn value(v: &Value) -> J {
     match v {
-        Value::Null => J::Null,
+        Value::Null | Value::Mesh(_) => J::Null,
         Value::Bool(b) => J::Bool(*b),
         Value::Num(n) => {
             if n.is_finite() {

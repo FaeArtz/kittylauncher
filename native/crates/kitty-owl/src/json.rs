@@ -48,7 +48,7 @@ pub fn to_json(v: &Value) -> Option<serde_json::Value> {
             }
             serde_json::Value::Object(o)
         }
-        Value::Color(_) | Value::Gradient(_) => return None,
+        Value::Color(_) | Value::Gradient(_) | Value::Mesh(_) => return None,
     })
 }
 
