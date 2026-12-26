@@ -73,9 +73,11 @@ status=$(head -n1 "$req.done")
 body=$(tail -n +2 "$req.done")
 case "$status" in
   ok) ;;
+  "ok "*) echo "purr: ${status#ok }" >&2 ;;
   none) [ -n "$body" ] && echo "purr: $body" >&2; exit 1 ;;
   usage) echo "$body" >&2; exit 2 ;;
   denied) echo "purr: $body" >&2; exit 3 ;;
+  later) echo "purr: $body" >&2; exit 6 ;;
   *) echo "purr: ${body:-unbekannter fehler}" >&2; exit 5 ;;
 esac
 

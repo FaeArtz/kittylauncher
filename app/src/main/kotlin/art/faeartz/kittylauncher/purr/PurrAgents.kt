@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.purr
 
+import art.faeartz.kittylauncher.linux.GuestFs
 import art.faeartz.kittylauncher.linux.Proot
 import java.io.File
 
@@ -10,19 +11,21 @@ import java.io.File
 object PurrAgents {
     fun write(proot: Proot) {
         if (!proot.installed) return
-        val homes = listOfNotNull(File(proot.rootfs, "root"), proot.user?.let { File(proot.rootfs, "home/$it") })
-        for (home in homes) if (home.isDirectory) writeHome(home)
+        for (home in listOfNotNull("/root", proot.user?.let { "/home/$it" })) if (File(proot.rootfs, home).isDirectory) writeHome(proot.rootfs, home)
     }
 
-    fun writeHome(home: File) {
-        for (rel in Purr.AGENT_FILES) {
-            val f = File(home, rel)
+    /** Die Dateien können Links sein (Dotfiles-Repo), auch absolute: die meinen Linux, nicht Android. */
+    fun writeHome(rootfs: File, home: String) {
+        for (rel in Purr.AGENT_FILES) runCatching {
+            val f = GuestFs.resolve(rootfs, "$home/$rel") ?: return@runCatching
+            // Dort hängt im laufenden Linux der Handy-Speicher; im Rootfs läge die Datei unsichtbar darunter
+            if (f.startsWith(File(rootfs, "sdcard"))) return@runCatching
             val old = if (f.isFile) f.readText() else null
             val new = Purr.mergeBlock(old)
             if (new != old) {
                 f.parentFile?.mkdirs()
                 f.writeText(new)
             }
-        }
+        }.onFailure { android.util.Log.w("purr", "anleitung für agents: $home/$rel", it) }
     }
 }

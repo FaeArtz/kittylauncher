@@ -43,8 +43,30 @@ class PurrTest {
     }
 
     @Test fun exitCodes() {
-        assertEquals(listOf(0, 1, 2, 3, 5), listOf(Reply.Ok(), Reply.None(""), Reply.Usage(""), Reply.Denied(""), Reply.Error("")).map { it.code })
+        assertEquals(listOf(0, 1, 2, 3, 5, 6), listOf(Reply.Ok(), Reply.None(""), Reply.Usage(""), Reply.Denied(""), Reply.Error(""), Reply.NotNow("")).map { it.code })
         assertEquals("denied\nbereich aus", Reply.Denied("bereich aus").encode())
+        assertEquals("ok\n[]", Reply.Ok("[]").encode())
+        assertEquals("ok nur 50\n[]", Reply.Ok("[]", "nur 50").encode())
+    }
+
+    @Test fun gpsErstAbAndroid12() {
+        assertFalse("gps" in Purr.locationProviders(29) || "gps" in Purr.locationProviders(30))
+        assertEquals("fused", Purr.locationProviders(31).first())
+    }
+
+    /** CLAUDE.md als Link in ein Dotfiles-Repo, mit absolutem Linux-Pfad; einer davon kaputt. */
+    @Test fun agentDateienAlsLinks() {
+        val root = Files.createTempDirectory("rootfs").toFile()
+        try {
+            fun f(p: String) = java.io.File(root, p).apply { parentFile!!.mkdirs() }
+            f("root/dotfiles/CLAUDE.md").writeText("meine regel\n")
+            Files.createSymbolicLink(f("root/.claude/CLAUDE.md").toPath(), java.nio.file.Paths.get("/root/dotfiles/CLAUDE.md"))
+            Files.createSymbolicLink(f("root/.config/opencode/AGENTS.md").toPath(), java.nio.file.Paths.get("AGENTS.md")) // Schleife
+            PurrAgents.writeHome(root, "/root")
+            assertTrue(f("root/dotfiles/CLAUDE.md").readText().let { it.startsWith("meine regel\n") && Purr.BLOCK_START in it })
+            assertTrue(Files.isSymbolicLink(f("root/.claude/CLAUDE.md").toPath()))
+            assertTrue(Purr.BLOCK_START in f("root/.codex/AGENTS.md").readText())
+        } finally { root.deleteRecursively() }
     }
 
     @Test fun hilfeZeigtAusgeschalteteBereiche() {
@@ -78,12 +100,12 @@ class PurrTest {
         val home = Files.createTempDirectory("home").toFile()
         try {
             val claude = java.io.File(home, ".claude/CLAUDE.md").apply { parentFile!!.mkdirs(); writeText("finns regel\n") }
-            PurrAgents.writeHome(home)
+            PurrAgents.writeHome(home, "/")
             assertTrue(claude.readText().startsWith("finns regel\n"))
             assertTrue(claude.readText().contains("purr notify"))
             for (rel in Purr.AGENT_FILES) assertTrue(rel, java.io.File(home, rel).readText().contains(Purr.BLOCK_START))
             val before = claude.readText()
-            PurrAgents.writeHome(home)
+            PurrAgents.writeHome(home, "/")
             assertEquals(before, claude.readText())
         } finally { home.deleteRecursively() }
     }

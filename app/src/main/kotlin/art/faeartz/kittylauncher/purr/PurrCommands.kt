@@ -104,7 +104,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
 
     /** Teilen, öffnen, Dateiauswahl, Zwischenablage lesen: Android erlaubt das nur, solange wir vorne sind. */
     private fun foreground(): Activity? = app.wayland.foreground?.get()
-    private val notInFront = Reply.Denied("geht nur, solange kittylauncher vorne ist (terminal oder linux-fenster offen)")
+    private val notInFront = Reply.NotNow("geht nur, solange kittylauncher vorne ist (terminal oder linux-fenster offen)")
 
     // ---------- basis ----------
 
@@ -276,14 +276,11 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
     private suspend fun location(): Reply {
         val lm = ctx.getSystemService(LocationManager::class.java) ?: return Reply.None("kein standortdienst")
         if (!lm.isLocationEnabled) return Reply.None("standort ist am handy aus")
-        val providers = buildList {
-            if (Build.VERSION.SDK_INT >= 31) add(LocationManager.FUSED_PROVIDER)
-            add(LocationManager.NETWORK_PROVIDER)
-            add(LocationManager.GPS_PROVIDER)
-        }.filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        val providers = Purr.locationProviders(Build.VERSION.SDK_INT).filter { runCatching { lm.isProviderEnabled(it) }.getOrDefault(false) }
+        if (providers.isEmpty()) return Reply.None("nur gps ist an, der ungefähre standort braucht aber den netzwerk-standort (android: standort → genauigkeit)")
         val last = providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }.maxByOrNull { it.time }
         val fresh = last?.takeIf { System.currentTimeMillis() - it.time < 2 * 60_000 }
-        val loc = fresh ?: withTimeoutOrNull(20_000) { current(lm, providers.firstOrNull() ?: return@withTimeoutOrNull null) } ?: last
+        val loc = fresh ?: withTimeoutOrNull(20_000) { current(lm, providers.first()) } ?: last
             ?: return Reply.None("noch kein standort")
         return Reply.Ok(Json.enc(mapOf(
             "lat" to loc.latitude, "lon" to loc.longitude,
@@ -299,7 +296,15 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
             k.invokeOnCancellation { cancel.cancel() }
             lm.getCurrentLocation(provider, cancel, ContextCompat.getMainExecutor(ctx)) { k.resume(it) }
         } else {
-            lm.requestSingleUpdate(provider, { k.resume(it) }, Looper.getMainLooper())
+            // Kein Lambda: auf Android 10 haben die anderen Methoden noch keinen Standard, ein Aufruf wäre ein Absturz
+            val l = object : android.location.LocationListener {
+                override fun onLocationChanged(loc: Location) { if (k.isActive) k.resume(loc) }
+                override fun onProviderDisabled(p: String) { if (k.isActive) k.resume(null) }
+                override fun onProviderEnabled(p: String) {}
+                @Deprecated("Deprecated in Java") override fun onStatusChanged(p: String?, s: Int, x: android.os.Bundle?) {}
+            }
+            k.invokeOnCancellation { lm.removeUpdates(l) }
+            lm.requestSingleUpdate(provider, l, Looper.getMainLooper())
         }
     }
 
@@ -380,7 +385,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
         val people = ArrayList<Pair<Long, String>>()
         ctx.contentResolver.query(uri, arrayOf(ContactsContract.Contacts._ID, ContactsContract.Contacts.DISPLAY_NAME_PRIMARY),
             null, null, "${ContactsContract.Contacts.DISPLAY_NAME_PRIMARY} ASC")?.use { c ->
-            while (c.moveToNext() && people.size < 50) people += c.getLong(0) to (c.getString(1) ?: "")
+            while (c.moveToNext() && people.size <= MAX_CONTACTS) people += c.getLong(0) to (c.getString(1) ?: "")
         }
         fun values(content: Uri, idCol: String, col: String, id: Long): List<String> {
             val out = ArrayList<String>()
@@ -389,7 +394,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
             }
             return out.distinct()
         }
-        val list = people.map { (id, name) ->
+        val list = people.take(MAX_CONTACTS).map { (id, name) ->
             mapOf(
                 "name" to name,
                 "phones" to values(ContactsContract.CommonDataKinds.Phone.CONTENT_URI, ContactsContract.CommonDataKinds.Phone.CONTACT_ID,
@@ -398,10 +403,14 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
                     ContactsContract.CommonDataKinds.Email.ADDRESS, id),
             )
         }
-        return if (list.isEmpty() && q.isNotEmpty()) Reply.None("kein kontakt zu \"$q\"") else Reply.Ok(Json.enc(list))
+        return if (list.isEmpty() && q.isNotEmpty()) Reply.None("kein kontakt zu \"$q\"") else Reply.Ok(Json.enc(list),
+            if (people.size > MAX_CONTACTS) "nur die ersten $MAX_CONTACTS, es gibt mehr: purr contacts <suche>" else "")
     }
 
     private suspend fun <T> onMain(block: () -> T): T = withContext(Dispatchers.Main) { block() }
 
-    companion object { const val CHANNEL = "purr" }
+    companion object {
+        const val CHANNEL = "purr"
+        private const val MAX_CONTACTS = 50
+    }
 }

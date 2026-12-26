@@ -105,7 +105,12 @@ class SettingsActivity : ComponentActivity() {
     private var purrPending: art.faeartz.kittylauncher.purr.Area? = null
     private var purrTick by mutableIntStateOf(0)
     private val askPurr = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
-        purrPending?.let { if (granted) (application as KittyApp).purrPrefs.setArea(it, true) }
+        purrPending?.let {
+            // Basis geht auch ohne Benachrichtigungen, nur "purr notify" dann nicht
+            if (granted || it == art.faeartz.kittylauncher.purr.Area.BASIS) (application as KittyApp).purrPrefs.setArea(it, true)
+            // Fragt Android nicht mehr (zweimal abgelehnt), passiert sonst sichtbar nichts
+            if (!granted) android.widget.Toast.makeText(this, "android-erlaubnis fehlt: app-infos → berechtigungen", android.widget.Toast.LENGTH_LONG).show()
+        }
         purrPending = null
         purrTick++
     }
@@ -142,10 +147,10 @@ class SettingsActivity : ComponentActivity() {
             val granted = perm == null || androidx.core.content.ContextCompat.checkSelfPermission(this, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val on = pp.allowed(a)
             val hint = a.about + (if (a == art.faeartz.kittylauncher.purr.Area.FILES) " (ordner unter handy-dateien)" else "") + when {
-                on && !granted -> " · android-erlaubnis fehlt, tippen"
+                on && !granted -> " · android-erlaubnis fehlt: aus- und wieder einschalten"
                 else -> ""
             }
-            Toggle(a.label, hint, on && granted) { want ->
+            Toggle(a.label, hint, on) { want ->
                 if (want && !granted && perm != null) { purrPending = a; askPurr.launch(perm) }
                 else pp.setArea(a, want)
             }
