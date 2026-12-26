@@ -18,11 +18,17 @@ data class StoreEntry(
     val sha256: String,
     /** Nur zur Anzeige vorher; nach dem Download rechnet die App sie selbst aus dem Quelltext. */
     val rights: JSONObject,
+    /** Bild von der Kachel, wenn es eins gibt. */
+    val preview: StorePreview? = null,
 )
+
+/** Vorschaubild eines Widgets, wie die Datei selbst mit Größe und Prüfsumme. */
+data class StorePreview(val path: String, val bytes: Int, val sha256: String)
 
 object StoreCatalog {
     const val MAX_CATALOG = 1 shl 20
     const val MAX_WIDGET = 256 * 1024
+    const val MAX_PREVIEW = 512 * 1024
     private val ID = Regex("^[a-z0-9][a-z0-9-]{0,39}$")
     private val SHA = Regex("^[0-9a-f]{64}$")
 
@@ -56,8 +62,17 @@ object StoreCatalog {
                 bytes = bytes,
                 sha256 = sha,
                 rights = o.optJSONObject("rights") ?: JSONObject(),
+                preview = o.optJSONObject("preview")?.let { preview(id, it) },
             )
         }.distinctBy { it.id }
+    }
+
+    /** Ein Bild, das nicht passt, lässt nur das Bild weg, nicht das Widget. */
+    private fun preview(id: String, o: JSONObject): StorePreview? {
+        val sha = o.optString("sha256")
+        val bytes = o.optInt("bytes", -1)
+        if (o.optString("path") != "widgets/$id/preview.png" || !SHA.matches(sha) || bytes !in 1..MAX_PREVIEW) return null
+        return StorePreview("widgets/$id/preview.png", bytes, sha)
     }
 
     fun sha256(data: ByteArray): String = MessageDigest.getInstance("SHA-256").digest(data).joinToString("") { "%02x".format(it) }

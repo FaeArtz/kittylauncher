@@ -50,6 +50,18 @@ class StoreClient(private val context: Context) {
         data.toString(Charsets.UTF_8)
     }
 
+    /** Vorschaubild, einmal geladen liegt es unter seiner Prüfsumme im Cache. null, wenn es keins gibt oder etwas nicht passt. */
+    suspend fun preview(e: StoreEntry): androidx.compose.ui.graphics.ImageBitmap? = withContext(Dispatchers.IO) {
+        val p = e.preview ?: return@withContext null
+        val f = File(File(context.cacheDir, "store-previews").apply { mkdirs() }, p.sha256)
+        fun ok(d: ByteArray) = d.size == p.bytes && StoreCatalog.sha256(d) == p.sha256
+        runCatching {
+            val data = f.takeIf { it.isFile }?.readBytes()?.takeIf(::ok)
+                ?: fetch(p.path, StoreCatalog.MAX_PREVIEW).also { check(ok(it)) { "checksum does not match" }; f.writeBytes(it) }
+            OwlImages.decode(data)
+        }.getOrNull()
+    }
+
     fun install(e: StoreEntry, text: String) {
         dir.mkdirs()
         File(dir, "${e.id}.owl").writeText(text)

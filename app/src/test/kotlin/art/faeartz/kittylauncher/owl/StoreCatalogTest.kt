@@ -38,6 +38,17 @@ class StoreCatalogTest {
         assertEquals(listOf("gut"), list.map { it.id })
     }
 
+    @Test fun vorschaubildOptionalUndGeprueft() {
+        val sha = "a".repeat(64)
+        fun with(preview: String) = StoreCatalog.parse("""{"format":1,"widgets":[${entry("a").trimEnd().removeSuffix("}")},"preview":$preview}]}""").single().preview
+        assertEquals(StorePreview("widgets/a/preview.png", 99, sha), with("""{"path":"widgets/a/preview.png","bytes":99,"sha256":"$sha"}"""))
+        // Falsches Bild: nur das Bild fehlt, das Widget bleibt
+        assertNull(with("""{"path":"widgets/b/preview.png","bytes":99,"sha256":"$sha"}"""))
+        assertNull(with("""{"path":"widgets/a/preview.png","bytes":9999999,"sha256":"$sha"}"""))
+        assertNull(with("""{"path":"widgets/a/preview.png","bytes":99,"sha256":"kurz"}"""))
+        assertNull(StoreCatalog.parse("""{"format":1,"widgets":[${entry("a")}]}""").single().preview)
+    }
+
     @Test fun doppelteIdNurEinmal() {
         val list = StoreCatalog.parse("""{"format":1,"widgets":[${entry("a")},${entry("a")}]}""")
         assertEquals(1, list.size)

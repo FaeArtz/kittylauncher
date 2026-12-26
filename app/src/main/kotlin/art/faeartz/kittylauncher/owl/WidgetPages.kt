@@ -333,6 +333,10 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
                     Text(listOf(p.e.author.ifBlank { null }?.let { "by $it" }, "v${p.e.version}", p.e.license.ifBlank { null }).filterNotNull().joinToString(" · "),
                         color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                 }
+                if (p is Pick.Store && p.e.preview != null) {
+                    // Höchstens so hoch, dass die Rechte darunter ohne Blättern zu sehen sind
+                    StorePreviewImage(p.e, client, Modifier.fillMaxWidth().height(150.dp))
+                }
                 when {
                     problem != null -> {
                         Text("not possible: $problem", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
@@ -412,7 +416,10 @@ private fun ColumnScope.StoreList(result: StoreClient.Result?, client: StoreClie
             LazyColumn(Modifier.weight(1f, fill = false), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 items(result.entries, key = { it.id }) { e ->
                     val sha = remember(e.id, result, installedTick) { client.installedSha(e.id) }
-                    Column(Modifier.fillMaxWidth().clickable { onPick(e) }.padding(vertical = 8.dp)) {
+                    Row(Modifier.fillMaxWidth().clickable { onPick(e) }.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                    StorePreviewImage(e, client, Modifier.width(72.dp).height(54.dp))
+                    Column(Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(e.name, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.weight(1f))
                             Text("${e.w}×${e.h}", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
@@ -424,9 +431,21 @@ private fun ColumnScope.StoreList(result: StoreClient.Result?, client: StoreClie
                         }
                         if (e.description.isNotEmpty()) Text(e.description, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, maxLines = 2)
                     }
+                    }
                 }
             }
         }
+    }
+}
+
+/** Bild der Kachel; solange es lädt (oder wenn es fehlt), bleibt der Platz als leerer Rahmen. */
+@Composable
+private fun StorePreviewImage(e: StoreEntry, client: StoreClient, modifier: Modifier) {
+    val image by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, e.id, e.preview) { value = client.preview(e) }
+    Box(modifier, contentAlignment = Alignment.Center) {
+        val b = image
+        if (b == null) Box(Modifier.fillMaxSize().border(1.dp, Palette.selection, RoundedCornerShape(4.dp)))
+        else androidx.compose.foundation.Image(b, null, Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Fit)
     }
 }
 
