@@ -21,8 +21,8 @@ android {
         applicationId = "art.faeartz.kittylauncher"
         minSdk = 29
         targetSdk = 36
-        versionCode = 5
-        versionName = "0.1.0-beta.4"
+        versionCode = 6
+        versionName = "0.1.0-beta.5"
         ndk { abiFilters += "arm64-v8a" }
         buildConfigField("boolean", "SELF_UPDATE", "${!foss}")
     }

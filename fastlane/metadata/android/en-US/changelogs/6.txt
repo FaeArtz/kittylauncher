@@ -1,0 +1,6 @@
+- move widgets by holding and dragging them, also to another page
+- removed a widget by accident? undo brings it back
+- a real terminal for the home screen, as a shell or with a program like btop
+- save and restore your settings, widgets, notes and cats (settings, backup)
+- quiet widgets need much less power
+- fixed: with a real keyboard, the home screen could jump to the next page on its own
