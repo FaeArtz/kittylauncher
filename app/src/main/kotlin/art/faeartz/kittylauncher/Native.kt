@@ -12,7 +12,8 @@ object Native {
     @JvmStatic private external fun version(): String
     /** null = ok, sonst Fehlermeldung. */
     /** null = Signatur des Arch-ARM-Builders passt, sonst Fehlermeldung. */
-    @JvmStatic external fun verifyImage(signature: String, image: String): String?
+    /** Fortschritt wie beim Entpacken (gelesene Bytes, entries = 0); false bricht ab. */
+    @JvmStatic external fun verifyImage(signature: String, image: String, progress: ExtractProgress): String?
     @JvmStatic external fun extractRootfs(tarball: String, dest: String, progress: ExtractProgress): String?
 
     @JvmStatic external fun termStart(argv: Array<String>, env: Array<String>, cwd: String, rows: Int, cols: Int): Long

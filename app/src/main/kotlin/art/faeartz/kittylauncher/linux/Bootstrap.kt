@@ -42,20 +42,32 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         cancelled = false
         log.clear()
         try {
-            val tarball = download()
-            verify(tarball)
-            extract(tarball)
-            tarball.delete()
+            // Ist schon entpackt, setzt ein neuer Versuch danach an: Scheitert ein späterer Schritt,
+            // muss weder das Archiv neu geladen noch neu entpackt werden.
+            val extracted = File(proot.rootfs, EXTRACTED_MARKER)
+            if (!extracted.isFile) {
+                val tarball = download()
+                verify(tarball)
+                extract(tarball)
+                extracted.apply { parentFile?.mkdirs(); writeText("1\n") }
+                tarball.delete()
+            }
             configure()
             proot.prepare()
             guest("Fork-Test", "echo forks | cat")
             guest("Schlüssel einrichten", "pacman-key --init && pacman-key --populate archlinuxarm")
             // Die Mirrorliste im Image ist Monate alt (tote Mirrors, Geo-IP landet auf hängenden)
             guest("Mirrors messen", "/usr/local/bin/kitty-mirrors")
+            // Kernel, Firmware und Initramfs braucht unter proot niemand: 1,3 GB, und mkinitcpio
+            // würde bei jedem Update minutenlang ein Initramfs bauen.
+            guest("Kernel und Firmware entfernen", TRIM_SCRIPT)
             // Das Image selbst auch: nur das Grundsystem auf Stand bringen, keine Extra-Pakete
-            guest("System aktualisieren", "pacman -Syu --noconfirm", timeoutMin = 40)
+            guest("System aktualisieren", "pacman -Syu --noconfirm && rm -rf /var/cache/pacman/pkg/*", timeoutMin = 40)
             File(proot.rootfs, Proot.INSTALLED_MARKER).apply { parentFile?.mkdirs(); writeText("1\n") }
             _state.value = State.Done
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            _state.value = State.Failed("abgebrochen", log.toList())
+            throw e
         } catch (e: Throwable) {
             _state.value = State.Failed(e.message ?: e.toString(), log.toList())
         }
@@ -118,7 +130,7 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
 
     /** Signatur liegt neben dem Image und wird jedes Mal frisch geholt: "latest" kann sich geändert haben. */
     private fun verify(tarball: File) {
-        report("Prüfe Signatur")
+        report("Prüfe Signatur", 0f)
         val sig = File(cacheDir, "$TARBALL.sig")
         val conn = (URL("$ROOTFS_URL.sig").openConnection() as HttpURLConnection).apply {
             connectTimeout = 20_000
@@ -130,8 +142,14 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         } finally {
             conn.disconnect()
         }
-        val error = Native.verifyImage(sig.path, tarball.path)
+        val total = tarball.length().coerceAtLeast(1)
+        val error = Native.verifyImage(sig.path, tarball.path) { read, _ ->
+            report("Prüfe Signatur: ${read shr 20} / ${total shr 20} MB", read.toFloat() / total)
+            !cancelled
+        }
         sig.delete()
+        // Abgebrochen ist nicht abgelehnt: das Archiv bleibt für den nächsten Versuch
+        checkCancelled()
         if (error != null) {
             // Nicht wiederverwenden: beim nächsten Versuch frisch laden
             tarball.delete()
@@ -178,9 +196,17 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         val reader = Thread {
             runCatching { process.inputStream.bufferedReader().forEachLine { addLog(it); report(step) } }
         }.apply { isDaemon = true; start() }
-        if (!process.waitFor(timeoutMin, TimeUnit.MINUTES)) {
-            process.destroyForcibly()
-            error("$step hängt (mehr als $timeoutMin min)")
+        // In kleinen Schritten warten, damit "abbrechen" auch hier wirkt
+        val deadline = System.nanoTime() + TimeUnit.MINUTES.toNanos(timeoutMin)
+        while (!process.waitFor(500, TimeUnit.MILLISECONDS)) {
+            if (cancelled) {
+                process.destroyForcibly()
+                checkCancelled()
+            }
+            if (System.nanoTime() > deadline) {
+                process.destroyForcibly()
+                error("$step hängt (mehr als $timeoutMin min)")
+            }
         }
         reader.join(1_000)
         check(process.exitValue() == 0) { "$step fehlgeschlagen (Exit ${process.exitValue()})" }
@@ -192,5 +218,14 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         /** ~830 MB Archiv + ~800 MB entpackt + Luft für pacman. */
         private const val NEEDED_BYTES = 3L shl 30
         private const val GUEST_TIMEOUT_MIN = 10L
+        /** Liegt im Rootfs, sobald das Image vollständig entpackt ist. */
+        const val EXTRACTED_MARKER = "var/lib/kittylauncher/extracted"
+        /**
+         * Nur entfernen, was da ist (ein zweiter Versuch findet nichts mehr). diffutils hängt sonst nur an
+         * mkinitcpio und ginge mit, `diff` braucht man aber.
+         */
+        const val TRIM_SCRIPT = "pkgs=\$(pacman -Qq linux-aarch64 linux-firmware mkinitcpio 2>/dev/null); " +
+            "if [ -n \"\$pkgs\" ]; then pacman -D --asexplicit diffutils >/dev/null 2>&1; pacman -Rns --noconfirm \$pkgs || exit 1; fi; " +
+            "rm -rf /boot/* /var/cache/pacman/pkg/*"
     }
 }

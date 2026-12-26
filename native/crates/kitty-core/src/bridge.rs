@@ -182,20 +182,31 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_verifyImage<'l>(
     _c: JClass<'l>,
     signature: JString<'l>,
     image: JString<'l>,
+    progress: JObject<'l>,
 ) -> jstring {
     let (sig, image): (String, String) = match (env.get_string(&signature), env.get_string(&image)) {
         (Ok(s), Ok(i)) => (s.into(), i.into()),
         _ => return jstr(&mut env, "ungültige Pfade"),
     };
-    let result = std::fs::read(&sig)
-        .map_err(|e| format!("Signatur: {e}"))
-        .and_then(|sig| {
+    let result = {
+        let env = &mut env;
+        let cb = |read: u64| -> bool {
+            env.call_method(&progress, "update", "(JJ)Z", &[(read as i64).into(), 0i64.into()])
+                .and_then(|v| v.z())
+                .unwrap_or(false)
+        };
+        std::fs::read(&sig).map_err(|e| format!("Signatur: {e}")).and_then(|sig| {
             let file = std::fs::File::open(&image).map_err(|e| format!("Image: {e}"))?;
-            crate::verify::verify_image(&sig, std::io::BufReader::with_capacity(1 << 20, file))
-        });
+            let counted = crate::verify::Counted::new(std::io::BufReader::with_capacity(1 << 20, file), cb);
+            crate::verify::verify_image(&sig, counted)
+        })
+    };
     match result {
         Ok(()) => std::ptr::null_mut(),
-        Err(e) => jstr(&mut env, &e),
+        Err(e) => {
+            let _ = env.exception_clear();
+            jstr(&mut env, &e)
+        }
     }
 }
 

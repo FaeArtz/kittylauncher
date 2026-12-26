@@ -6,6 +6,11 @@ members = ["crates/kitty-core", "crates/kitty-compositor", "crates/kitty-owl"]
 edition = "2024"
 version = "0.1.0"
 
+# Abhängigkeiten auch im Debug-Build optimiert: sonst braucht allein die Signaturprüfung (SHA über 830 MB)
+# auf einem älteren Handy 80 s. Der eigene Code bleibt schnell gebaut und debugbar.
+[profile.dev.package."*"]
+opt-level = 3
+
 [profile.release]
 lto = "thin"
 codegen-units = 1
