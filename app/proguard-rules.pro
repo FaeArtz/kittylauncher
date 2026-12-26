@@ -6,6 +6,7 @@
     void windowOpened(int, java.lang.String, java.lang.String);
     void windowChanged(int, java.lang.String, java.lang.String);
     void windowClosed(int);
+    void clipboardChanged(int, java.lang.String);
 }
 # Spracherkennung ohne Netz (native/speech/jni.cpp)
 -keep class art.faeartz.kittylauncher.voice.WhisperLib { native <methods>; }
