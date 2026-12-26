@@ -40,6 +40,8 @@ object Native {
     @JvmStatic external fun waylandScroll(dx: Double, dy: Double)
     @JvmStatic external fun waylandScale(scale: Int)
     @JvmStatic external fun waylandLayout(layout: String)
+    /** Android-Zwischenablage → Linux-Apps (beim Einfügen). */
+    @JvmStatic external fun waylandClipboard(text: String)
 
     // ---- OWL-Widgets (kitty-owl, über src/owl.rs): JSON rein und raus, nur vom owl-Thread ----
     @JvmStatic external fun owl(op: String, id: Long, arg: String): String

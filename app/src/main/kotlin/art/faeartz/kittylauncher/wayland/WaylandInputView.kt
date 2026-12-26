@@ -18,7 +18,8 @@ import kotlin.math.hypot
 
 /**
  * Liegt durchsichtig über der Surface eines Linux-Fensters und übersetzt Eingaben:
- * Finger → Maus (Tippen = Linksklick, lange drücken = Rechtsklick, ziehen = scrollen),
+ * Finger → Maus (Tippen = Linksklick, ziehen = scrollen, lange drücken und ziehen = markieren
+ * bzw. ziehen mit gedrückter Taste, lange drücken und loslassen = Rechtsklick),
  * echte Maus und Hardware-Tastatur direkt, Bildschirmtastatur als Text.
  */
 @SuppressLint("ViewConstructor")
@@ -74,24 +75,46 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
 
     override fun onCheckIsTextEditor() = true
 
+    /** Entwurf, den die Tastatur gerade schreibt und der in Linux schon getippt ist. */
+    private var composing = ""
+
+    private fun applyComposing(new: String) {
+        val step = Composing.diff(composing, new)
+        repeat(step.backspaces) { tap(Evdev.KEY_BACKSPACE) }
+        if (step.insert.isNotEmpty()) text(step.insert)
+        composing = new
+    }
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
-            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        // Kein Passwortfeld (sonst sperren Tastaturen Emoji), aber ohne Vorschläge und Autokorrektur
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI
+        composing = ""
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
-                if (text.isNotEmpty()) text(text.toString())
+                applyComposing(text.toString())
+                composing = ""
                 return true
             }
 
-            override fun setComposingText(text: CharSequence, newCursorPosition: Int) = commitText(text, newCursorPosition)
+            override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
+                applyComposing(text.toString())
+                return true
+            }
+
+            override fun finishComposingText(): Boolean {
+                composing = ""
+                return true
+            }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                composing = ""
                 repeat(beforeLength.coerceAtLeast(1)) { tap(Evdev.KEY_BACKSPACE) }
                 return true
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
+                if (composing.isNotEmpty()) composing = ""
                 key(event)
                 return true
             }
@@ -124,11 +147,14 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
     private var lastY = 0f
     private var lastX = 0f
     private var scrolling = false
-    private var longFired = false
+    /** Lange gedrückt, noch nicht bewegt: loslassen = Rechtsklick, bewegen = markieren. */
+    private var armed = false
+    /** Linke Taste gedrückt, der Finger zieht (Text markieren, Dinge verschieben). */
+    private var dragging = false
     private val longRunnable = Runnable {
         if (!scrolling) {
-            longFired = true
-            click(art.faeartz.kittylauncher.wayland.LinuxWindowActivity.BTN_RIGHT)
+            armed = true
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
         }
     }
 
@@ -145,11 +171,21 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = e.x; downY = e.y; lastX = e.x; lastY = e.y
-                scrolling = false; longFired = false
+                scrolling = false; armed = false; dragging = false
                 motion(e.x, e.y)
                 postDelayed(longRunnable, longPress)
             }
             MotionEvent.ACTION_MOVE -> {
+                if (armed && !dragging && hypot(e.x - downX, e.y - downY) > slop) {
+                    // Am Startpunkt drücken, dann mit dem Finger mitziehen
+                    dragging = true
+                    Native.waylandButton(windowId, LinuxWindowActivity.BTN_LEFT, true)
+                }
+                if (dragging) {
+                    motion(e.x, e.y)
+                    return true
+                }
+                if (armed) return true
                 if (!scrolling && hypot(e.x - downX, e.y - downY) > slop) {
                     scrolling = true
                     removeCallbacks(longRunnable)
@@ -163,12 +199,21 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
             }
             MotionEvent.ACTION_UP -> {
                 removeCallbacks(longRunnable)
-                if (!scrolling && !longFired) {
-                    performClick()
-                    click(LinuxWindowActivity.BTN_LEFT)
+                when {
+                    dragging -> Native.waylandButton(windowId, LinuxWindowActivity.BTN_LEFT, false)
+                    armed -> click(LinuxWindowActivity.BTN_RIGHT)
+                    !scrolling -> {
+                        performClick()
+                        click(LinuxWindowActivity.BTN_LEFT)
+                    }
                 }
+                armed = false; dragging = false
             }
-            MotionEvent.ACTION_CANCEL -> removeCallbacks(longRunnable)
+            MotionEvent.ACTION_CANCEL -> {
+                removeCallbacks(longRunnable)
+                if (dragging) Native.waylandButton(windowId, LinuxWindowActivity.BTN_LEFT, false)
+                armed = false; dragging = false
+            }
         }
         return true
     }

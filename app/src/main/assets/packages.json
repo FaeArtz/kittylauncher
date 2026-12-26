@@ -183,6 +183,11 @@
      "mb": 571
     },
     {
+     "name": "dolphin",
+     "description": "Dateimanager von KDE; groß wegen Qt/KDE",
+     "mb": 1490
+    },
+    {
      "name": "firefox",
      "description": "Browser",
      "mb": 1198

@@ -106,8 +106,11 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
 6. ~~Setup mit Paketauswahl~~ (gebaut, Gerätetest offen): erst root oder eigener Benutzer mit sudo
    ohne Passwort, mit Passwort oder ohne sudo, dann Pakete zum Anhaken (nichts vorausgewählt, Größen
    aus `scripts/package-sizes.py`). Später änderbar unter Einstellungen → linux-pakete.
-   Aus Ashleys Test (26.12.) noch offen: Compositor (Emoji über die Tastatur, Popups am Bildschirmrand,
-   Zwischenablage, Text markieren statt nur scrollen), Startzeit und Hänger im Debug-Build, Autoupdate
+   Aus Ashleys Test (26.12.) noch offen: Startzeit und Hänger im Debug-Build, Autoupdate.
+   Compositor seit 26.12.: Emoji (text-input-v3, Tastatur nicht mehr im Passwortmodus), Popups passen
+   aufs Display und gehen beim Tippen daneben zu, Zwischenablage in beide Richtungen, lange drücken
+   und ziehen markiert (lange drücken und loslassen bleibt Rechtsklick). Gesperrte /proc-Dateien
+   (stat, uptime, loadavg …) bekommen Ersatz wie bei proot-distro, damit btop & Co. starten.
 7. ~~Termux als zusätzliches, wählbares Backend neben Arch~~ (Wunsch von Ashley; gebaut, im Emulator gegen eine
    Termux-Attrappe geprüft; mit echtem Termux auf dem Gerät noch offen, Termux 0.118.3 startet im Android-17-Emulator nicht)
 

@@ -1,6 +1,8 @@
 //! Compositor ohne Bildschirm, zum Ausprobieren echter Clients auf dem Host:
 //! cargo run --example headless -- <socket> <sekunden> <ausgabe-ordner>
 //! Jedes Fenster bekommt einen 1080×1200-Puffer (Skalierung 2); am Ende landet er als PNG im Ordner.
+//! KITTY_TEXT: was nach einer Sekunde getippt wird; KITTY_CLIP: Text, der als Android-Zwischenablage
+//! angeboten wird. Was Clients kopieren, steht als "zwischenablage: …" in der Ausgabe.
 
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -23,6 +25,9 @@ impl Host for Opened {
     }
     fn window_closed(&self, id: u32) {
         println!("geschlossen {id}");
+    }
+    fn clipboard_changed(&self, text: &str) {
+        println!("zwischenablage: {text:?}");
     }
 }
 
@@ -62,9 +67,14 @@ fn main() {
     )
     .expect("Start");
     println!("bereit: {socket}");
+    if let Ok(clip) = std::env::var("KITTY_CLIP") {
+        comp.send(Command::Clipboard(clip));
+    }
+    let to_type = std::env::var("KITTY_TEXT").unwrap_or_else(|_| "echo grüße @ kitty\n".into());
     let mut buffers = Vec::new();
     let end = Instant::now() + Duration::from_secs(secs.parse().unwrap_or(5));
     let mut typed = false;
+    let mut first_window: Option<Instant> = None;
     while Instant::now() < end {
         for (id, _) in opened.0.lock().unwrap().drain(..) {
             let px = Arc::new(Mutex::new(Vec::new()));
@@ -78,14 +88,13 @@ fn main() {
             buffers.push((id, px));
         }
         // Nach einer Sekunde etwas tippen, mit Umlaut und AltGr, wie die Bildschirmtastatur
-        if !typed
-            && !buffers.is_empty()
-            && end - Instant::now() < Duration::from_secs(secs.parse::<u64>().unwrap_or(5) - 1)
-        {
+        if first_window.is_none() && !buffers.is_empty() {
+            first_window = Some(Instant::now());
+        }
+        // Eine Sekunde nach dem ersten Fenster: dann hat der Client seine Eingabe eingerichtet
+        if !typed && first_window.is_some_and(|t| t.elapsed() > Duration::from_secs(1)) {
             typed = true;
-            comp.send(Command::Text {
-                text: "echo grüße @ kitty\n".into(),
-            });
+            comp.send(Command::Text { text: to_type.clone() });
         }
         std::thread::sleep(Duration::from_millis(20));
     }

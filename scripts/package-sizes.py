@@ -53,6 +53,7 @@ GROUPS = [
     ("desktop", "desktop-apps", "fenster-apps über den compositor", [
         ("mousepad", "Texteditor"),
         ("thunar", "Dateimanager"),
+        ("dolphin", "Dateimanager von KDE; groß wegen Qt/KDE"),
         ("firefox", "Browser"),
     ]),
 ]

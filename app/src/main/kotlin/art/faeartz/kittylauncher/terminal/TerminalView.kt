@@ -225,31 +225,54 @@ class TerminalView(context: Context, private val fontSizeSp: Float = 13f) : View
 
     override fun onCheckIsTextEditor() = true
 
+    /** Entwurf der Tastatur, der im Terminal schon getippt ist (siehe wayland/Composing). */
+    private var composing = ""
+
+    private fun typeText(text: String) {
+        text.split('\n').forEachIndexed { i, part ->
+            if (i > 0) sendKey(Key.Enter)
+            if (part.isNotEmpty()) sendText(part)
+        }
+    }
+
+    private fun applyComposing(new: String) {
+        val step = art.faeartz.kittylauncher.wayland.Composing.diff(composing, new)
+        repeat(step.backspaces) { sendKey(Key.Backspace) }
+        if (step.insert.isNotEmpty()) typeText(step.insert)
+        composing = new
+    }
+
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
-        // Sichtbares Passwort = keine Autokorrektur, kein Komponieren; sonst kommen Wörter erst nach Leertaste an.
-        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD or
-            InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        // Kein Passwortfeld: sonst sperren Tastaturen (z. B. Samsung) die Emoji. Ohne Vorschläge; falls die
+        // Tastatur trotzdem komponiert, geht nur der Unterschied raus.
+        outAttrs.inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NONE
+        composing = ""
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
-                text.toString().split('\n').forEachIndexed { i, part ->
-                    if (i > 0) sendKey(Key.Enter)
-                    if (part.isNotEmpty()) sendText(part)
-                }
+                applyComposing(text.toString())
+                composing = ""
                 return true
             }
 
             override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
-                // Manche Tastaturen komponieren trotzdem: sofort durchreichen
-                return commitText(text, newCursorPosition)
+                applyComposing(text.toString())
+                return true
+            }
+
+            override fun finishComposingText(): Boolean {
+                composing = ""
+                return true
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                composing = ""
                 repeat(max(1, beforeLength)) { sendKey(Key.Backspace) }
                 return true
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
+                composing = ""
                 if (event.action == KeyEvent.ACTION_DOWN) onKeyDown(event.keyCode, event)
                 return true
             }

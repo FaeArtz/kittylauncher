@@ -22,10 +22,11 @@ use smithay::wayland::compositor::{
 };
 use smithay::wayland::output::{OutputHandler, OutputManagerState};
 use smithay::wayland::seat::WaylandFocus;
-use smithay::wayland::selection::SelectionHandler;
 use smithay::wayland::selection::data_device::{
-    ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler, set_data_device_focus,
+    ClientDndGrabHandler, DataDeviceHandler, DataDeviceState, ServerDndGrabHandler, request_data_device_client_selection,
+    set_data_device_focus,
 };
+use smithay::wayland::selection::{SelectionHandler, SelectionSource, SelectionTarget};
 use smithay::wayland::shell::xdg::decoration::{XdgDecorationHandler, XdgDecorationState};
 use smithay::wayland::shell::xdg::{
     PopupSurface, PositionerState, ToplevelSurface, XdgShellHandler, XdgShellState, XdgToplevelSurfaceData,
@@ -66,7 +67,7 @@ pub struct State {
     pub dh: DisplayHandle,
     pub signal: LoopSignal,
     pub start: Instant,
-    pub host: Box<dyn Host>,
+    pub host: std::sync::Arc<dyn Host>,
 
     pub compositor_state: CompositorState,
     pub xdg_shell_state: XdgShellState,
@@ -92,7 +93,19 @@ pub struct State {
     pub charmap: Option<CharMap>,
     pub layout: String,
     pub xkb_include: std::path::PathBuf,
+    pub text_inputs: crate::text_input::TextInputs,
+    /// Zum Popup-Schließen geschluckter Klick: das zugehörige Loslassen auch schlucken.
+    swallow_release: bool,
+    /// Zuletzt von Android bekommener bzw. an Android gemeldeter Text: kein Hin und Her.
+    last_clip: String,
+    /// Eine App hat Text kopiert, noch abzuholen (Format).
+    clip_mime: Option<String>,
 }
+
+/// Textformate, die Linux-Apps für Text anbieten bzw. annehmen, das liebste zuerst.
+const TEXT_MIMES: [&str; 5] = ["text/plain;charset=utf-8", "UTF8_STRING", "text/plain", "TEXT", "STRING"];
+/// Mehr nimmt Androids Zwischenablage ohnehin nicht gern.
+const CLIP_MAX: usize = 1 << 20;
 
 #[derive(Default)]
 pub struct ClientState {
@@ -122,7 +135,7 @@ impl State {
     pub fn new(
         dh: DisplayHandle,
         signal: LoopSignal,
-        host: Box<dyn Host>,
+        host: std::sync::Arc<dyn Host>,
         scale: i32,
         default_px: (i32, i32),
         layout: String,
@@ -136,6 +149,7 @@ impl State {
         let data_device_state = DataDeviceState::new::<State>(&dh);
         let decoration_state = XdgDecorationState::new::<State>(&dh);
         let viewporter_state = ViewporterState::new::<State>(&dh);
+        crate::text_input::TextInputs::global(&dh);
 
         let mut seat: Seat<State> = seat_state.new_wl_seat(&dh, "kitty");
         seat.add_keyboard(xkb_config(&layout), 400, 30)
@@ -183,6 +197,10 @@ impl State {
             charmap,
             layout,
             xkb_include,
+            text_inputs: Default::default(),
+            swallow_release: false,
+            last_clip: String::new(),
+            clip_mime: None,
         })
     }
 
@@ -277,10 +295,18 @@ impl State {
         );
     }
 
-    /// Text von der Bildschirmtastatur: jedes Zeichen als Tastendruck im aktuellen Layout.
-    /// Gibt zurück, was sich nicht tippen ließ (z. B. Emoji).
+    /// Text von der Bildschirmtastatur: jedes Zeichen als Tastendruck im aktuellen Layout; was es dort
+    /// nicht gibt (Emoji, andere Schriften), geht per text-input-v3 an die App.
+    /// Gibt zurück, was nicht ankam (App ohne text-input).
     pub fn text(&mut self, text: &str) -> String {
         let mut missing = String::new();
+        let mut run = String::new();
+        let flush = |state: &mut State, run: &mut String, missing: &mut String| {
+            if !run.is_empty() && !state.text_inputs.commit_string(run) {
+                missing.push_str(run);
+            }
+            run.clear();
+        };
         for c in text.chars() {
             let press = match c {
                 '\n' | '\r' => Some(crate::keymap::Press {
@@ -296,9 +322,10 @@ impl State {
                 _ => self.charmap.as_ref().and_then(|m| m.get(c)),
             };
             let Some(p) = press else {
-                missing.push(c);
+                run.push(c);
                 continue;
             };
+            flush(self, &mut run, &mut missing);
             if p.shift {
                 self.key(KEY_LEFTSHIFT, true);
             }
@@ -314,6 +341,7 @@ impl State {
                 self.key(KEY_LEFTSHIFT, false);
             }
         }
+        flush(self, &mut run, &mut missing);
         missing
     }
 
@@ -348,6 +376,15 @@ impl State {
     }
 
     pub fn pointer_button(&mut self, id: u32, button: u32, pressed: bool) {
+        // Offene Menüs schließen, wenn daneben getippt wird (sonst bleiben sie stehen: wir haben keinen Grab).
+        // Dieser Klick gehört dem Schließen, die App bekommt ihn nicht.
+        if !pressed && std::mem::take(&mut self.swallow_release) {
+            return;
+        }
+        if pressed && self.dismiss_popups_outside(id) {
+            self.swallow_release = true;
+            return;
+        }
         if pressed
             && self
                 .seat
@@ -379,6 +416,59 @@ impl State {
             },
         );
         pointer.frame(self);
+    }
+
+    /// Schließt die Popups von Fenster `id`, wenn der Zeiger nicht auf einem davon liegt. `true`: es gab welche.
+    fn dismiss_popups_outside(&mut self, id: u32) -> bool {
+        let Some(root) = self.wins.iter().find(|w| w.id == id).and_then(|w| w.window.wl_surface()) else {
+            return false;
+        };
+        let popups: Vec<PopupKind> = PopupManager::popups_for_surface(&root).map(|(p, _)| p).collect();
+        if popups.is_empty() {
+            return false;
+        }
+        let under = self.seat.get_pointer().and_then(|p| p.current_focus());
+        let on_popup = under.is_some_and(|s| {
+            let mut top = s.clone();
+            while let Some(parent) = get_parent(&top) {
+                top = parent;
+            }
+            popups.iter().any(|p| *p.wl_surface() == top)
+        });
+        if on_popup {
+            return false;
+        }
+        // Innerste zuerst, wie es das Protokoll für verschachtelte Menüs will
+        for p in popups.iter().rev() {
+            if let PopupKind::Xdg(x) = p {
+                x.send_popup_done();
+            }
+        }
+        true
+    }
+
+    /// Popup so verschieben/spiegeln, dass es ins Fenster passt (das ist bei uns der ganze Bildschirm).
+    fn unconstrain_popup(&self, popup: &PopupSurface) {
+        let kind = PopupKind::Xdg(popup.clone());
+        let Ok(root) = find_popup_root_surface(&kind) else { return };
+        let Some(i) = self.win_index_for_root(&root) else { return };
+        let w = &self.wins[i];
+        // Ziel relativ zur Fenstergeometrie des Elternteils, so wie die Positioner-Angaben
+        let mut target = smithay::utils::Rectangle::from_size(self.logical_size(w.px));
+        target.loc -= smithay::desktop::get_popup_toplevel_coords(&kind);
+        popup.with_pending_state(|s| s.geometry = s.positioner.get_unconstrained_geometry(target));
+    }
+
+    // ---- Zwischenablage ----
+
+    /// Text aus Android anbieten. Gleicher Text wie zuletzt: nichts tun (kein Echo der eigenen Meldung).
+    pub fn offer_clipboard(&mut self, text: String) {
+        if text.is_empty() || text == self.last_clip {
+            return;
+        }
+        self.last_clip = text.clone();
+        let mimes = TEXT_MIMES.iter().map(|m| m.to_string()).collect();
+        smithay::wayland::selection::data_device::set_data_device_selection(&self.dh, &self.seat, mimes, text);
     }
 
     /// `dx`/`dy` in logischen Pixeln, wie ein Touchpad.
@@ -590,7 +680,11 @@ impl XdgShellHandler for State {
     }
 
     fn new_popup(&mut self, surface: PopupSurface, positioner: PositionerState) {
-        surface.with_pending_state(|s| s.geometry = positioner.get_geometry());
+        surface.with_pending_state(|s| {
+            s.geometry = positioner.get_geometry();
+            s.positioner = positioner;
+        });
+        self.unconstrain_popup(&surface);
         let _ = self.popups.track_popup(PopupKind::Xdg(surface));
     }
 
@@ -599,6 +693,7 @@ impl XdgShellHandler for State {
             s.geometry = positioner.get_geometry();
             s.positioner = positioner;
         });
+        self.unconstrain_popup(&surface);
         surface.send_repositioned(token);
     }
 
@@ -695,11 +790,63 @@ impl SeatHandler for State {
     fn focus_changed(&mut self, seat: &Seat<Self>, focused: Option<&WlSurface>) {
         let client = focused.and_then(|s| self.dh.get_client(s.id()).ok());
         set_data_device_focus(&self.dh, seat, client);
+        self.text_inputs.set_focus(focused);
     }
 }
 
 impl SelectionHandler for State {
-    type SelectionUserData = ();
+    /// Der Text, den wir selbst (aus Android) anbieten.
+    type SelectionUserData = String;
+
+    /// Linux-App hat kopiert. Smithay ruft das, bevor es die Auswahl speichert; abgeholt wird darum
+    /// erst im nächsten Takt ([State::fetch_clipboard]).
+    fn new_selection(&mut self, ty: SelectionTarget, source: Option<SelectionSource>, _seat: Seat<Self>) {
+        if ty != SelectionTarget::Clipboard {
+            return;
+        }
+        let Some(source) = source else { return };
+        let offered = source.mime_types();
+        self.clip_mime = TEXT_MIMES.iter().find(|m| offered.iter().any(|o| o == *m)).map(|m| m.to_string());
+    }
+
+    /// Linux-App fügt ein, was wir anbieten: in die Pipe schreiben (eigener Thread, die Pipe kann voll sein).
+    fn send_selection(
+        &mut self,
+        _ty: SelectionTarget,
+        _mime_type: String,
+        fd: std::os::fd::OwnedFd,
+        _seat: Seat<Self>,
+        user_data: &String,
+    ) {
+        let text = user_data.clone();
+        std::thread::spawn(move || {
+            use std::io::Write;
+            let _ = std::fs::File::from(fd).write_all(text.as_bytes());
+        });
+    }
+}
+
+impl State {
+    /// Text der Linux-App abholen und an Android melden. Lesen im eigenen Thread: die App schreibt erst,
+    /// wenn die Ereignisschleife ihr die Anfrage geschickt hat.
+    pub fn fetch_clipboard(&mut self) {
+        let Some(mime) = self.clip_mime.take() else { return };
+        let Ok((reader, writer)) = std::io::pipe() else { return };
+        if request_data_device_client_selection(&self.seat, mime, writer.into()).is_err() {
+            return;
+        }
+        let host = self.host.clone();
+        std::thread::spawn(move || {
+            use std::io::Read;
+            let mut buf = Vec::new();
+            if reader.take(CLIP_MAX as u64).read_to_end(&mut buf).is_ok()
+                && let Ok(text) = String::from_utf8(buf)
+                && !text.is_empty()
+            {
+                host.clipboard_changed(&text);
+            }
+        });
+    }
 }
 
 impl DataDeviceHandler for State {

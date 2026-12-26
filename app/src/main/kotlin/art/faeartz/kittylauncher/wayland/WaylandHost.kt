@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
+import art.faeartz.kittylauncher.Native
 import art.faeartz.kittylauncher.R
 import java.lang.ref.WeakReference
 
@@ -49,6 +50,32 @@ class WaylandHost(private val context: Context) {
             activities.remove(id)?.get()?.finishAndRemoveTask()
             context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFY_BASE + id)
         }
+    }
+
+    /** Zuletzt mit Linux ausgetauschter Text: nicht wieder zurückschicken. */
+    @Volatile var lastClip: String? = null
+
+    /** Eine Linux-App hat kopiert: in die Android-Zwischenablage (schreiben darf die App auch im Hintergrund). */
+    @Suppress("unused") fun clipboardChanged(@Suppress("UNUSED_PARAMETER") id: Int, text: String) {
+        main.post {
+            if (text == lastClip) return@post
+            lastClip = text
+            val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return@post
+            cm.setPrimaryClip(android.content.ClipData.newPlainText("linux", text))
+        }
+    }
+
+    /**
+     * Android-Zwischenablage an Linux geben. Lesen darf Android nur der App im Vordergrund mit Fokus,
+     * darum ruft das ein Linux-Fenster, sobald es den Fokus hat und wenn sich die Ablage dann ändert.
+     */
+    fun pushClipboard() {
+        val cm = context.getSystemService(android.content.ClipboardManager::class.java) ?: return
+        val text = runCatching { cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString() }
+            .getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        if (text == lastClip) return
+        lastClip = text
+        Native.waylandClipboard(text)
     }
 
     // ---- Android-Seite ----

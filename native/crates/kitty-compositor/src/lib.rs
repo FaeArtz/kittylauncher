@@ -4,6 +4,7 @@
 pub mod blit;
 pub mod keymap;
 mod state;
+mod text_input;
 
 use std::io;
 use std::os::unix::net::UnixListener;
@@ -20,10 +21,13 @@ use smithay::reexports::wayland_server::Display;
 use state::{ClientState, State};
 
 /// Was der Compositor an Android meldet (aus dem Compositor-Thread).
-pub trait Host: Send + 'static {
+/// `Sync`, weil die Zwischenablage in einem eigenen Thread gelesen und dann gemeldet wird.
+pub trait Host: Send + Sync + 'static {
     fn window_opened(&self, id: u32, title: &str, app_id: &str);
     fn window_changed(&self, id: u32, title: &str, app_id: &str);
     fn window_closed(&self, id: u32);
+    /// Eine Linux-App hat Text kopiert.
+    fn clipboard_changed(&self, _text: &str) {}
 }
 
 /// Ein Android-Fenster, in das gezeichnet wird. `present` sperrt den Puffer, ruft `draw` und zeigt ihn an;
@@ -79,6 +83,8 @@ pub enum Command {
     },
     SetScale(i32),
     SetLayout(String),
+    /// Android-Zwischenablage hat neuen Text: Linux-Apps bekommen ihn beim Einfügen.
+    Clipboard(String),
     Stop,
 }
 
@@ -163,7 +169,7 @@ fn run(
     let mut state = State::new(
         display.handle(),
         event_loop.get_signal(),
-        host,
+        Arc::from(host),
         config.scale.clamp(1, 4),
         config.screen,
         config.layout,
@@ -215,6 +221,7 @@ fn run(
     handle
         .insert_source(Timer::from_duration(Duration::from_millis(16)), |_, _, state| {
             state.announce();
+            state.fetch_clipboard();
             state.tick();
             let visible = state.wins.iter().any(|w| w.target.is_some());
             TimeoutAction::ToDuration(Duration::from_millis(if visible { 16 } else { 250 }))
@@ -260,6 +267,7 @@ fn apply(state: &mut State, cmd: Command) {
         Command::Scroll { dx, dy } => state.pointer_scroll(dx, dy),
         Command::SetScale(s) => state.set_scale(s),
         Command::SetLayout(l) => state.set_layout(l),
+        Command::Clipboard(text) => state.offer_clipboard(text),
         Command::Stop => state.signal.stop(),
     }
 }

@@ -71,6 +71,19 @@ impl Host for JavaHost {
     fn window_closed(&self, id: u32) {
         self.call("windowClosed", "(I)V", |_| Vec::new(), id);
     }
+    fn clipboard_changed(&self, text: &str) {
+        // id 0: gehört zu keinem Fenster
+        self.call(
+            "clipboardChanged",
+            "(ILjava/lang/String;)V",
+            |e| {
+                let mut v = strs(e, text, "");
+                v.truncate(1);
+                v
+            },
+            0,
+        );
+    }
 }
 
 #[cfg(target_os = "android")]
@@ -229,6 +242,17 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_waylandLayout<'l>(
 ) {
     if let Ok(l) = env.get_string(&layout) {
         send(Command::SetLayout(l.into()));
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_waylandClipboard<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    text: JString<'l>,
+) {
+    if let Ok(t) = env.get_string(&text) {
+        send(Command::Clipboard(t.into()));
     }
 }
 

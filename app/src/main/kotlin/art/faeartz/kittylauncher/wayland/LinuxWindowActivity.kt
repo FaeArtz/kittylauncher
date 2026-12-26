@@ -110,9 +110,18 @@ class LinuxWindowActivity : ComponentActivity(), SurfaceHolder.Callback {
         input.requestFocus()
     }
 
+    private val clipListener = android.content.ClipboardManager.OnPrimaryClipChangedListener { app.wayland.pushClipboard() }
+
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
-        if (hasFocus) Native.waylandFocus(id)
+        val cm = getSystemService(android.content.ClipboardManager::class.java)
+        if (hasFocus) {
+            Native.waylandFocus(id)
+            app.wayland.pushClipboard()
+            cm?.addPrimaryClipChangedListener(clipListener)
+        } else {
+            cm?.removePrimaryClipChangedListener(clipListener)
+        }
     }
 
     override fun onDestroy() {

@@ -19,6 +19,18 @@ class Proot(
     val tmpDir = File(filesDir, "tmp")
     /** Leeres /sys-Gerüst: Android verbietet Apps fast ganz /sys, Tools wie btop wollen es durchlaufen. */
     val sysDir = File(filesDir, "sys")
+    /** Ersatz für /proc-Einträge, die Android sperrt ([FakeProc]). */
+    val procDir = File(filesDir, "proc")
+
+    /** Seit Gerätestart; in Unit-Tests (ohne android.os) ein beliebiger Zähler. */
+    private fun uptimeSec(): Double = runCatching { android.os.SystemClock.elapsedRealtime() / 1000.0 }
+        .getOrElse { System.nanoTime() / 1e9 }
+
+    /** Einmal pro Prozess geprüft: welche /proc-Dateien gesperrt sind, die bekommen den Ersatz. */
+    private val procBinds: List<String> by lazy {
+        FakeProc.files(1, 0.0, "").keys.filter { !FakeProc.readable("/proc/$it") }
+            .flatMap { listOf("-b", "${File(procDir, it).path}:/proc/$it") }
+    }
     /** Ziel der Hardlink-Ersatzdateien (--link2symlink, Patch 0004), im Rootfs, geht mit ihm weg. */
     val linkStore = File(rootfs, "var/lib/proot/l2s")
     /** $XDG_RUNTIME_DIR im Gast; hier liegt der Wayland-Socket des Compositors. */
@@ -62,6 +74,13 @@ class Proot(
         tmpDir.mkdirs()
         for (sub in listOf("devices/system/cpu", "class", "block", "bus", "dev", "fs", "kernel")) File(sysDir, sub).mkdirs()
         runtimeDir.mkdirs()
+        // Ersatz für gesperrte /proc-Dateien; uptime bei jedem Start neu, damit sie nicht ewig gleich bleibt
+        for ((name, text) in FakeProc.files(Runtime.getRuntime().availableProcessors(),
+            uptimeSec(), System.getProperty("os.version") ?: "6.1")) {
+            val f = File(procDir, name)
+            f.parentFile?.mkdirs()
+            if (!f.isFile || f.readText() != text) f.writeText(text)
+        }
         if (rootfs.isDirectory) {
             linkStore.mkdirs()
             // Mountpunkt, damit / ihn listet und proot nicht ins Rootfs schreibt
@@ -89,6 +108,7 @@ class Proot(
                 "-r", rootfs.path,
                 "-b", "/dev",
                 "-b", "/proc",
+            ) + procBinds + listOf(
                 "-b", "${sysDir.path}:/sys",
                 "-b", "/sys/devices/system/cpu",
                 "-b", "${tmpDir.path}:/tmp",
