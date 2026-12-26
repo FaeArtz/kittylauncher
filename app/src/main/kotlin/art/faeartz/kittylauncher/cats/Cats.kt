@@ -196,6 +196,8 @@ class CatReceiver : BroadcastReceiver() {
             else -> {
                 // Vielleicht hat das andere Handy schon gefüttert: erst abgleichen, dann erinnern
                 val pending = goAsync()
+                // Ein Neustart räumt alle Benachrichtigungen weg: was noch ansteht, neu zeigen
+                if (intent.action == Intent.ACTION_BOOT_COMPLETED) cats.edit { it.copy(notified = emptyMap()) }
                 cats.share.scope.launch {
                     try { withTimeoutOrNull(8_000) { cats.share.sync() } } finally { runCatching { cats.sync() }; pending.finish() }
                 }

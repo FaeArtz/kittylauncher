@@ -212,7 +212,7 @@ class CatsActivity : ComponentActivity() {
             OutlineButton("fed") { cats.log(Care.FOOD, listOf(cat.id)) }
             OutlineButton("medication", Palette.cyan) { cats.log(Care.MEDS, listOf(cat.id)) }
             OutlineButton("weigh", Palette.lilac) { weighing = true }
-            OutlineButton("vet", Palette.lilac) { cats.log(Care.VET, listOf(cat.id)) }
+            OutlineButton("was at the vet", Palette.lilac) { cats.log(Care.VET, listOf(cat.id)) }
             OutlineButton("look", Palette.lilac) { painting = true }
         }
 
