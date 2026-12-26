@@ -60,6 +60,15 @@ Compositor mit echten Clients auf dem PC, ohne Bildschirm (speichert Fenster als
 
 Gegen das echte Image: `KITTY_ALARM_TARBALL=<pfad>.tar.gz cargo test --release -- --ignored` (die `.sig` daneben).
 
+## Widget-Store
+
+Die Widgets kommen aus [kittylauncher-widgets](https://github.com/FaeArtz/kittylauncher-widgets) (`catalog.json` +
+`widgets/<id>/widget.owl`, nur https, jede Datei gegen ihre SHA-256 geprüft). Den Katalog baut dort
+`scripts/build-catalog.py` mit `owl-check` von hier:
+`cargo run -q --manifest-path native/Cargo.toml --example owl-check -p kitty-core -- <dateien>`.
+Solange das Repo privat ist, lesen Debug-Builds stattdessen aus `files/store-test/` der App
+(gleicher Aufbau, z. B. per `adb push` und `run-as … cp -r`).
+
 ## Danksagung
 
 Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
