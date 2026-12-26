@@ -86,7 +86,7 @@ fun rememberNow(active: Boolean = true, key: Any? = null): Long {
  * Eintrag steht dort kurz "rückgängig". Lange drücken neben den Katzen öffnet das Kachel-Menü.
  */
 @Composable
-fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
+fun CatsTile(app: KittyApp, visible: Boolean, onHold: ((() -> Unit)?) -> Unit) {
     val context = LocalContext.current
     val haptic = LocalHapticFeedback.current
     val cats = app.cats
@@ -95,7 +95,7 @@ fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
     val zone = ZoneId.systemDefault()
     var undo by remember { mutableStateOf<Pair<String, List<String>>?>(null) }
     LaunchedEffect(undo) { if (undo != null) { delay(8_000); undo = null } }
-    val menu by rememberUpdatedState(onMenu)
+    val hold by rememberUpdatedState(onHold)
 
     fun log(kind: Care, ids: List<String?>, who: String) {
         // Doppelt getippt ist nicht doppelt gefüttert
@@ -107,7 +107,7 @@ fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
     Column(
         Modifier.fillMaxSize().frame()
             .pointerInput(Unit) {
-                detectTapGestures(onLongPress = { menu() }, onTap = { context.startActivity(CatsActivity.intent(context, null)) })
+                detectTapGestures(onLongPress = { hold(null) }, onTap = { context.startActivity(CatsActivity.intent(context, null)) })
             }
             .padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
@@ -148,8 +148,7 @@ fun CatsTile(app: KittyApp, visible: Boolean, onMenu: () -> Unit) {
                                 .semantics { contentDescription = "${c.name}, ${pose.label}, $line. Tap: fed" }
                                 .pointerInput(c.id) {
                                     detectTapGestures(onTap = { feed() }, onLongPress = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        context.startActivity(CatsActivity.intent(context, c.id))
+                                        hold { context.startActivity(CatsActivity.intent(context, c.id)) }
                                     })
                                 },
                             horizontalAlignment = Alignment.CenterHorizontally,

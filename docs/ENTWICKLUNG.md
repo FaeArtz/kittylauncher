@@ -22,6 +22,10 @@ matching app. Sentences and questions (`?`) go to an agent (Claude Code, opencod
 installed in Arch through npm the first time and runs in its own terminal task).
 Icons can be turned off in the settings (plain text list).
 
+Widgets: hold a tile and drag it, the screen edge turns the page, tiles in the way move aside (`owl/TileDrag.kt`,
+`owl/Arrange.kt`). Holding it still opens its menu, or runs the widget's own `onLongPress` when you let go. A removed tile
+can be brought back for 8 seconds, its saved values are deleted after that.
+
 The terminal comes with two helpers from kittylauncher:
 `kitty-mirrors` measures the Arch ARM mirrors and writes down the fastest ones that are up to date (runs
 during setup, and once after updating an old installation). `kitty-aur yay`, `kitty-aur paru`

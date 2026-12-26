@@ -66,6 +66,9 @@ class WidgetStore(context: Context) {
         lastSaved.remove(instance)
     }
 
+    /** Werte von Kacheln löschen, die es nicht mehr gibt. */
+    fun forgetOthers(placed: Set<String>) = orphans(prefs.all.keys, placed).forEach(::forget)
+
     private fun key(): SecretKey {
         val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (ks.getKey(KEY, null) as? SecretKey)?.let { return it }
@@ -95,5 +98,8 @@ class WidgetStore(context: Context) {
 
     companion object {
         private const val KEY = "kittylauncher-widget-secrets"
+
+        fun orphans(keys: Set<String>, placed: Set<String>): Set<String> =
+            keys.filter { it.startsWith("values:") || it.startsWith("secret:") }.map { it.substringAfter(':') }.toSet() - placed
     }
 }

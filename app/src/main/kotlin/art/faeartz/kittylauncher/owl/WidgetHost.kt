@@ -174,7 +174,14 @@ class WidgetHost(
         }
     }
 
-    fun start() {
+    private var shownBy: Any? = null
+
+    /** [by] ist die Kachel, die ihn zeigt: beim Umzug auf eine andere Seite startet die neue oft, bevor die alte weg ist. */
+    fun start(by: Any) { shownBy = by; start() }
+
+    fun stop(by: Any) { if (shownBy === by) stop() }
+
+    private fun start() {
         if (job?.isActive == true) return
         job = scope.launch {
             if (!load()) return@launch
@@ -189,7 +196,7 @@ class WidgetHost(
         }
     }
 
-    fun stop() {
+    private fun stop() {
         job?.cancel()
         job = null
     }

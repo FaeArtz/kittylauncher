@@ -13,6 +13,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -35,12 +37,12 @@ fun gridRows(widthDp: Float, heightDp: Float): Int = (heightDp / (widthDp / GRID
 
 /** Eine Widget-Seite; [visible] startet die Widgets darauf, unsichtbare ruhen. */
 @Composable
-fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
+fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd: () -> Unit) {
     val widgets = app.widgets
     val placements by widgets.placements.collectAsState()
     val generation by widgets.generation.collectAsState()
     val mine = placements.filter { it.page == page }
-    var menuFor by remember { mutableStateOf<Placement?>(null) }
+    DisposableEffect(drag, page) { onDispose { drag.grids.remove(page) } }
     BoxWithConstraints(Modifier.fillMaxSize()) {
         // Querformat/aufgeklappt: die Zelle ist dann breit, die Seite flach. So klein, dass die belegten Reihen passen
         val usedRows = mine.maxOfOrNull { it.row + it.h } ?: 1
@@ -48,20 +50,22 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
         val scrolls = art.faeartz.kittylauncher.ui.Compact.now() && maxWidth < 500.dp && maxWidth / GRID_COLS * usedRows > maxHeight
         val cell = if (scrolls) maxWidth / GRID_COLS else minOf(maxWidth / GRID_COLS, maxHeight / usedRows)
         val rows = maxOf(usedRows, (maxHeight / cell).toInt())
+        val cellPx = with(LocalDensity.current) { cell.toPx() }
         val area = if (scrolls) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()
-        Box(area) { Box(if (scrolls) Modifier.fillMaxWidth().height(cell * usedRows) else Modifier.fillMaxSize()) { mine.forEach { p ->
+        Box(area) { Box((if (scrolls) Modifier.fillMaxWidth().height(cell * usedRows) else Modifier.fillMaxSize())
+            .onGloballyPositioned { drag.grids[page] = PageGrid(it, cellPx, rows) }) { mine.forEach { p ->
             key(p.instance) {
                 val native = p.widget == Cats.WIDGET
                 val host = remember(p.instance, generation) { if (native) null else widgets.host(p) }
                 Box(
-                    Modifier.offset(cell * p.col, cell * p.row).size(cell * p.w, cell * p.h).padding(4.dp),
+                    Modifier.offset(cell * p.col, cell * p.row).size(cell * p.w, cell * p.h).padding(4.dp).draggedTile(drag, p),
                 ) {
                     if (native) {
-                        CatsTile(app, visible) { menuFor = p }
+                        CatsTile(app, visible) { own -> drag.hold(p, own) }
                     } else if (host == null) {
-                        Missing(p) { menuFor = p }
+                        Missing(p) { drag.hold(p) }
                     } else {
-                        WidgetTile(app, host, p, cell, visible) { menuFor = p }
+                        WidgetTile(app, host, p, cell, visible) { own -> drag.hold(p, own) }
                     }
                 }
             }
@@ -76,9 +80,9 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
             Text("+", color = Palette.dim, fontFamily = Mono, fontSize = 18.sp,
                 modifier = Modifier.align(Alignment.BottomEnd).clickable(onClick = onAdd).padding(12.dp))
         }
-        menuFor?.let { p ->
-            TileMenu(app, p, onDismiss = { menuFor = null }, onRemove = { widgets.remove(p); menuFor = null }) { to ->
-                if (widgets.move(p, to, GRID_COLS, rows)) menuFor = to
+        drag.menu?.takeIf { it.page == page }?.let { p ->
+            TileMenu(app, p, onDismiss = { drag.menu = null }, onRemove = { widgets.remove(p); drag.menu = null }) { to ->
+                if (widgets.resize(to, GRID_COLS, rows)) drag.menu = to
             }
         }
     }
@@ -94,7 +98,7 @@ private fun Missing(p: Placement, onMenu: () -> Unit) {
 }
 
 @Composable
-private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, visible: Boolean, onMenu: () -> Unit) {
+private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, visible: Boolean, onHold: ((() -> Unit)?) -> Unit) {
     val tree by host.tree.collectAsState()
     val error by host.error.collectAsState()
     val renders = host.renders.collectAsState()
@@ -104,8 +108,9 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
     // host im Schlüssel: nach "aktualisieren" kommt ein neuer Host, der muss gestartet werden (Ashleys Fund)
     LaunchedEffect(host, cell, p.w, p.h) { host.setTile(p.w, p.h, cell.value * p.w, cell.value * p.h) }
     DisposableEffect(visible, host) {
-        if (visible) host.start()
-        onDispose { host.stop() }
+        val me = Any()
+        if (visible) host.start(me)
+        onDispose { host.stop(me) }
     }
     // Widgets, die `time` lesen, zeichnen ihre Canvases flüssig neu, solange die Seite zu sehen ist.
     // host im Schlüssel: sonst treibt die Schleife nach einem Update weiter den geschlossenen alten Host an
@@ -120,7 +125,7 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
     }
     // Die Kachel kann wandern (neue Placement): das Menü soll immer die aktuelle öffnen
     val shown = rememberUpdatedState(visible)
-    val currentMenu by rememberUpdatedState(onMenu)
+    val currentHold by rememberUpdatedState(onHold)
     val ctx = remember(host) {
         OwlContext(
             fire = { h, args -> host.fire(h, args) },
@@ -133,12 +138,13 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
             net = { host.allowed(RightKinds.NET) },
             seconds = { host.seconds.toFloat() },
             problem = { host.problem(it) },
-            menu = { currentMenu() },
+            menu = { currentHold(null) },
+            hold = { currentHold(it) },
         )
     }
     val title = remember(host) { app.widgets.catalog.source(p.widget)?.let { Catalog.title(it, "") } }
     Tile(title, Modifier.fillMaxSize()
-            .pointerInput(p.instance) { detectTapGestures(onLongPress = { onMenu() }) },
+            .pointerInput(p.instance) { detectTapGestures(onLongPress = { currentHold(null) }) },
     ) {
         tree?.let { OwlTree(OwlNode(it), ctx) }
         error?.let { e ->
@@ -154,7 +160,7 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemove: () -> Unit, onMove: (Placement) -> Unit) {
+private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemove: () -> Unit, onResize: (Placement) -> Unit) {
     var showRights by remember { mutableStateOf(false) }
     if (showRights) {
         RightsDialog(app, p.widget) { showRights = false }
@@ -167,23 +173,14 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
         ) {
             Text("widget ${p.w}×${p.h}", color = Palette.lilac, fontFamily = Mono, fontSize = 15.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("wider") { onMove(p.copy(w = p.w + 1)) }
-                OutlineButton("narrower") { onMove(p.copy(w = p.w - 1)) }
+                OutlineButton("wider") { onResize(p.copy(w = p.w + 1)) }
+                OutlineButton("narrower") { onResize(p.copy(w = p.w - 1)) }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("taller") { onMove(p.copy(h = p.h + 1)) }
-                OutlineButton("shorter") { onMove(p.copy(h = p.h - 1)) }
+                OutlineButton("taller") { onResize(p.copy(h = p.h + 1)) }
+                OutlineButton("shorter") { onResize(p.copy(h = p.h - 1)) }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("←") { onMove(p.copy(col = p.col - 1)) }
-                OutlineButton("↑") { onMove(p.copy(row = p.row - 1)) }
-                OutlineButton("↓") { onMove(p.copy(row = p.row + 1)) }
-                OutlineButton("→") { onMove(p.copy(col = p.col + 1)) }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("page ←") { onMove(p.copy(page = p.page - 1)) }
-                OutlineButton("page →") { onMove(p.copy(page = p.page + 1)) }
-            }
+            Text("to move it, hold it and drag. the screen edge turns the page.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (p.widget != Cats.WIDGET) OutlineButton("permissions") { showRights = true }
                 OutlineButton("remove", onClick = onRemove)

@@ -32,4 +32,9 @@ class PlacementTest {
         assertEquals("spin", Catalog.title("app \"spin\" { }", "a.owl"))
         assertEquals("datei", Catalog.title("kaputt", "datei.owl"))
     }
+
+    @Test fun verwaisteWerte() {
+        val keys = setOf("placements", "values:a", "secret:a", "values:b", "secret:c")
+        assertEquals(setOf("b", "c"), WidgetStore.orphans(keys, setOf("a")))
+    }
 }

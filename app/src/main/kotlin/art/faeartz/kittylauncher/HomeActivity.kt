@@ -327,24 +327,26 @@ class HomeActivity : KittyActivity() {
                     LaunchedEffect(pager) { pageFlips.collect { pager.animateScrollToPage((pager.targetPage + it).coerceIn(0, pager.pageCount - 1)) } }
                     val chips = prefs.look == Look.TERMINAL
                     if (chips) PageChips(pages, pager.currentPage, onPage = { scope.launch { pager.animateScrollToPage(it) } }, onSettings = settings) { sheet.go(true) }
-                    HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
+                    val drag = remember { art.faeartz.kittylauncher.owl.TileDrag(app.widgets) }
+                    LaunchedEffect(homePresses) { if (homePresses > 0) { drag.cancel(); drag.menu = null } }
+                    // Kacheln auf der ersten Seite: außer im schlichten Look immer angeboten, dort nur, wenn welche da sind
+                    val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
+                    art.faeartz.kittylauncher.owl.TileDragLayer(app, drag, pager, if (grid) 0 else 1, Modifier.weight(1f).fillMaxWidth()) { HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
                                 val seen = pager.currentPage == 0 && resumed && homeShown && addOnPage == null
-                                // Kacheln auf der ersten Seite: außer im schlichten Look immer angeboten, dort nur, wenn welche da sind
-                                val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
                                 if (!grid) Spacer(Modifier.weight(1f))
                                 HomeClock(compact, seen)
                                 if (grid) Box(Modifier.weight(1f).fillMaxWidth().padding(top = 8.dp).onSizeChanged {
                                     firstRows = art.faeartz.kittylauncher.owl.gridRows(it.width / density, it.height / density)
-                                }) { art.faeartz.kittylauncher.owl.WidgetPage(app, 0, visible = seen) { addOnPage = 0 } }
+                                }) { art.faeartz.kittylauncher.owl.WidgetPage(app, 0, visible = seen, drag) { addOnPage = 0 } }
                                 else Spacer(Modifier.weight(1f))
                                 Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, compact, ::open) { menuFor = it }
                             }
                         } else {
-                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed && homeShown && addOnPage == null) { addOnPage = page }
+                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed && homeShown && addOnPage == null, drag) { addOnPage = page }
                         }
-                    }
+                    } }
                     // Wenig Höhe: Punkte und Hinweis teilen sich eine Zeile, die auch antippbar ist
                     if (chips) Spacer(Modifier.height(8.dp))
                     else if (compact) Box(Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {

@@ -161,6 +161,8 @@ class OwlContext(
      * onLongPress: sonst schluckt das Tippen den langen Druck, und man kann die Kachel nie verschieben.
      */
     val menu: () -> Unit = {},
+    /** Langer Druck, den das Widget selbst nutzt: läuft beim Loslassen, wer weiterzieht, verschiebt die Kachel. */
+    val hold: (() -> Unit) -> Unit = { it() },
 )
 
 @Composable
@@ -236,7 +238,7 @@ private fun common(n: OwlNode, ctx: OwlContext, scope: NodeScope, defaultFill: B
         m = m.pointerInput(tap, long) {
             detectTapGestures(
                 onTap = tap?.let { h -> { o: Offset -> ctx.fire(h, tapArgs(o, density)) } },
-                onLongPress = long?.let { h -> { o: Offset -> ctx.fire(h, tapArgs(o, density)) } } ?: { _ -> ctx.menu() },
+                onLongPress = long?.let { h -> { o: Offset -> ctx.hold { ctx.fire(h, tapArgs(o, density)) } } } ?: { _ -> ctx.menu() },
             )
         }
     }

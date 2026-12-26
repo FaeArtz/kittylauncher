@@ -22,8 +22,13 @@ class Widgets(private val app: KittyApp) {
             app.cats
             store.placements = store.placements.map { if (it.widget == Cats.OLD_WIDGET) it.copy(widget = Cats.WIDGET) else it }
         }
+        // Launcher beendet, während eine Kachel noch zurückzuholen war: ihre Werte liegen sonst für immer herum
+        store.forgetOthers(store.placements.map { it.instance }.toSet())
     }
     private val _placements = MutableStateFlow(store.placements)
+    private val _removed = MutableStateFlow<Placement?>(null)
+    /** Zuletzt entfernte Kachel, solange man sie zurückholen kann; bis dahin bleiben ihre Werte gespeichert. */
+    val removed: StateFlow<Placement?> = _removed
     val placements: StateFlow<List<Placement>> = _placements
 
     fun host(p: Placement): WidgetHost? {
@@ -75,28 +80,48 @@ class Widgets(private val app: KittyApp) {
         }
     }
 
+    /** Nimmt die Kachel weg; [undoRemove] holt sie samt Werten zurück, bis [forgetRemoved] aufräumt. */
     fun remove(p: Placement) {
-        app.scope.launch { hosts.remove(p.instance)?.close() }
+        _removed.value?.let(::forgetRemoved)
+        take(p)
+        _removed.value = p
+    }
+
+    fun undoRemove(rows: Int) {
+        val p = _removed.value ?: return
+        _removed.value = null
+        update(_placements.value + Arrange.putBack(_placements.value, p, GRID_COLS, rows))
+    }
+
+    fun forgetRemoved(p: Placement) {
+        if (_removed.value?.instance != p.instance) return
+        _removed.value = null
         store.forget(p.instance)
+    }
+
+    private fun take(p: Placement) {
+        val host = hosts.remove(p.instance)
+        app.scope.launch { host?.close() }
         update(_placements.value.filter { it.instance != p.instance })
     }
 
     /** Store-Widget ganz entfernen: alle Kacheln davon, die Datei und seine Rechte. */
     fun uninstallStore(id: String) {
         val widget = "store:$id"
-        _placements.value.filter { it.widget == widget }.forEach(::remove)
+        _placements.value.filter { it.widget == widget }.forEach { take(it); store.forget(it.instance) }
+        _removed.value?.takeIf { it.widget == widget }?.let(::forgetRemoved)
         storeClient.uninstall(id)
         permissions.forget(widget)
     }
 
-    /** Größe oder Stelle ändern, wenn Platz ist; sonst bleibt alles wie es war. */
-    fun move(p: Placement, to: Placement, cols: Int, rows: Int): Boolean {
-        val fits = to.col >= 0 && to.row >= 0 && to.w >= 1 && to.h >= 1 && to.col + to.w <= cols && to.row + to.h <= rows && to.page >= 1
-        val others = _placements.value.filter { it.instance != p.instance }
-        if (!fits || others.any { it.overlaps(to) }) return false
-        update(others + to)
+    /** Größe ändern; was im Weg liegt, rutscht zur Seite. Ohne Platz bleibt alles wie es war. */
+    fun resize(to: Placement, cols: Int, rows: Int): Boolean {
+        update(Arrange.drop(_placements.value, to, cols, rows) ?: return false)
         return true
     }
+
+    /** Neue Anordnung nach dem Ziehen. */
+    fun arrange(v: List<Placement>) = update(v)
 
     /** Seiten nach Seite 1 (Uhr): so viele, wie Widgets belegen. */
     val pageCount: Int get() = (_placements.value.maxOfOrNull { it.page } ?: 0)
