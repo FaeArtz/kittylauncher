@@ -122,7 +122,7 @@ object Fields {
     private val KNOWN: Map<String, Map<String, Type>> = mapOf(
         "kitty" to mapOf(
             "icons" to Type.BOOL, "agent" to Type.TEXT, "favorites" to Type.TEXT, "layout" to Type.TEXT, "theme" to Type.TEXT,
-            "look" to Type.TEXT, "backdrop" to Type.TEXT, "monoIcons" to Type.BOOL, "pet" to Type.TEXT, "shortcuts" to Type.BOOL,
+            "look" to Type.TEXT, "backdrop" to Type.TEXT, "monoIcons" to Type.BOOL, "iconPack" to Type.TEXT, "pet" to Type.TEXT, "shortcuts" to Type.BOOL,
             "voiceLanguage" to Type.TEXT, "voiceSend" to Type.BOOL, "directTouch" to Type.SET, "termFont" to Type.NUMBER,
             "collapsed" to Type.SET, "groups" to Type.SET,
         ),

@@ -62,6 +62,11 @@ purr get Camera/cat.jpg .
 
 If you already use Termux, kittylauncher can run commands and agents there too.
 
+### Icon packs
+
+Settings → colors and icons lists the icon packs on your phone, the same ones Nova, ADW and Lawnchair use. Linux apps get
+icons from the pack too, matched by name. You can also show any pack in the colors of your theme.
+
 ### Widgets
 
 The song that's playing with its cover, calendar, a sticky note, battery, clock, weather, 2048 and pacman updates are

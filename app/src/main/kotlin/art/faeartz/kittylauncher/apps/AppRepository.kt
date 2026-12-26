@@ -11,15 +11,16 @@ import android.os.Build
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.core.graphics.drawable.toBitmap
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.icons.IconPack
 import art.faeartz.kittylauncher.linux.DesktopEntry
 import art.faeartz.kittylauncher.linux.GuestFs
 import art.faeartz.kittylauncher.linux.LinuxIcons
 import art.faeartz.kittylauncher.terminal.TerminalActivity
+import art.faeartz.kittylauncher.ui.Style
 import art.faeartz.kittylauncher.wayland.LinuxService
 import com.caverock.androidsvg.SVG
 import java.io.File
@@ -31,6 +32,35 @@ class AppRepository(private val context: Context) {
     private val pm get() = context.packageManager
     private val icons = LruCache<String, ImageBitmap>(300)
     private val iconPx = (48 * context.resources.displayMetrics.density).toInt()
+
+    /** Pack und Name des Satzes gehören zusammen: wer ein Icon lädt, nimmt beides auf einmal, sonst mischt es sich beim Wechseln. */
+    private class IconSet(val name: String, val pack: IconPack?) { fun key(k: String) = "$name|$k" }
+    @Volatile private var set = IconSet("", null)
+
+    /** Prüft, ob noch das richtige Icon-Pack geladen ist: anderes gewählt, aktualisiert, entfernt, neuer Tag (IO). */
+    @Synchronized fun refreshIcons() {
+        val id = app.prefs.iconPack
+        val stamp = id?.let { runCatching { pm.getPackageInfo(it, 0).lastUpdateTime }.getOrNull() }
+        set = if (id == null || stamp == null) IconSet("", null) else {
+            val name = "$id@$stamp"
+            val p = set.pack.takeIf { set.name.substringBefore('#') == name } ?: IconPack.open(context, id)
+            if (p == null) IconSet("", null) else IconSet(if (p.filter.dated) "$name#${java.time.LocalDate.now()}" else name, p)
+        }
+        Style.iconSet = set.name
+    }
+
+    /** Bild aus dem Pack, wenn es die App kennt. */
+    private fun packed(p: IconPack?, item: LaunchItem): Bitmap? {
+        if (p == null) return null
+        return when (item) {
+            is LaunchItem.AndroidApp -> p.app(item.packageName, item.activity, iconPx)
+            is LaunchItem.LinuxApp -> p.named(iconPx, item.entry.icon, item.entry.id, item.entry.name)
+            LaunchItem.Terminal -> p.named(iconPx, "terminal")
+            LaunchItem.Files -> p.named(iconPx, "files", "file_manager")
+            LaunchItem.Settings -> p.named(iconPx, "settings")
+            LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> p.app(art.faeartz.kittylauncher.termux.Termux.PACKAGE, null, iconPx)
+        }
+    }
 
     fun androidApps(): List<LaunchItem.AndroidApp> {
         val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -80,7 +110,7 @@ class AppRepository(private val context: Context) {
     @Volatile var lastItems: List<LaunchItem> = emptyList(); private set
 
     /** Liest alle Apps neu (IO). */
-    fun items(): List<LaunchItem> = readItems().also { lastItems = it }
+    fun items(): List<LaunchItem> { refreshIcons(); return readItems().also { lastItems = it } }
 
     private fun readItems(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Files + LaunchItem.Settings +
         (if (app.termux.installed) listOf(LaunchItem.TermuxApp) + termuxShortcuts.map { LaunchItem.TermuxShortcut(it) } else emptyList())
@@ -101,29 +131,37 @@ class AppRepository(private val context: Context) {
     }
 
     /** Icon nur, wenn es schon geladen ist; darf im Main-Thread laufen. */
-    fun cachedIcon(item: LaunchItem): ImageBitmap? = icons.get(item.key)
+    fun cachedIcon(item: LaunchItem): ImageBitmap? = icons.get(set.key(item.key))
 
     /** Icon, aus dem Cache oder frisch geladen (IO, nicht im Main-Thread aufrufen). */
     fun icon(item: LaunchItem): ImageBitmap? {
-        icons.get(item.key)?.let { return it }
-        val bmp = runCatching {
-            when (item) {
-                is LaunchItem.AndroidApp -> pm.getActivityIcon(ComponentName(item.packageName, item.activity)).toBitmap(iconPx, iconPx)
-                is LaunchItem.LinuxApp -> item.entry.icon?.let { LinuxIcons.find(app.proot.rootfs, it) }?.let(::decode)
-                LaunchItem.Terminal, LaunchItem.Files, LaunchItem.Settings -> pm.getApplicationIcon(context.packageName).toBitmap(iconPx, iconPx)
-                LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationIcon(art.faeartz.kittylauncher.termux.Termux.PACKAGE).toBitmap(iconPx, iconPx)
-            }
-        }.getOrNull() ?: return null
+        val now = set
+        val key = now.key(item.key)
+        icons.get(key)?.let { return it }
+        val bmp = packed(now.pack, item) ?: plainIcon(item)?.let { b -> now.pack?.dress(b, item.key, iconPx) ?: b } ?: return null
         bmp.prepareToDraw() // gleich auf die Grafikkarte, nicht erst beim ersten Zeichnen
-        return bmp.asImageBitmap().also { icons.put(item.key, it) }
+        return bmp.asImageBitmap().also { icons.put(key, it) }
     }
 
-    fun cachedMono(item: LaunchItem): ImageBitmap? = icons.get("mono:${item.key}")
+    /** Das Icon, das die App selbst mitbringt. */
+    private fun plainIcon(item: LaunchItem): Bitmap? = runCatching {
+        when (item) {
+            is LaunchItem.AndroidApp -> pm.getActivityIcon(ComponentName(item.packageName, item.activity)).toBitmap(iconPx, iconPx)
+            is LaunchItem.LinuxApp -> item.entry.icon?.let { LinuxIcons.find(app.proot.rootfs, it) }?.let(::decode)
+            LaunchItem.Terminal, LaunchItem.Files, LaunchItem.Settings -> pm.getApplicationIcon(context.packageName).toBitmap(iconPx, iconPx)
+            LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationIcon(art.faeartz.kittylauncher.termux.Termux.PACKAGE).toBitmap(iconPx, iconPx)
+        }
+    }.getOrNull()
+
+    fun cachedMono(item: LaunchItem): ImageBitmap? = icons.get(set.key("mono:${item.key}"))
 
     /** Icon als Schablone zum Einfärben: das einfarbige der App (Android 13), sonst aus dem bunten abgeleitet (IO). */
     fun monoIcon(item: LaunchItem): ImageBitmap? {
-        cachedMono(item)?.let { return it }
-        val own = if (android.os.Build.VERSION.SDK_INT >= 33 && item is LaunchItem.AndroidApp) runCatching {
+        val now = set
+        val key = now.key("mono:${item.key}")
+        icons.get(key)?.let { return it }
+        val fromPack = packed(now.pack, item)
+        val own = if (fromPack == null && android.os.Build.VERSION.SDK_INT >= 33 && item is LaunchItem.AndroidApp) runCatching {
             (pm.getActivityIcon(ComponentName(item.packageName, item.activity)) as? android.graphics.drawable.AdaptiveIconDrawable)?.monochrome
         }.getOrNull() else null
         val bmp = if (own != null) Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888).also {
@@ -131,19 +169,21 @@ class AppRepository(private val context: Context) {
             val edge = iconPx / 4
             own.setBounds(-edge, -edge, iconPx + edge, iconPx + edge)
             own.draw(Canvas(it))
-        } else icon(item)?.let { full ->
-            val b = full.asAndroidBitmap().let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
+        } else (fromPack ?: plainIcon(item))?.let { full ->
+            val b = full.let { if (it.config == Bitmap.Config.HARDWARE) it.copy(Bitmap.Config.ARGB_8888, false) else it }
             val px = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
             Bitmap.createBitmap(MonoIcon.mask(px, b.width, b.height), b.width, b.height, Bitmap.Config.ARGB_8888)
         }
-        return bmp?.asImageBitmap()?.also { icons.put("mono:${item.key}", it) }
+        return bmp?.asImageBitmap()?.also { icons.put(key, it) }
     }
 
     /** Icon einer Android-App nach Paketname, für `Image { src: "app:org.pkg" }` in Widgets (IO). */
     fun packageIcon(pkg: String): ImageBitmap? {
-        icons.get("pkg:$pkg")?.let { return it }
-        val bmp = runCatching { pm.getApplicationIcon(pkg).toBitmap(iconPx, iconPx) }.getOrNull() ?: return null
-        return bmp.asImageBitmap().also { icons.put("pkg:$pkg", it) }
+        val now = set
+        val key = now.key("pkg:$pkg")
+        icons.get(key)?.let { return it }
+        val bmp = now.pack?.app(pkg, null, iconPx) ?: runCatching { pm.getApplicationIcon(pkg).toBitmap(iconPx, iconPx) }.getOrNull() ?: return null
+        return bmp.asImageBitmap().also { icons.put(key, it) }
     }
 
     private fun decode(file: File): Bitmap? =

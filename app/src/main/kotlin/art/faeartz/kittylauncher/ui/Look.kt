@@ -42,6 +42,8 @@ enum class Look(val id: String, val label: String, val about: String) {
 object Style {
     var look by mutableStateOf(Look.CLASSIC)
     var monoIcons by mutableStateOf(false)
+    /** Welche Icons gerade gelten (Pack samt Stand); "" = die eigenen der Apps. Gesetzt von AppRepository. */
+    var iconSet by mutableStateOf("")
     var pet by mutableStateOf(Pet.CAT)
 }
 

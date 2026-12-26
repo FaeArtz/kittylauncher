@@ -219,7 +219,7 @@ class HomeActivity : KittyActivity() {
         LaunchedEffect(reload) {
             items = if (reload <= 1 && firstLoad != null) firstLoad!!.await().also { firstLoad = null } else withContext(Dispatchers.IO) { repo.items() }
         }
-        LaunchedEffect(items, prefs.monoIcons) {
+        LaunchedEffect(items, prefs.monoIcons, art.faeartz.kittylauncher.ui.Style.iconSet) {
             hints = duplicateHints(items)
             // Alle Icons vorab, damit beim Wischen keins mehr geladen werden muss
             withContext(Dispatchers.IO) { items.forEach { if (prefs.monoIcons) repo.monoIcon(it) else repo.icon(it) } }

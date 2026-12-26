@@ -24,6 +24,9 @@ class Prefs(context: Context) {
     var look by mutableStateOf(Look.byId(sp.getString("look", null))); private set
     var backdrop by mutableStateOf(sp.getString("backdrop", Backdrop.LOOK)!!); private set
     var monoIcons by mutableStateOf(sp.getBoolean("monoIcons", false)); private set
+    /** Paketname des Icon-Packs oder null. */
+    var iconPack by mutableStateOf(sp.getString("iconPack", null)); private set
+    fun chooseIconPack(id: String?) { iconPack = id; sp.edit().putString("iconPack", id).apply() }
     var pet by mutableStateOf(Pet.byId(sp.getString("pet", null))); private set
     init { Style.look = look; Style.monoIcons = monoIcons; Style.pet = pet }
     fun chooseLook(l: Look) { look = l; Style.look = l; sp.edit().putString("look", l.id).apply() }

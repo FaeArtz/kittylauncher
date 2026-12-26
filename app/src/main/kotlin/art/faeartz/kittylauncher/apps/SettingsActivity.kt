@@ -106,7 +106,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             SettingsPage.LOOK -> listOfNotNull(p.look.label, p.pet.label.takeIf { p.look.hasPet },
                 when (p.backdrop) { Backdrop.PICTURE -> "your picture"; Backdrop.NONE -> "plain background"; else -> null }).joinToString(" · ")
             SettingsPage.COLORS -> (if (p.theme == Themes.WALLPAPER) "from wallpaper" else Themes.byId(p.theme)?.label ?: p.theme) + " · " +
-                if (!p.showIcons) "no app icons" else if (p.monoIcons) "icons in one color" else "colorful icons"
+                if (!p.showIcons) "no app icons" else (if (p.iconPack != null) "icon pack" else "app icons") + if (p.monoIcons) " in one color" else ""
             SettingsPage.AGENT -> p.agent?.label ?: "ask every time"
             SettingsPage.MICROPHONE -> if (p.voiceEngine == Voice.OFFLINE) "offline (whisper)" else "from your phone"
             SettingsPage.KEYBOARD -> (if (p.layout == "de") "german" else "english (us)") + if (p.shortcuts) " · shortcuts on" else " · shortcuts off"
@@ -145,6 +145,11 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 Section("app icons")
                 Toggle("show app icons", "off = plain text list, terminal style", p.showIcons) { p.chooseIcons(it) }
                 if (p.showIcons) Toggle("one color", "all icons in the colors of your theme", p.monoIcons) { p.chooseMonoIcons(it) }
+                if (p.showIcons) {
+                    art.faeartz.kittylauncher.icons.IconPreview(app)
+                    Section("icon pack")
+                    art.faeartz.kittylauncher.icons.IconPackSection(app, termuxTick, { l, a, on, tap -> Choice(l, a, on, tap) }, { l, tap -> Link(l, tap) })
+                }
             }
             SettingsPage.AGENT -> {
                 for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
