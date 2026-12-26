@@ -8,3 +8,4 @@ app/src/main/jniLibs/
 keystore.properties
 *.jks
 native/third_party/
+dist/

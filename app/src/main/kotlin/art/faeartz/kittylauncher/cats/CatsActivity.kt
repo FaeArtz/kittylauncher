@@ -146,6 +146,51 @@ class CatsActivity : ComponentActivity() {
                 OutlineButton("bis ${CatLogic.clock(s.quietTo)}", Palette.lilac) { pickTime(s.quietTo) { m -> cats.update { it.copy(quietTo = m) } } }
             }
         }
+
+        Section("teilen")
+        Sharing()
+    }
+
+    /** Gemeinsamer Stand über eine Datei in der Nextcloud. */
+    @Composable
+    private fun Sharing() {
+        val share = cats.share
+        val st by share.state.collectAsState()
+        val a = st.account
+        if (a == null) {
+            var server by remember { mutableStateOf("") }
+            Hint("beide handys zeigen denselben stand und wer gefüttert hat. dafür legt kittylauncher eine datei in eurer nextcloud an. erinnerungen stellt jedes handy selbst ein.")
+            if (st.waiting) {
+                Hint("im browser anmelden und zugriff erlauben, dann hierher zurück.")
+                OutlineButton("abbrechen", Palette.dim) { share.cancelLogin() }
+            } else {
+                Input(server, "cloud.beispiel.de", KeyboardType.Uri) { server = it }
+                OutlineButton("mit nextcloud verbinden") {
+                    share.login(server) { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
+                        .onFailure { Toast.makeText(this, "kein browser gefunden", Toast.LENGTH_LONG).show() } }
+                }
+            }
+        } else {
+            Hint("verbunden als ${a.name}, datei: ${CatShare.FILE}")
+            var who by remember { mutableStateOf("") }
+            Hint("wer mitmacht, braucht ein konto auf derselben nextcloud. erst hier freigeben, dann das andere handy verbinden.")
+            Input(who, "nutzername", KeyboardType.Text) { who = it }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (who.isNotBlank()) OutlineButton("für ${who.trim()} freigeben") { share.shareWith(who.trim()) }
+                OutlineButton("jetzt abgleichen", Palette.lilac) { share.now() }
+                OutlineButton("trennen", Palette.dim) { share.disconnect() }
+            }
+        }
+        st.message?.let { Hint(it) }
+    }
+
+    @Composable
+    private fun Input(value: String, hint: String, type: KeyboardType, set: (String) -> Unit) {
+        Box(Modifier.fillMaxWidth().border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(12.dp)) {
+            if (value.isEmpty()) Text(hint, color = Palette.dim, fontFamily = Mono, fontSize = 14.sp)
+            BasicTextField(value, set, singleLine = true, textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp),
+                cursorBrush = SolidColor(Palette.pink), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, keyboardType = type), modifier = Modifier.fillMaxWidth())
+        }
     }
 
     // ---------- eine Katze ----------
@@ -244,7 +289,7 @@ class CatsActivity : ComponentActivity() {
             sorted.take(limit).forEach { e ->
                 Row(Modifier.fillMaxWidth().clickable { picked = e }.padding(vertical = 8.dp)) {
                     Text(CatLogic.date(e.at, zone), color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.width(120.dp))
-                    Text(e.kind.done + (e.value?.let { " ${kg(it)}" } ?: ""), color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp)
+                    Text(e.kind.done + (e.value?.let { " ${kg(it)}" } ?: "") + (e.by?.let { ", $it" } ?: ""), color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp)
                 }
             }
         }

@@ -86,15 +86,19 @@ data class Cat(
 }
 
 /** Ein Eintrag im Verlauf. Eigene ID + Zeit, damit sich zwei Handys später zusammenführen lassen. */
-data class Entry(val id: String, val kind: Care, val cat: String?, val at: Long, val value: Double? = null) {
+data class Entry(val id: String, val kind: Care, val cat: String?, val at: Long, val value: Double? = null,
+    /** Wer es eingetragen hat, sobald geteilt wird. */
+    val by: String? = null,
+) {
     fun json(): JSONObject = JSONObject().put("id", id).put("kind", kind.id).put("at", at)
-        .apply { cat?.let { put("cat", it) }; value?.let { put("value", it) } }
+        .apply { cat?.let { put("cat", it) }; value?.let { put("value", it) }; by?.let { put("by", it) } }
 
     companion object {
-        fun new(kind: Care, cat: String?, at: Long, value: Double? = null) = Entry(UUID.randomUUID().toString(), kind, cat, at, value)
+        fun new(kind: Care, cat: String?, at: Long, value: Double? = null, by: String? = null) = Entry(UUID.randomUUID().toString(), kind, cat, at, value, by)
         fun from(j: JSONObject): Entry? {
             val kind = Care.of(j.optString("kind")) ?: return null
-            return Entry(j.getString("id"), kind, if (j.has("cat")) j.getString("cat") else null, j.getLong("at"), if (j.has("value")) j.getDouble("value") else null)
+            return Entry(j.getString("id"), kind, if (j.has("cat")) j.getString("cat") else null, j.getLong("at"), if (j.has("value")) j.getDouble("value") else null,
+                if (j.has("by")) j.getString("by").take(60) else null)
         }
     }
 }
@@ -110,6 +114,8 @@ data class CatsState(
     val snoozed: Map<String, Long> = emptyMap(),
     /** Aufgabe → für welchen Zeitpunkt schon gemeldet. */
     val notified: Map<String, Long> = emptyMap(),
+    /** Angabe → wann zuletzt geändert oder gelöscht, fürs Teilen (siehe [Shared]). */
+    val stamps: Map<String, Long> = emptyMap(),
 ) {
     fun last(kind: Care, cat: String?): Entry? = entries.filter { it.kind == kind && it.cat == cat }.maxByOrNull { it.at }
     fun edit(id: String, f: (Cat) -> Cat) = copy(cats = cats.map { if (it.id == id) f(it) else it })
@@ -129,7 +135,7 @@ data class CatsState(
     fun json(): JSONObject = JSONObject().put("version", 1)
         .put("cats", JSONArray(cats.map { it.json() })).put("entries", JSONArray(entries.map { it.json() }))
         .put("litter", litter.json()).put("remind", remind).put("quietFrom", quietFrom).put("quietTo", quietTo)
-        .put("snoozed", JSONObject(snoozed)).put("notified", JSONObject(notified))
+        .put("snoozed", JSONObject(snoozed)).put("notified", JSONObject(notified)).put("stamps", JSONObject(stamps))
 
     companion object {
         fun from(j: JSONObject): CatsState {
@@ -140,7 +146,7 @@ data class CatsState(
             return CatsState(
                 list("cats", Cat::from), list("entries", Entry::from), Plan.from(j.optJSONObject("litter"), base.litter),
                 j.optBoolean("remind"), j.optInt("quietFrom", base.quietFrom), j.optInt("quietTo", base.quietTo),
-                longs("snoozed"), longs("notified"),
+                longs("snoozed"), longs("notified"), longs("stamps"),
             )
         }
 

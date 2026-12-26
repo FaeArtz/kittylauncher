@@ -123,11 +123,13 @@ class HomeActivity : ComponentActivity() {
         var addOnPage by remember { mutableStateOf<Int?>(null) }
         var resumed by remember { mutableStateOf(true) }
         LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { resumed = false }
+        // Geteilte Katzen: beim Zurückkommen und dann jede Minute nachsehen, was das andere Handy eingetragen hat
+        LaunchedEffect(resumed) { while (resumed) { app.cats.share.now(quiet = true); delay(60_000) } }
         val focus = LocalFocusManager.current
         val barFocus = remember { FocusRequester() }
 
         // Neu laden, wenn der Launcher wieder sichtbar wird: Apps installiert, Linux eingerichtet, pacman -S …
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++; resumed = true }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++; resumed = true; app.updates.checkDaily() }
         LaunchedEffect(reload) {
             items = if (reload <= 1 && firstLoad != null) firstLoad!!.await().also { firstLoad = null } else withContext(Dispatchers.IO) { repo.items() }
         }

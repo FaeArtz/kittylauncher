@@ -24,7 +24,7 @@ class GuestFsTest {
         assertEquals(File(root, "usr/share/icons/hicolor/48x48/apps/foot.png"), GuestFs.resolve(root, "/usr/share/pixmaps/foot.png"))
     }
 
-    /** Ashleys Fund: so legt proot --link2symlink Hardlinks an (z. B. npm-Agents in /usr/bin). */
+    /** So legt proot --link2symlink Hardlinks an (z. B. npm-Agents in /usr/bin). */
     @Test fun link2symlinkMitHostPfad() {
         val root = tmp.newFolder("files", "arch")
         File(root, "var/lib/proot/l2s").mkdirs()

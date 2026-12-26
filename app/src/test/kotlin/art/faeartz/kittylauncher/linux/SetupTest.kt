@@ -25,7 +25,7 @@ class SetupTest {
         val f = File("src/main/assets/packages.json")
         val g = Packages.parse(f.readText())
         val names = g.flatMap { it.packages }.map { it.name }
-        // was Finn haben wollte
+        // der Normalfall
         for (n in listOf("ttf-dejavu", "ttf-ubuntu-font-family", "foot", "kitty", "alacritty", "konsole", "xfce4-terminal", "vim", "neovim", "btop", "htop", "base-devel", "git", "yay", "paru", "firefox")) {
             assertTrue(n, n in names)
         }

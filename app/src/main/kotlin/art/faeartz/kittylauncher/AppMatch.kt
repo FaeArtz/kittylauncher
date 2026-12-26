@@ -16,7 +16,7 @@ fun <T : LaunchItem> matchApps(apps: List<T>, query: String): List<T> {
         return when {
             a is LaunchItem.LinuxApp && exactName(a, q) -> -1
             // Unsere Einstellungen vor Androids "Einstellungen": wer im Launcher danach sucht, meint meist die
-            // des Launchers; Androids steht gleich darunter (Finn, 26.12.)
+            // des Launchers; Androids steht gleich darunter
             a is LaunchItem.Settings && q.length >= 3 &&
                 (l.split(' ').any { it.startsWith(q) } || a.keywords.any { it.lowercase().startsWith(q) }) -> -1
             // Dasselbe für "dateien"; bei "kittylauncher" bleiben die Einstellungen vorn

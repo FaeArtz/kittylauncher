@@ -43,7 +43,7 @@ class AppMatchTest {
         assertEquals(null, hints[solo])
     }
 
-    /** Finns Fund: "thunar" + Enter öffnete die Thunar-Einstellungen statt Thunar. */
+    /** "thunar" + Enter öffnete die Thunar-Einstellungen statt Thunar. */
     @Test fun genauerBefehlZuerst() {
         fun linux(id: String, name: String, exec: String) =
             LaunchItem.LinuxApp(art.faeartz.kittylauncher.linux.DesktopEntry(id, name, exec, null, emptyList(), false))

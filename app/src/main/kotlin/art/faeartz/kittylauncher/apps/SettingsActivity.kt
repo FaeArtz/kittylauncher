@@ -87,6 +87,15 @@ class SettingsActivity : ComponentActivity() {
                 Section("purr (handy-befehl)")
                 PurrSection(app)
 
+                val updateSpot = remember { androidx.compose.foundation.relocation.BringIntoViewRequester() }
+                LaunchedEffect(Unit) {
+                    if (intent.getBooleanExtra(SHOW_UPDATE, false)) { kotlinx.coroutines.delay(300); updateSpot.bringIntoView() }
+                }
+                Column(Modifier.bringIntoViewRequester(updateSpot)) {
+                    Section("updates")
+                    UpdateSection(app)
+                }
+
                 Section("android")
                 Link("standard-launcher wählen") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                 Link("begrüßung nochmal zeigen") {
@@ -94,12 +103,32 @@ class SettingsActivity : ComponentActivity() {
                     startActivity(Intent(this@SettingsActivity, art.faeartz.kittylauncher.HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
                     finish()
                 }
+                Link("quellcode und lizenzen") {
+                    runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(art.faeartz.kittylauncher.update.Updates.REPO))) }
+                }
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
             }
         }
     }
 
-    companion object { const val SHOW_HANDY = "handy" }
+    companion object {
+        const val SHOW_HANDY = "handy"
+        const val SHOW_UPDATE = "update"
+    }
+
+    @Composable private fun UpdateSection(app: KittyApp) {
+        val u = app.updates
+        Toggle("nach updates schauen", "einmal am tag bei github, installiert wird erst, wenn du tippst", u.auto) { u.chooseAuto(it) }
+        val r = u.available
+        if (r == null) Link("jetzt nachsehen") { u.checkNow() }
+        else {
+            Text("${r.tag} ist da (${r.size / 1_000_000} mb)", color = Palette.lilac, fontFamily = Mono, fontSize = 15.sp, modifier = Modifier.padding(top = 8.dp))
+            if (r.notes.isNotEmpty()) Text(r.notes.take(1500), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 4.dp))
+            Text("der launcher startet dabei neu, offene linux-programme werden beendet.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            Link("installieren") { u.install() }
+        }
+        Text(listOfNotNull("installiert: ${u.current}", u.status).joinToString(" · "), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+    }
 
     /** Bereich, der nach der Android-Erlaubnis eingeschaltet werden soll. */
     private var purrPending: art.faeartz.kittylauncher.purr.Area? = null

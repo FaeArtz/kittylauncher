@@ -17,6 +17,8 @@ import art.faeartz.kittylauncher.R
 import art.faeartz.kittylauncher.owl.WidgetStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.io.File
 import java.time.ZoneId
@@ -27,6 +29,7 @@ class Cats(private val context: Context) {
     private val _state = MutableStateFlow(load())
     val state: StateFlow<CatsState> = _state
     private val reminders = CatReminders(context, this)
+    val share = CatShare(context, this)
 
     private fun load(): CatsState {
         if (file.baseFile.exists()) {
@@ -63,8 +66,9 @@ class Cats(private val context: Context) {
 
     /** Ändern und speichern, ohne die Erinnerungen neu zu stellen (die benutzen das selbst). */
     @Synchronized internal fun edit(f: (CatsState) -> CatsState) {
-        val next = f(_state.value)
-        if (next == _state.value) return
+        val old = _state.value
+        val next = f(old).let { if (it.stamps === old.stamps) Shared.stamp(old, it, System.currentTimeMillis()) else it }
+        if (next == old) return
         write(next)
         _state.value = next
     }
@@ -72,12 +76,13 @@ class Cats(private val context: Context) {
     fun update(f: (CatsState) -> CatsState) {
         edit(f)
         sync()
+        share.soon()
     }
 
     /** Einträge machen; die IDs sind fürs Rückgängigmachen. */
     fun log(kind: Care, cats: List<String?>, value: Double? = null, at: Long = System.currentTimeMillis()): List<String> {
         var ids = emptyList<String>()
-        update { s -> CatLogic.log(s.pruned(at), kind, cats, at, value).also { ids = it.second }.first }
+        update { s -> CatLogic.log(s.pruned(at), kind, cats, at, value, share.account?.name).also { ids = it.second }.first }
         return ids
     }
 
@@ -188,7 +193,13 @@ class CatReceiver : BroadcastReceiver() {
                 val until = System.currentTimeMillis() + 3_600_000
                 cats.update { s -> s.copy(snoozed = s.snoozed + ids.associate { Task.key(kind, it) to until }) }
             }
-            else -> cats.sync()
+            else -> {
+                // Vielleicht hat das andere Handy schon gefüttert: erst abgleichen, dann erinnern
+                val pending = goAsync()
+                cats.share.scope.launch {
+                    try { withTimeoutOrNull(8_000) { cats.share.sync() } } finally { runCatching { cats.sync() }; pending.finish() }
+                }
+            }
         }
     }
 

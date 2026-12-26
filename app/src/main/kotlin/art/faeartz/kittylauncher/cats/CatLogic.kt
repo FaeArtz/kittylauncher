@@ -75,8 +75,8 @@ object CatLogic {
     }
 
     /** Eintragen; erledigt damit auch "später". Gibt den neuen Stand und die IDs fürs Rückgängigmachen. */
-    fun log(s: CatsState, kind: Care, cats: List<String?>, at: Long, value: Double? = null): Pair<CatsState, List<String>> {
-        val fresh = cats.map { Entry.new(kind, it, at, value) }
+    fun log(s: CatsState, kind: Care, cats: List<String?>, at: Long, value: Double? = null, by: String? = null): Pair<CatsState, List<String>> {
+        val fresh = cats.map { Entry.new(kind, it, at, value, by) }
         val keys = cats.map { Task.key(kind, it) }.toSet()
         // Ein vergangener oder heutiger Termin ist mit dem Besuch erledigt, ein späterer bleibt
         val vets = if (kind == Care.VET) cats.toSet() else emptySet()

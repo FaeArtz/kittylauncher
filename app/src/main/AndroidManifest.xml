@@ -28,6 +28,9 @@
     <!-- dasselbe auf Android 10 (dort gibt es "alle Dateien" noch nicht) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
+    <!-- Eigene Updates aus den GitHub-Veröffentlichungen, erst auf Antippen -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
     <!-- Nur Apps mit Launcher-Eintrag sichtbar machen, kein QUERY_ALL_PACKAGES -->
     <queries>
         <intent>
@@ -147,6 +150,7 @@
                 <action android:name="android.intent.action.TIME_SET" />
             </intent-filter>
         </receiver>
+        <receiver android:name=".update.UpdateReceiver" android:exported="false" />
         <!-- Ergebnisse von Termux-Befehlen; nur über unser PendingIntent erreichbar -->
         <receiver android:name=".termux.TermuxResultReceiver" android:exported="false" />
     </application>

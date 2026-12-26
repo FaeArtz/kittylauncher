@@ -49,7 +49,7 @@ class AppRepository(private val context: Context) {
     companion object {
         /**
          * foot bringt drei Einträge mit; "terminal" in kittylauncher ist schon das Terminal, und Client/Server
-         * gehen ohne laufenden Server nicht (Wunsch von Ashley). Andere Terminals (kitty, konsole …) bleiben drin.
+         * gehen ohne laufenden Server nicht. Andere Terminals (kitty, konsole …) bleiben drin.
          */
         val HIDDEN_LINUX_APPS = setOf("foot", "footclient", "foot-server")
         private val FONT_FILE = Regex("""\.(ttf|otf|ttc|pcf|pcf\.gz|pfb|woff2?)$""", RegexOption.IGNORE_CASE)
