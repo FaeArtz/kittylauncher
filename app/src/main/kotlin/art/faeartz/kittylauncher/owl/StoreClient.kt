@@ -125,5 +125,9 @@ class Permissions(context: Context) {
         prefs.edit().putStringSet("revoked:$widget", now).apply()
     }
 
-    fun forget(widget: String) = prefs.edit().remove("revoked:$widget").apply()
+    fun forget(widget: String) = prefs.edit().remove("revoked:$widget").remove("termux:$widget").apply()
+
+    /** Befehle dieses Widgets in Termux statt im Arch (pro Widget, aus). */
+    fun termux(widget: String): Boolean = prefs.getBoolean("termux:$widget", false)
+    fun setTermux(widget: String, on: Boolean) = prefs.edit().putBoolean("termux:$widget", on).apply()
 }

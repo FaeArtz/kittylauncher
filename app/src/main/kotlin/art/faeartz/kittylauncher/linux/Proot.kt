@@ -46,16 +46,15 @@ class Proot(
     /** $HOME im Gast für den, der arbeitet. */
     val home: String get() = user?.let { "/home/$it" } ?: GUEST_HOME
 
-    /** Befehl, der root braucht, aus einer Shell des Benutzers: mit sudo davor; als root unverändert. */
-    fun root(command: String): String = if (user != null) "sudo $command" else command
-
     /**
      * [script] als eigener Benutzer, wenn es einen gibt: `su -l` (wie ein Login), die Wayland- und
      * Sprachvariablen bleiben stehen. Ohne Benutzer unverändert als root.
      */
     fun asUser(script: String): String {
         val u = user ?: return script
-        return "exec su -l -w $KEEP_ENV $u -c ${shellQuote(script)}"
+        // --session-command statt -c: -c startet eine neue Sitzung ohne Terminal, dann hat bash keine
+        // Job-Control ("cannot set terminal process group", Strg+Z/fg gehen nicht). Am Flip5 geprüft.
+        return "exec su -l -w $KEEP_ENV $u --session-command ${shellQuote(script)}"
     }
 
     /** Verzeichnisse anlegen, die proot binden soll: fehlt der Host-Ordner, überspringt proot den Bind still. */
@@ -95,7 +94,8 @@ class Proot(
                 "-b", "${tmpDir.path}:/tmp",
                 "-b", "${tmpDir.path}:/dev/shm",
                 "-b", "${runtimeDir.path}:$guestRuntimeDir",
-                "-w", GUEST_HOME,
+                // Arbeitsordner = Home dessen, der arbeitet; sonst starten Widget-Befehle des Benutzers in /root
+                "-w", home,
                 "/usr/bin/env", "-i",
             ) + guestEnv() + command
 
@@ -152,12 +152,15 @@ class Proot(
             environment().putAll(hostEnv())
         }
 
-    /** Login-Shell für das Terminal; mit [command] erst der Befehl, danach bleibt die Shell offen. */
-    fun shellArgv(command: String? = null): List<String> {
-        // Reparaturen laufen als root, die Shell selbst als der Benutzer
+    /**
+     * Login-Shell für das Terminal; mit [command] erst der Befehl, danach bleibt die Shell offen.
+     * [rootCommand] läuft vorher sichtbar als root (Pakete, Agent-Installation): so geht das auch für
+     * einen Benutzer ohne sudo und ohne Passwortabfrage. Die App fragt vorher selbst nach.
+     */
+    fun shellArgv(command: String? = null, rootCommand: String? = null): List<String> {
         val inner = listOfNotNull(command, "exec /bin/bash -l").joinToString("; ")
         val shell = if (user != null) asUser(inner) else inner
-        return argv(listOf("/bin/bash", "-lc", "$ON_SHELL_START; $shell"))
+        return argv(listOf("/bin/bash", "-lc", listOfNotNull(ON_SHELL_START, rootCommand, shell).joinToString("; ")))
     }
 
     private val staleLockCleared = java.util.concurrent.atomic.AtomicBoolean(false)

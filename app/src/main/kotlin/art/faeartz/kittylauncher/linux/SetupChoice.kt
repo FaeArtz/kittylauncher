@@ -14,11 +14,11 @@ data class SetupChoice(
     val packages: Set<String> = emptySet(),
 ) {
     /** null, wenn alles passt; sonst was fehlt, so wie es auf der Seite steht. */
-    fun problem(repeat: String): String? = when {
+    fun problem(repeat: String, taken: Set<String> = emptySet()): String? = when {
         user == null -> null
         user.isEmpty() -> EMPTY_NAME
         !validName(user) -> "name: kleinbuchstaben, ziffern, _ und -, am anfang ein buchstabe oder _, höchstens 32"
-        user in RESERVED -> "den namen gibt es im system schon"
+        user in RESERVED || user in taken -> "den namen gibt es im system schon (als konto oder gruppe)"
         sudo == Sudo.PASS && password.length < 4 -> "passwort: mindestens 4 zeichen"
         sudo == Sudo.PASS && password != repeat -> "die passwörter sind nicht gleich"
         else -> null
@@ -37,7 +37,8 @@ data class SetupChoice(
         when (sudo) {
             Sudo.NOPASS -> lines += "echo '$u ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-kittylauncher"
             Sudo.PASS -> {
-                lines += "read -r pw; printf '%s:%s\\n' $u \"\$pw\" | chpasswd"
+                // IFS= : Leerzeichen am Rand gehören zum Passwort
+                lines += "IFS= read -r pw; printf '%s:%s\\n' $u \"\$pw\" | chpasswd"
                 lines += "echo '$u ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-kittylauncher"
             }
             Sudo.NONE -> lines += "rm -f /etc/sudoers.d/10-kittylauncher"
@@ -52,7 +53,19 @@ data class SetupChoice(
         /** Noch nichts getippt: kein Fehler, nur ein Hinweis. */
         const val EMPTY_NAME = "name eingeben"
         private val NAME = Regex("^[a-z_][a-z0-9_-]{0,31}$")
-        private val RESERVED = setOf("root", "bin", "daemon", "mail", "ftp", "http", "nobody", "dbus", "systemd-network", "alarm", "kitty-aur")
+        /** Konten und Gruppen im Arch-ARM-Image (Stand 08/2026) plus unser Bau-Benutzer; [taken] ergänzt den echten Stand. */
+        private val RESERVED = setOf(
+            "adm", "alarm", "alpm", "audio", "bin", "clock", "daemon", "dbus", "dhcpcd", "disk", "empower", "floppy", "ftp",
+            "games", "http", "input", "kmem", "kvm", "lock", "log", "lp", "mail", "mem", "network", "nobody", "optical",
+            "power", "proc", "render", "rfkill", "root", "scanner", "sgx", "smmsp", "storage", "sys", "systemd-coredump",
+            "systemd-imds", "systemd-journal", "systemd-journal-remote", "systemd-network", "systemd-oom", "systemd-resolve",
+            "systemd-timesync", "tss", "tty", "users", "utmp", "uucp", "uuidd", "video", "wheel", "kitty-aur",
+        )
+
+        /** Namen aus /etc/passwd und /etc/group im Rootfs, falls schon entpackt. */
+        fun takenNames(rootfs: java.io.File): Set<String> = listOf("etc/passwd", "etc/group").flatMap { f ->
+            runCatching { java.io.File(rootfs, f).readLines().mapNotNull { it.substringBefore(':').takeIf(String::isNotBlank) } }.getOrDefault(emptyList())
+        }.toSet()
         fun validName(name: String) = NAME.matches(name)
     }
 }

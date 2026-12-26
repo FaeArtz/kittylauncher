@@ -24,6 +24,9 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
     private val _state = MutableStateFlow<State>(if (proot.installed) State.Done else State.Idle)
     val state: StateFlow<State> = _state
 
+    /** Nach einem Fehler zurück zur Auswahl (anderer Name, andere Pakete); schon Entpacktes bleibt. */
+    fun changeChoice() { if (_state.value is State.Failed) _state.value = State.Idle }
+
     private val log = ArrayDeque<String>()
     @Volatile private var cancelled = false
 

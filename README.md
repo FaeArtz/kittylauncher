@@ -77,6 +77,20 @@ Die Widgets kommen aus [kittylauncher-widgets](https://github.com/FaeArtz/kittyl
 Solange das Repo privat ist, lesen Debug-Builds stattdessen aus `files/store-test/` der App
 (gleicher Aufbau, z. B. per `adb push` und `run-as … cp -r`).
 
+## Termux
+
+Optional neben dem Arch, das immer da ist. kittylauncher spricht Termux über dessen `RUN_COMMAND`-Schnittstelle an
+und sieht nie in Termux' Dateien. Dafür einmal in Termux:
+
+    mkdir -p ~/.termux && echo 'allow-external-apps = true' >> ~/.termux/termux.properties && termux-reload-settings
+
+und unter Einstellungen → termux die Berechtigung erlauben. Danach:
+
+- `tx befehl` in der Leiste öffnet eine Termux-Sitzung mit dem Befehl, `tx` allein öffnet Termux
+- Einstellungen → termux → agents laufen in: arch (Standard) oder termux (fragt dort, ob nodejs + Agent kommen)
+- pro Widget im Rechte-Dialog: „befehle in termux statt im arch“ (z. B. für `termux-battery-status`)
+- Reiter „termux“ im Drawer: Skripte aus `~/.shortcuts` wie bei Termux:Widget, die in `tasks/` laufen im Hintergrund
+
 ## Danksagung
 
 Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
@@ -94,6 +108,7 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
    aus `scripts/package-sizes.py`). Später änderbar unter Einstellungen → linux-pakete.
    Aus Ashleys Test (26.12.) noch offen: Compositor (Emoji über die Tastatur, Popups am Bildschirmrand,
    Zwischenablage, Text markieren statt nur scrollen), Startzeit und Hänger im Debug-Build, Autoupdate
-7. Termux als zusätzliches, wählbares Backend neben Arch (Wunsch von Ashley; Arch bleibt Standard)
+7. ~~Termux als zusätzliches, wählbares Backend neben Arch~~ (Wunsch von Ashley; gebaut, im Emulator gegen eine
+   Termux-Attrappe geprüft; mit echtem Termux auf dem Gerät noch offen, Termux 0.118.3 startet im Android-17-Emulator nicht)
 
 Zielgerät zum Testen: Galaxy Z Flip5 (Snapdragon 8 Gen 2, Adreno 740), auch das Cover-Display.

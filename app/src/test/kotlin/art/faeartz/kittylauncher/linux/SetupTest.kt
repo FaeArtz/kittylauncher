@@ -72,7 +72,7 @@ class SetupTest {
         assertNull(SetupChoice(user = "_x").problem(""))
         assertTrue(SetupChoice(user = "Finn").problem("")!!.startsWith("name"))
         assertTrue(SetupChoice(user = "1x").problem("")!!.startsWith("name"))
-        assertEquals("den namen gibt es im system schon", SetupChoice(user = "alarm").problem(""))
+        assertEquals("den namen gibt es im system schon (als konto oder gruppe)", SetupChoice(user = "alarm").problem(""))
         assertEquals("passwort: mindestens 4 zeichen", SetupChoice(user = "finn", sudo = Sudo.PASS, password = "abc").problem("abc"))
         assertEquals("die passwörter sind nicht gleich", SetupChoice(user = "finn", sudo = Sudo.PASS, password = "geheim").problem("geheim2"))
         assertNull(SetupChoice(user = "finn", sudo = Sudo.PASS, password = "geheim").problem("geheim"))
@@ -97,7 +97,6 @@ class SetupTest {
         val p = Proot(File("/lib"), files)
         assertNull(p.user)
         assertEquals("/root", p.home)
-        assertEquals("pacman -S x", p.root("pacman -S x"))
         assertEquals("foot", p.asUser("foot"))
         File(p.rootfs, Proot.USER_FILE).apply { parentFile?.mkdirs(); writeText("finn\n") }
         assertEquals("finn", p.user)
@@ -112,10 +111,9 @@ class SetupTest {
         assertTrue("SHELL=/bin/bash" in p.guestEnv())
         // fakeroot (makepkg) braucht System-V-IPC, das proot nachbildet
         assertTrue("--sysvipc" in p.argv(listOf("true")))
-        assertEquals("sudo pacman -S x", p.root("pacman -S x"))
         val s = p.asUser("echo 'hi'")
         assertTrue(s, s.startsWith("exec su -l -w LANG,"))
-        assertTrue(s, s.endsWith(" finn -c 'echo '\\''hi'\\'''"))
+        assertTrue(s, s.endsWith(" finn --session-command 'echo '\\''hi'\\'''"))
         // Shell: Reparatur als root, dann su
         val argv = p.shellArgv("htop").last()
         assertTrue(argv, argv.startsWith(Proot.ON_SHELL_START + "; exec su -l"))
@@ -124,8 +122,14 @@ class SetupTest {
         assertNull(p.user)
     }
 
-    @Test fun agentAlsBenutzerMitSudo() {
-        val s = Agent.Codex.installAndRun("x", installed = false) { "sudo $it" }
-        assertTrue(s.contains("sudo pacman -Syu --needed --noconfirm nodejs npm && sudo npm install -g"))
+    @Test fun rootTeilVorDerBenutzerShell() {
+        val files = tmp.newFolder("f2")
+        val p = Proot(File("/lib"), files)
+        File(p.rootfs, Proot.USER_FILE).apply { parentFile?.mkdirs(); writeText("finn") }
+        val last = p.shellArgv("claude", rootCommand = "pacman -S nodejs").last()
+        // root-Teil läuft vor dem Wechsel zum Benutzer, ohne sudo
+        assertTrue(last, last.startsWith(Proot.ON_SHELL_START + "; pacman -S nodejs; exec su -l"))
+        assertTrue("sudo" !in last)
+        assertEquals(Proot.ON_SHELL_START + "; exec su -l -w " + Proot.KEEP_ENV + " finn --session-command 'exec /bin/bash -l'", p.shellArgv().last())
     }
 }

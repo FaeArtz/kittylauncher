@@ -35,12 +35,15 @@ class TerminalActivity : ComponentActivity() {
         /** Befehl, der in der Login-Shell zuerst läuft (z. B. ein Agent); danach bleibt die Shell offen. */
         const val EXTRA_COMMAND = "command"
         const val EXTRA_TITLE = "title"
+        /** Läuft als root, bevor die Shell zum Benutzer wechselt (Installieren auch ohne sudo). */
+        const val EXTRA_ROOT_COMMAND = "rootCommand"
 
         /** Eigene Task pro Befehl, damit jeder Agent seine Karte in den Recents hat. */
-        fun intent(context: android.content.Context, command: String? = null, title: String? = null): android.content.Intent =
+        fun intent(context: android.content.Context, command: String? = null, title: String? = null, rootCommand: String? = null): android.content.Intent =
             android.content.Intent(context, TerminalActivity::class.java).apply {
-                if (command != null) {
+                if (command != null || rootCommand != null) {
                     putExtra(EXTRA_COMMAND, command)
+                    putExtra(EXTRA_ROOT_COMMAND, rootCommand)
                     putExtra(EXTRA_TITLE, title)
                     data = android.net.Uri.parse("kitty://terminal/${System.nanoTime()}")
                     addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_DOCUMENT or android.content.Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
@@ -94,7 +97,7 @@ class TerminalActivity : ComponentActivity() {
         art.faeartz.kittylauncher.wayland.LinuxService.start(this)
         app.proot.prepare()
         val command = intent.getStringExtra(EXTRA_COMMAND)
-        session = TerminalSession.start(app.proot.shellArgv(command), app.proot.hostEnv(), app.proot.filesDir.path, view.rows(), view.cols())
+        session = TerminalSession.start(app.proot.shellArgv(command, intent.getStringExtra(EXTRA_ROOT_COMMAND)), app.proot.hostEnv(), app.proot.filesDir.path, view.rows(), view.cols())
         view.session = session
     }
 
@@ -197,7 +200,8 @@ class TerminalActivity : ComponentActivity() {
                 Bootstrap.State.Idle -> {
                     var choosing by remember { mutableStateOf(false) }
                     if (!choosing) Button("einrichten") { choosing = true }
-                    else SetupChooser(app.packageGroups, app.bootstrap.choice ?: art.faeartz.kittylauncher.linux.SetupChoice(), onBack = { choosing = false }) { c ->
+                    else SetupChooser(app.packageGroups, app.bootstrap.choice ?: art.faeartz.kittylauncher.linux.SetupChoice(),
+                        taken = remember { art.faeartz.kittylauncher.linux.SetupChoice.takenNames(app.proot.rootfs) }, onBack = { choosing = false }) { c ->
                         app.bootstrap.choice = c
                         app.bootstrap.groups = app.packageGroups
                         onStart()
@@ -215,7 +219,10 @@ class TerminalActivity : ComponentActivity() {
                 is Bootstrap.State.Failed -> {
                     Text(state.message, color = Palette.hotPink, fontFamily = mono, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
-                    Button("nochmal", onStart)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button("nochmal", onStart)
+                        Button("auswahl ändern") { app.bootstrap.changeChoice() }
+                    }
                 }
                 Bootstrap.State.Done -> {}
             }

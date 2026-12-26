@@ -64,6 +64,10 @@ class HomeActivity : ComponentActivity() {
     /** Zusatz für Apps mit gleichem Namen (Paket bzw. .desktop-Datei). */
     private var hints by mutableStateOf<Map<LaunchItem, String>>(emptyMap())
 
+    private fun isDefaultHome(): Boolean = runCatching {
+        getSystemService(android.app.role.RoleManager::class.java).isRoleHeld(android.app.role.RoleManager.ROLE_HOME)
+    }.getOrDefault(false)
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses++
@@ -87,6 +91,7 @@ class HomeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
+        app.prefs.skipWelcomeForExisting(app.proot.installed)
         setContent {
             if (app.prefs.welcomed) Home()
             else art.faeartz.kittylauncher.welcome.Welcome(app) { app.prefs.finishWelcome() }
@@ -94,7 +99,7 @@ class HomeActivity : ComponentActivity() {
     }
 
     private enum class Mode { Home, Drawer }
-    private enum class Tab(val label: String) { Android("android"), Linux("linux") }
+    private enum class Tab(val label: String) { Android("android"), Linux("linux"), Termux("termux") }
 
     @Composable
     private fun Home() {
@@ -120,15 +125,21 @@ class HomeActivity : ComponentActivity() {
         LaunchedEffect(reload) { items = withContext(Dispatchers.IO) { repo.items() } }
         LaunchedEffect(items) { hints = duplicateHints(items) }
 
+        var lastEnter by remember { mutableLongStateOf(0L) }
         fun reset() { query = ""; mode = Mode.Home; focus.clearFocus() }
         fun open(item: LaunchItem) { repo.launch(this, item); reset() }
         fun ask(text: String) {
             val agent = prefs.agent
             if (agent == null) { pendingAsk = text; return }
-            if (!repo.agentInstalled(agent)) { pendingInstall = agent to text; return }
+            // In Termux fragt die Shell selbst, ob der Agent installiert werden soll
+            if (prefs.agentBackend == "arch" && !repo.agentInstalled(agent)) { pendingInstall = agent to text; return }
             repo.ask(this, agent, text); reset()
         }
-        BackHandler(enabled = mode != Mode.Home || query.isNotEmpty()) { reset() }
+        // Als Standard-Launcher führt Zurück nie aus dem Launcher heraus (wie die Home-Taste: zur Uhr);
+        // als normale App geöffnet verhält sich Zurück wie gewohnt.
+        BackHandler(enabled = mode != Mode.Home || query.isNotEmpty() || isDefaultHome()) {
+            if (mode != Mode.Home || query.isNotEmpty()) reset() else homePresses++
+        }
         LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); menuFor = null; pendingAsk = null; pendingInstall = null } }
 
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
@@ -145,7 +156,7 @@ class HomeActivity : ComponentActivity() {
         ) {
             when {
                 query.isNotBlank() -> Results(matches, query, prefs.showIcons, prefs.agent, ::open, { menuFor = it }, ::ask, Modifier.weight(1f))
-                mode == Mode.Drawer -> Drawer(items, tab, { tab = it }, prefs.showIcons, ::open, { menuFor = it }, Modifier.weight(1f))
+                mode == Mode.Drawer -> Drawer(items, tab, { tab = it }, prefs.showIcons, ::open, { menuFor = it }, Modifier.weight(1f)) { reload++ }
                 else -> {
                     val placements by app.widgets.placements.collectAsState()
                     val pages = 1 + (placements.maxOfOrNull { it.page } ?: 0) + 1
@@ -171,9 +182,14 @@ class HomeActivity : ComponentActivity() {
             Bar(
                 query, onQuery = { query = it }, agent = prefs.agent,
                 onEnter = {
+                    // Hardware-Enter (Tastatur, adb) meldet "Go" zweimal kurz hintereinander: einmal reicht
+                    val now = android.os.SystemClock.uptimeMillis()
+                    if (now - lastEnter < 400) return@Bar
+                    lastEnter = now
                     when (val r = route(query, matches)) {
                         is Route.Open -> open(r.item)
                         is Route.Ask -> ask(r.text)
+                        is Route.Termux -> { repo.runInTermux(this@HomeActivity, r.command); reset() }
                         Route.Nothing -> {}
                     }
                 },
@@ -212,6 +228,28 @@ class HomeActivity : ComponentActivity() {
     }
 
     // ---- Teile ----
+
+    /** Kopf im Termux-Reiter: liest ~/.shortcuts beim Öffnen neu, zeigt, was fehlt. */
+    @Composable
+    private fun TermuxTabHeader(onRefreshed: () -> Unit) {
+        var status by remember { mutableStateOf<String?>("lese ~/.shortcuts …") }
+        var tick by remember { mutableIntStateOf(0) }
+        LaunchedEffect(tick) {
+            val problem = app.termux.problem()
+            status = problem ?: withContext(Dispatchers.IO) { app.apps.refreshTermuxShortcuts() }
+            if (problem == null) onRefreshed()
+        }
+        Column(Modifier.padding(bottom = 6.dp)) {
+            status?.let { Text(it, color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp) }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("↻ neu lesen", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.clickable { tick++ }.padding(vertical = 6.dp))
+                if (status != null) Text("→ einrichten", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
+                    modifier = Modifier.clickable { startActivity(Intent(this@HomeActivity, art.faeartz.kittylauncher.apps.SettingsActivity::class.java)) }.padding(vertical = 6.dp))
+            }
+            Text("skripte aus ~/.shortcuts; die in tasks/ laufen im hintergrund. \"tx befehl\" in der leiste startet einen befehl in termux.",
+                color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        }
+    }
 
     @Composable
     private fun PageDots(count: Int, current: Int) {
@@ -259,23 +297,29 @@ class HomeActivity : ComponentActivity() {
     private fun Drawer(
         items: List<LaunchItem>, tab: Tab, setTab: (Tab) -> Unit, icons: Boolean,
         open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, modifier: Modifier,
+        onTermuxRefreshed: () -> Unit = {},
     ) {
         val prefs = app.prefs
         val shown = items.filter {
             when (tab) {
                 Tab.Android -> it is LaunchItem.AndroidApp || it is LaunchItem.Settings
                 Tab.Linux -> it is LaunchItem.LinuxApp || it is LaunchItem.Terminal
+                Tab.Termux -> it is LaunchItem.TermuxApp || it is LaunchItem.TermuxShortcut
             }
         }
         val groups = shown.groupBy { it.group }.toSortedMap(compareBy { it.ordinal })
         Column(modifier) {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (t in Tab.entries) {
+                // Termux-Reiter nur, wenn Termux installiert ist
+                for (t in Tab.entries.filter { it != Tab.Termux || app.termux.installed }) {
                     val active = t == tab
                     Text(t.label, color = if (active) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 15.sp,
                         modifier = Modifier.background(if (active) Palette.pink else Palette.surface, RoundedCornerShape(8.dp))
                             .clickable { setTab(t) }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
+            }
+            if (tab == Tab.Termux) {
+                TermuxTabHeader(onRefreshed = onTermuxRefreshed)
             }
             if (tab == Tab.Linux && !app.proot.installed) {
                 Text("Linux ist noch nicht eingerichtet.", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))

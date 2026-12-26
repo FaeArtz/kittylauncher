@@ -19,12 +19,26 @@ class Prefs(context: Context) {
 
     /** Begrüßung beim ersten Start schon durch. */
     var welcomed by mutableStateOf(sp.getBoolean("welcomed", false)); private set
+
+    /**
+     * Installationen von vor der Begrüßung (Linux schon eingerichtet oder Favoriten/Agent gesetzt) gelten als
+     * begrüßt, damit sie nach dem Update nicht wieder alles gefragt werden. Einmal beim Start.
+     */
+    fun skipWelcomeForExisting(linuxInstalled: Boolean) {
+        if (welcomed || sp.contains("welcomeStep")) return
+        if (linuxInstalled || sp.contains("agent") || sp.contains("favorites")) finishWelcome()
+    }
     fun finishWelcome() { welcomed = true; sp.edit().putBoolean("welcomed", true).remove("welcomeStep").apply() }
-    fun showWelcomeAgain() { welcomed = false; sp.edit().putBoolean("welcomed", false).remove("welcomeStep").apply() }
+    // welcomeStep gesetzt lassen: sonst hielte skipWelcomeForExisting die Begrüßung gleich wieder für erledigt
+    fun showWelcomeAgain() { welcomed = false; sp.edit().putBoolean("welcomed", false).putString("welcomeStep", "Hello").apply() }
     /** Wo die Begrüßung steht: Android startet den Launcher neu, wenn er Standard wird, dann geht es hier weiter. */
     var welcomeStep: String?
         get() = sp.getString("welcomeStep", null)
         set(v) { sp.edit().putString("welcomeStep", v).apply() }
+
+    /** Wo Agents laufen: "arch" (Standard) oder "termux". */
+    var agentBackend by mutableStateOf(sp.getString("agentBackend", "arch")!!); private set
+    fun chooseAgentBackend(b: String) { agentBackend = b; sp.edit().putString("agentBackend", b).apply() }
 
     fun chooseIcons(on: Boolean) { showIcons = on; sp.edit().putBoolean("icons", on).apply() }
     fun chooseAgent(a: Agent?) { agent = a; sp.edit().putString("agent", a?.id).apply() }

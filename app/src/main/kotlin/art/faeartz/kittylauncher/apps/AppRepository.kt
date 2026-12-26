@@ -46,6 +46,15 @@ class AppRepository(private val context: Context) {
         }
     }
 
+    companion object {
+        /**
+         * foot bringt drei Einträge mit; "terminal" in kittylauncher ist schon das Terminal, und Client/Server
+         * gehen ohne laufenden Server nicht (Wunsch von Ashley). Andere Terminals (kitty, konsole …) bleiben drin.
+         */
+        val HIDDEN_LINUX_APPS = setOf("foot", "footclient", "foot-server")
+        private val FONT_FILE = Regex("""\.(ttf|otf|ttc|pcf|pcf\.gz|pfb|woff2?)$""", RegexOption.IGNORE_CASE)
+    }
+
     /** .desktop aus dem System und aus ~/.local; die Nutzerdatei gewinnt bei gleicher ID. */
     fun linuxApps(): List<LaunchItem.LinuxApp> {
         val root = app.proot.rootfs
@@ -59,10 +68,26 @@ class AppRepository(private val context: Context) {
                 DesktopEntry.parse(id, text)?.let { byId[id] = it } ?: byId.remove(id)
             }
         }
-        return byId.values.map { LaunchItem.LinuxApp(it) }
+        return byId.values.filter { it.id !in HIDDEN_LINUX_APPS }.map { LaunchItem.LinuxApp(it) }
     }
 
-    fun items(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Settings
+    fun items(): List<LaunchItem> = androidApps() + linuxApps() + LaunchItem.Terminal + LaunchItem.Settings +
+        (if (app.termux.installed) listOf(LaunchItem.TermuxApp) + termuxShortcuts.map { LaunchItem.TermuxShortcut(it) } else emptyList())
+
+    /** Zuletzt gelesene ~/.shortcuts; neu erst, wenn der Termux-Reiter aufgeht (ein Lauf kann dauern). */
+    @Volatile var termuxShortcuts: List<art.faeartz.kittylauncher.termux.TermuxShortcut> = emptyList(); private set
+
+    /** Liest die Shortcuts neu (IO). Fehlermeldung oder null. */
+    fun refreshTermuxShortcuts(): String? {
+        val r = app.termux.shortcuts()
+        r.getOrNull()?.let { termuxShortcuts = it }
+        return r.exceptionOrNull()?.message
+    }
+
+    /** Befehl einmalig in Termux (Leiste "tx …"); leer = Termux öffnen. */
+    fun runInTermux(from: Context, command: String) {
+        app.termux.openSession(from, command.ifBlank { null }, command.ifBlank { "termux" }.take(40))?.let(::toast)
+    }
 
     /** Icon, aus dem Cache oder frisch geladen (IO, nicht im Main-Thread aufrufen). */
     fun icon(item: LaunchItem): ImageBitmap? {
@@ -72,6 +97,7 @@ class AppRepository(private val context: Context) {
                 is LaunchItem.AndroidApp -> pm.getActivityIcon(ComponentName(item.packageName, item.activity)).toBitmap(iconPx, iconPx)
                 is LaunchItem.LinuxApp -> item.entry.icon?.let { LinuxIcons.find(app.proot.rootfs, it) }?.let(::decode)
                 LaunchItem.Terminal, LaunchItem.Settings -> pm.getApplicationIcon(context.packageName).toBitmap(iconPx, iconPx)
+                LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationIcon(art.faeartz.kittylauncher.termux.Termux.PACKAGE).toBitmap(iconPx, iconPx)
             }
         }.getOrNull() ?: return null
         return bmp.asImageBitmap().also { icons.put(item.key, it) }
@@ -110,6 +136,8 @@ class AppRepository(private val context: Context) {
             is LaunchItem.LinuxApp -> launchLinux(from, item.entry)
             LaunchItem.Terminal -> from.startActivity(TerminalActivity.intent(from))
             LaunchItem.Settings -> from.startActivity(Intent(from, SettingsActivity::class.java))
+            LaunchItem.TermuxApp -> app.termux.openSession(from, null, "termux")?.let(::toast)
+            is LaunchItem.TermuxShortcut -> app.termux.runShortcut(from, item.shortcut)?.let(::toast)
         }
     }
 
@@ -123,9 +151,9 @@ class AppRepository(private val context: Context) {
         // pacmans eigener Rückfrage im Terminal.
         if (!hasFonts()) {
             val name = art.faeartz.kittylauncher.agent.Shell.quote(entry.name)
-            from.startActivity(TerminalActivity.intent(from,
+            from.startActivity(TerminalActivity.intent(from, null, "Schrift", rootCommand =
                 "echo \"→ \"$name\" braucht eine Schrift, im Arch ist noch keine.\"; " +
-                    "${app.proot.root("pacman -Syu --needed ttf-dejavu")} && echo \"→ fertig, tipp \"$name\" nochmal an\"", "Schrift"))
+                    "pacman -Syu --needed ttf-dejavu && echo \"→ fertig, tipp \"$name\" nochmal an\""))
             return
         }
         // Compositor muss laufen, bevor das Programm seinen Socket sucht
@@ -164,11 +192,16 @@ class AppRepository(private val context: Context) {
         }
 
     fun ask(from: Context, agent: Agent, prompt: String) {
-        val command = agent.installAndRun(prompt, agentInstalled(agent), app.proot::root)
-        from.startActivity(TerminalActivity.intent(from, command, agent.label))
+        if (app.prefs.agentBackend == "termux") {
+            val run = agent.command(prompt)
+            val cmd = art.faeartz.kittylauncher.termux.TermuxIntents.agentCommand(agent.binary, agent.npmPackage, agent.label, run)
+            app.termux.openSession(from, cmd, agent.label)?.let(::toast)
+            return
+        }
+        // Installieren als root vor der Benutzer-Shell (geht auch ohne sudo), starten als Benutzer
+        val installed = agentInstalled(agent)
+        val rootPart = if (installed) null else "echo '→ installiere ${agent.label}…' && ${agent.install}"
+        from.startActivity(TerminalActivity.intent(from, agent.runOrHint(prompt), agent.label, rootCommand = rootPart))
     }
 
-    private companion object {
-        val FONT_FILE = Regex("""\.(ttf|otf|ttc|pcf|pcf\.gz|pfb|woff2?)$""", RegexOption.IGNORE_CASE)
-    }
 }

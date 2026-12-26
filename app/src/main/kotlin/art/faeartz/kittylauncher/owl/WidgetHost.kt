@@ -2,6 +2,7 @@ package art.faeartz.kittylauncher.owl
 
 import android.content.Context
 import art.faeartz.kittylauncher.linux.Proot
+import art.faeartz.kittylauncher.terminal.TerminalActivity
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -51,7 +52,19 @@ class WidgetHost(
     private var needsLinux = false
     private val sourceErrors = java.util.concurrent.ConcurrentHashMap<String, String>()
     /** Hinweis statt leerer Werte, solange Linux fehlt und das Widget Befehle braucht. */
-    private val linuxHint: String? get() = if (needsLinux && !proot.installed) "braucht Linux: einmal im Terminal einrichten" else null
+    private val linuxHint: String? get() = when {
+        !needsLinux -> null
+        inTermux -> termux.problem()?.let { "termux: $it" }
+        !proot.installed -> "braucht Linux: einmal im Terminal einrichten"
+        else -> null
+    }
+    private val termux get() = (context.applicationContext as art.faeartz.kittylauncher.KittyApp).termux
+    /** Befehle dieses Widgets laufen in Termux (Schalter im Rechte-Dialog). */
+    val inTermux: Boolean get() = permissions.termux(widget)
+
+    /** cmd/run im Arch oder in Termux, je nach Schalter. */
+    private fun command(cmd: String, timeoutSec: Double): SourceOutput =
+        if (inTermux) termux.run(cmd, timeoutSec) else sources.cmd(cmd, timeoutSec)
     /** Liest das Widget `time`? Dann zeichnen seine Canvases flüssig neu. */
     val animated: Boolean = Regex("""(?<![\w.])time(?![\w(])""").containsMatchIn(source)
     private var zones = JSONArray()
@@ -165,7 +178,7 @@ class WidgetHost(
             }
             when (kind) {
                 "clock" -> handle(Owl.call("setValue", id, JSONObject().put("name", name).put("value", now / 1000.0)))
-                "cmd" -> if (arg != null) run(name, s.optBoolean("status")) { sources.cmd(arg, s.optDouble("timeout", 10.0)) }
+                "cmd" -> if (arg != null) run(name, s.optBoolean("status")) { command(arg, s.optDouble("timeout", 10.0)) }
                 "http" -> if (arg != null) run(name, s.optBoolean("status")) { sources.http(arg, s.optJSONObject("headers"), s.optDouble("timeout", 10.0)) }
                 "file" -> if (arg != null) run(name, true) { sources.file(arg).first }
                 else -> if (kind.startsWith("android.")) {
@@ -249,10 +262,18 @@ class WidgetHost(
     fun rightsChanged() {
         lastRun.clear()
         sourceErrors.clear()
+        // sonst liest file() erst nach der nächsten Dateiänderung wieder
+        fileStamps.clear()
     }
 
     /** Für `x = run("…")`: Befehl im Arch, Ausgabe getrimmt als neuer Wert. */
-    fun runForValue(command: String): String = sources.cmd(command, 30.0).out.trimEnd()
+    fun runForValue(cmd: String): String = command(cmd, 30.0).out.trimEnd()
+
+    /** terminal("…") aus einem Widget: Arch-Terminal oder Termux-Sitzung. */
+    fun openTerminal(from: Context, cmd: String, title: String?) {
+        if (inTermux) termux.openSession(from, cmd.ifBlank { null }, title ?: "widget")
+        else from.startActivity(TerminalActivity.intent(from, cmd, title).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
 
     companion object {
         const val TICK_MS = 250L

@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Begrüßung: Linux im Hintergrund nicht vom Akku-Sparen beenden lassen (nur auf Nachfrage) -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- Termux als zweites Linux (RUN_COMMAND); der Nutzer erteilt sie in den Einstellungen -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
 
     <!-- Nur Apps mit Launcher-Eintrag sichtbar machen, kein QUERY_ALL_PACKAGES -->
     <queries>
@@ -16,6 +18,8 @@
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
+        <!-- Termux als zweites Linux: ohne das ist es ab Android 11 für uns unsichtbar -->
+        <package android:name="com.termux" />
     </queries>
 
     <application
@@ -73,5 +77,7 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Hält eine Linux-Umgebung (proot) und ihren Wayland-Compositor am Laufen, solange der Nutzer Linux-Programme nutzt." />
         </service>
+        <!-- Ergebnisse von Termux-Befehlen; nur über unser PendingIntent erreichbar -->
+        <receiver android:name=".termux.TermuxResultReceiver" android:exported="false" />
     </application>
 </manifest>

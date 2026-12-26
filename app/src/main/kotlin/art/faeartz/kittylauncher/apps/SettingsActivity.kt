@@ -19,6 +19,7 @@ import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.PackagePicker
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -48,6 +49,12 @@ class SettingsActivity : ComponentActivity() {
                 Section("agent")
                 for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
                 Choice("jedes mal fragen", "keiner als standard", p.agent == null) { p.chooseAgent(null) }
+                p.agent?.let { a ->
+                    if (app.proot.installed) Link("${a.label} im arch neu installieren") {
+                        startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, a.label,
+                            rootCommand = "echo '→ installiere ${a.label} neu…' && ${a.install}"))
+                    }
+                }
 
                 Section("linux-tastatur")
                 for ((id, label) in listOf("de" to "deutsch", "us" to "englisch (us)")) {
@@ -62,6 +69,9 @@ class SettingsActivity : ComponentActivity() {
                     LinuxPackages(app)
                 }
 
+                Section("termux")
+                TermuxSection(app)
+
                 Section("android")
                 Link("standard-launcher wählen") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                 Link("begrüßung nochmal zeigen") {
@@ -72,6 +82,56 @@ class SettingsActivity : ComponentActivity() {
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
             }
         }
+    }
+
+    private var termuxTick by mutableIntStateOf(0)
+    private val askTermux = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { termuxTick++ }
+
+    /** Termux als zweites Linux: Status, Einrichtung, wo Agents laufen. Arch bleibt Standard. */
+    @Composable private fun TermuxSection(app: KittyApp) {
+        val t = app.termux
+        val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(owner) { owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) { termuxTick++ } }
+        val installed = remember(termuxTick) { t.installed }
+        val permitted = remember(termuxTick) { t.permitted }
+        var test by remember { mutableStateOf<String?>(null) }
+        val scope = rememberCoroutineScope()
+        Text("termux kann neben dem arch laufen: \"tx befehl\" in der leiste, agents, widget-befehle und ~/.shortcuts im drawer.",
+            color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        Status(installed, "termux ist installiert", "termux fehlt (am besten von f-droid oder github, die play-version ist veraltet)")
+        if (!installed) return
+        Status(permitted, "darf befehle in termux ausführen", "berechtigung fehlt")
+        if (!permitted) OutlineButton("berechtigung erlauben") { askTermux.launch(art.faeartz.kittylauncher.termux.Termux.PERMISSION) }
+        Text("einmal in termux ausführen, damit termux befehle von kittylauncher annimmt:", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+        Text(art.faeartz.kittylauncher.termux.Termux.SETUP_COMMAND, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            OutlineButton("kopieren", Palette.dim) {
+                getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(
+                    android.content.ClipData.newPlainText("termux", art.faeartz.kittylauncher.termux.Termux.SETUP_COMMAND))
+                android.widget.Toast.makeText(this@SettingsActivity, "kopiert", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            OutlineButton("termux öffnen", Palette.dim) { t.openSession(this@SettingsActivity, null, "termux") }
+        }
+        if (permitted) {
+            Row(Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlineButton("verbindung testen") {
+                    test = "…"
+                    scope.launch {
+                        val r = withContext(Dispatchers.IO) { t.run("echo ok; uname -m", 10.0) }
+                        test = if (r.code == 0 && r.out.startsWith("ok")) "✓ termux antwortet (${r.out.lines().getOrNull(1).orEmpty()})" else "✗ ${r.err.ifBlank { "code ${r.code}" }}"
+                    }
+                }
+            }
+            test?.let { Text(it, color = if (it.startsWith("✓")) Palette.lilac else Palette.hotPink, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp)) }
+        }
+        Text("agents laufen in", color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(top = 14.dp))
+        val p = app.prefs
+        Choice("arch", "standard; claude code, opencode und codex laufen dort sicher", p.agentBackend == "arch") { p.chooseAgentBackend("arch") }
+        Choice("termux", "fragt beim ersten mal, ob nodejs + agent installiert werden; nicht jeder agent läuft unter termux", p.agentBackend == "termux") { p.chooseAgentBackend("termux") }
+    }
+
+    @Composable private fun Status(ok: Boolean, yes: String, no: String) {
+        Text(if (ok) "✓ $yes" else "✗ $no", color = if (ok) Palette.lilac else Palette.hotPink, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 4.dp))
     }
 
     /** Haken = installiert. Ändern öffnet ein Terminal mit pacman bzw. kitty-aur; pacman fragt dort selbst nach. */
@@ -101,9 +161,9 @@ class SettingsActivity : ComponentActivity() {
             Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlineButton("verwerfen", Palette.dim) { selected = installed }
                 OutlineButton("im terminal anwenden") {
-                    val command = Packages.command(add, remove, groups, confirm = true)
-                        .split(" && ").joinToString(" && ") { part -> if (part.startsWith("kitty-aur")) part else app.proot.root(part) }
-                    startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, command, "pakete"))
+                    // Als root vor der Shell, mit frischer Datenbank (sonst 404 bei veralteten Paketen)
+                    val command = "pacman -Sy && " + Packages.command(add, remove, groups, confirm = true)
+                    startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, null, "pakete", rootCommand = command))
                 }
             }
         }

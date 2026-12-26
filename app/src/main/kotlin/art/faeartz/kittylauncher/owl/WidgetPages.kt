@@ -44,8 +44,10 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, onAdd: () -> Unit) {
     val mine = placements.filter { it.page == page }
     var menuFor by remember { mutableStateOf<Placement?>(null) }
     BoxWithConstraints(Modifier.fillMaxSize()) {
-        val cell = maxWidth / GRID_COLS
-        val rows = gridRows(maxWidth.value, maxHeight.value)
+        // Querformat/aufgeklappt: die Zelle ist dann breit, die Seite flach. So klein, dass die belegten Reihen passen
+        val usedRows = mine.maxOfOrNull { it.row + it.h } ?: 1
+        val cell = minOf(maxWidth / GRID_COLS, maxHeight / usedRows)
+        val rows = maxOf(usedRows, (maxHeight / cell).toInt())
         mine.forEach { p ->
             key(p.instance) {
                 val host = remember(p.instance, generation) { widgets.host(p) }
@@ -95,8 +97,9 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
     val frame = remember { mutableLongStateOf(0L) }
     val animated = remember(host) { host.animated }
 
-    LaunchedEffect(cell, p.w, p.h) { host.setTile(p.w, p.h, cell.value * p.w, cell.value * p.h) }
-    DisposableEffect(visible) {
+    // host im Schlüssel: nach "aktualisieren" kommt ein neuer Host, der muss gestartet werden (Ashleys Fund)
+    LaunchedEffect(host, cell, p.w, p.h) { host.setTile(p.w, p.h, cell.value * p.w, cell.value * p.h) }
+    DisposableEffect(visible, host) {
         if (visible) host.start()
         onDispose { host.stop() }
     }
@@ -209,6 +212,21 @@ private fun RightsDialog(app: KittyApp, widget: String, onDismiss: () -> Unit) {
                     }
                 }
             }
+            // Befehle in Termux statt im Arch: nur sinnvoll, wenn das Widget Befehle hat und Termux da ist
+            if (RightKinds.SHELL in r?.let { RightKinds.used(it) }.orEmpty() && app.termux.installed) {
+                var tx by remember { mutableStateOf(app.widgets.permissions.termux(widget)) }
+                Row(Modifier.fillMaxWidth().clickable {
+                    tx = !tx
+                    app.widgets.permissions.setTermux(widget, tx)
+                    app.widgets.rightsChanged(widget)
+                }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (tx) "[x] " else "[ ] ", color = if (tx) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
+                    Column {
+                        Text("befehle in termux statt im arch", color = if (tx) Palette.foreground else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
+                        Text("z. b. für termux-api wie termux-battery-status", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                    }
+                }
+            }
             OutlineButton("fertig", onClick = onDismiss)
         }
     }
@@ -318,6 +336,13 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
                         val update = p is Pick.Store && client.isInstalled(p.e.id)
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             if (update) {
+                                val e = (p as Pick.Store).e
+                                val tiles = widgets.placements.value.count { it.widget == "store:${e.id}" }
+                                OutlineButton(if (tiles > 0) "deinstallieren ($tiles kachel${if (tiles == 1) "" else "n"})" else "deinstallieren", Palette.dim) {
+                                    widgets.uninstallStore(e.id)
+                                    refresh++
+                                    pick = null
+                                }
                                 OutlineButton("aktualisieren") {
                                     val e = (p as Pick.Store).e
                                     client.install(e, source ?: return@OutlineButton)
@@ -326,12 +351,18 @@ fun AddWidgetDialog(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, o
                                     pick = null
                                 }
                             }
-                            OutlineButton(if (update) "dazulegen" else "hinzufügen") {
+                            // Gezeigt wird die neue Version samt Rechten; dann auch die neue anlegen (Ashleys Fund).
+                            // Eine Datei pro Widget: die schon liegenden Kacheln bekommen sie mit.
+                            val newer = p is Pick.Store && update && client.installedSha(p.e.id) != p.e.sha256
+                            OutlineButton(if (newer) "aktualisieren + dazulegen" else if (update) "dazulegen" else "hinzufügen") {
                                 val src = source ?: return@OutlineButton
                                 val entry = when (p) {
                                     is Pick.Local -> p.e
                                     is Pick.Store -> {
-                                        if (!client.isInstalled(p.e.id)) client.install(p.e, src)
+                                        if (!client.isInstalled(p.e.id) || newer) {
+                                            client.install(p.e, src)
+                                            if (newer) widgets.reload("store:${p.e.id}")
+                                        }
                                         CatalogEntry("store:${p.e.id}", p.e.name, src, bundled = false, fromStore = true)
                                     }
                                 }

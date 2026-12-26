@@ -5,7 +5,12 @@ sealed interface Route {
     data class Open(val item: LaunchItem) : Route
     data class Ask(val text: String) : Route
     data object Nothing : Route
+    /** "tx befehl": einmalig in Termux; leerer Befehl = Termux öffnen. */
+    data class Termux(val command: String) : Route
 }
+
+/** Präfix in der Leiste für einen Befehl in Termux. */
+const val TERMUX_PREFIX = "tx"
 
 /**
  * Kurze Eingaben, die eine App treffen, öffnen sie; Sätze (ab drei Wörtern) oder Eingaben ohne Treffer
@@ -14,6 +19,8 @@ sealed interface Route {
 fun route(query: String, matches: List<LaunchItem>): Route {
     val q = query.trim()
     if (q.isEmpty()) return Route.Nothing
+    if (q == TERMUX_PREFIX) return Route.Termux("")
+    if (q.startsWith("$TERMUX_PREFIX ")) return Route.Termux(q.removePrefix(TERMUX_PREFIX).trim())
     val words = q.split(Regex("\\s+")).size
     val first = matches.firstOrNull()
     return when {

@@ -12,5 +12,6 @@ if [ -z "${ANDROID_HOME:-}" ] || [ ! -d "$ANDROID_HOME/ndk/$NDK_VERSION" ]; then
   ANDROID_HOME="$HOME/Android/Sdk"
 fi
 export ANDROID_HOME
+export ANDROID_SDK_ROOT="$ANDROID_HOME"
 export ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION"
 export CARGO_TARGET_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/native/target"

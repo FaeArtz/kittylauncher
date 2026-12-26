@@ -29,6 +29,21 @@ sealed interface LaunchItem {
         override val keywords = listOf("shell", "bash", "konsole")
     }
 
+    data object TermuxApp : LaunchItem {
+        override val label = "Termux"
+        override val group = Group.Tools
+        override val key = "t:termux"
+        override val keywords = listOf("termux", "shell", "tx")
+    }
+
+    /** Skript aus Termux' ~/.shortcuts. */
+    data class TermuxShortcut(val shortcut: art.faeartz.kittylauncher.termux.TermuxShortcut) : LaunchItem {
+        override val label get() = shortcut.name
+        override val group get() = Group.Tools
+        override val key get() = "x:${shortcut.path}"
+        override val keywords get() = listOf("termux", "shortcut")
+    }
+
     data object Settings : LaunchItem {
         override val label = "kittylauncher Einstellungen"
         override val group = Group.System

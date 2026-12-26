@@ -21,12 +21,16 @@ enum class Agent(val id: String, val label: String, val binary: String, val npmP
      * Eine kaputte Installation (z. B. von npm ohne --allow-scripts) fällt erst auf, wenn der Agent mit Fehler endet:
      * startet dann nicht einmal `--version`, wird er neu installiert. Im Normalfall kostet das nichts.
      */
-    fun installAndRun(prompt: String, installed: Boolean, root: (String) -> String = { it }): String {
+    /** Node + Agent installieren; läuft als root (TerminalActivity rootCommand). */
+    val install: String get() = "pacman -Syu --needed --noconfirm nodejs npm && npm install -g --allow-scripts=$npmPackage $npmPackage"
+
+    /**
+     * Startet den Agent als Benutzer. Ist die Installation kaputt (startet nicht einmal `--version`),
+     * steht da, wie man sie repariert; reparieren braucht root, darum nicht von hier aus.
+     */
+    fun runOrHint(prompt: String): String {
         val run = command(prompt)
-        // Als eigener Benutzer brauchen pacman und npm -g sudo ([root])
-        val install = "${root("pacman -Syu --needed --noconfirm nodejs npm")} && ${root("npm install -g --allow-scripts=$npmPackage $npmPackage")}"
-        if (!installed) return "echo '→ installiere $label…' && $install && $run"
-        return "$run || { $binary --version >/dev/null 2>&1 || { echo '→ $label startet nicht, installiere neu…' && $install && $run; }; }"
+        return "$run || { $binary --version >/dev/null 2>&1 || echo '→ $label startet nicht. kittylauncher-einstellungen → agent: neu installieren'; }"
     }
 
     companion object {

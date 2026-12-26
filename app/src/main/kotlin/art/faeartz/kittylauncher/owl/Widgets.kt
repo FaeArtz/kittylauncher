@@ -41,6 +41,11 @@ class Widgets(private val app: KittyApp) {
         _placements.value.filter { it.widget == widget }.forEach { p -> hosts[p.instance]?.rightsChanged() }
     }
 
+    /** Nach einem Wechsel Arch/Termux: Quellen neu abfragen. */
+    fun rightsChanged(widget: String) {
+        _placements.value.filter { it.widget == widget }.forEach { p -> hosts[p.instance]?.rightsChanged() }
+    }
+
     /** Rechte und Größe, ohne das Widget zu starten. */
     suspend fun rights(src: String): JSONObject = Owl.call("rights", 0, JSONObject().put("src", src))
 
@@ -66,6 +71,14 @@ class Widgets(private val app: KittyApp) {
         app.scope.launch { hosts.remove(p.instance)?.close() }
         store.forget(p.instance)
         update(_placements.value.filter { it.instance != p.instance })
+    }
+
+    /** Store-Widget ganz entfernen: alle Kacheln davon, die Datei und seine Rechte. */
+    fun uninstallStore(id: String) {
+        val widget = "store:$id"
+        _placements.value.filter { it.widget == widget }.forEach(::remove)
+        storeClient.uninstall(id)
+        permissions.forget(widget)
     }
 
     /** Größe oder Stelle ändern, wenn Platz ist; sonst bleibt alles wie es war. */

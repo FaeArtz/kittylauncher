@@ -31,7 +31,7 @@ import art.faeartz.kittylauncher.ui.Palette
  * fest dabei ist nur das nackte Arch (Schlüssel, Mirrors, Update).
  */
 @Composable
-fun SetupChooser(groups: List<PackageGroup>, initial: SetupChoice, onBack: (() -> Unit)?, onStart: (SetupChoice) -> Unit) {
+fun SetupChooser(groups: List<PackageGroup>, initial: SetupChoice, taken: Set<String> = emptySet(), onBack: (() -> Unit)?, onStart: (SetupChoice) -> Unit) {
     var page by remember { mutableIntStateOf(0) }
     var asUser by remember { mutableStateOf(initial.user != null) }
     var name by remember { mutableStateOf(initial.user ?: "") }
@@ -58,7 +58,7 @@ fun SetupChooser(groups: List<PackageGroup>, initial: SetupChoice, onBack: (() -
                     Field("nochmal", pw2, secret = true, onChange = { pw2 = it })
                 }
             }
-            val problem = choice.problem(pw2)
+            val problem = choice.problem(pw2, taken)
             if (problem != null) Text(problem, color = if (problem == SetupChoice.EMPTY_NAME) Palette.dim else Palette.hotPink,
                 fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
             Spacer(Modifier.height(16.dp))

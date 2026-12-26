@@ -29,7 +29,7 @@ class ActionRunner(private val context: Context) {
         }
         return when (name) {
             "run" -> withContext(Dispatchers.IO) { host.runForValue(s(0)) }
-            "terminal" -> main { context.startActivity(TerminalActivity.intent(context, s(0), s(1).ifEmpty { null }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            "terminal" -> main { host.openTerminal(context, s(0), s(1).ifEmpty { null }) }
             "url", "open" -> main {
                 val uri = Uri.parse(s(0))
                 if (uri.scheme in setOf("https", "http", "mailto", "tel", "sms", "geo")) {

@@ -17,16 +17,15 @@ class AgentsTest {
     }
 
     @Test fun installiertBeiBedarf() {
-        val s = Agent.Codex.installAndRun("hallo", installed = false)
+        val s = Agent.Codex.install
         // npm führt Installationsskripte nur noch mit Erlaubnis aus; ohne startet opencode nicht
         assertTrue(s.contains("npm install -g --allow-scripts=@openai/codex @openai/codex"))
         // -S ohne -yu wäre ein Teil-Upgrade: neues Node gegen altes openssl
         assertTrue(s.contains("pacman -Syu --needed --noconfirm nodejs npm"))
-        assertTrue(s.endsWith("codex 'hallo'"))
-        val ok = Agent.Codex.installAndRun("hallo", installed = true)
-        assertTrue(ok.startsWith("codex 'hallo' || "))
-        // Reparatur nur, wenn nicht einmal --version geht
-        assertTrue(ok.contains("codex --version >/dev/null 2>&1 || {"))
-        assertTrue(ok.contains("npm install -g --allow-scripts=@openai/codex @openai/codex"))
+        assertTrue("sudo" !in s)
+        val run = Agent.Codex.runOrHint("hallo")
+        assertTrue(run.startsWith("codex 'hallo' || "))
+        // Hinweis nur, wenn nicht einmal --version geht
+        assertTrue(run.contains("codex --version >/dev/null 2>&1 || echo"))
     }
 }

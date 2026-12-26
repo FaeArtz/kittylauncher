@@ -173,6 +173,7 @@ private fun AgentStep(app: KittyApp) {
     Choice("jedes mal fragen", "keiner als standard", p.agent == null) { p.chooseAgent(null) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PermissionsStep(status: SystemStatus, refresh: () -> Unit) {
     val context = LocalContext.current
@@ -199,12 +200,15 @@ private fun PermissionsStep(status: SystemStatus, refresh: () -> Unit) {
         }
     }
 
+    // Den Phantom-Process-Killer gibt es erst ab Android 12
+    if (Build.VERSION.SDK_INT < 31) return
     Section("hintergrund-prozesse")
     Body("android 12 und neuer beendet linux-programme, wenn zu viele laufen (\"phantom process killer\"). " +
         "abschalten: entwickleroptionen → \"einschränkungen für untergeordnete prozesse deaktivieren\", " +
         "oder am pc:", dim = true)
     Text(WelcomeStep.PHANTOM_ADB, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    // FlowRow: auf schmalen Displays bricht der zweite Knopf um, statt abgeschnitten zu werden
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlineButton("befehl kopieren", Palette.dim) {
             context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("adb", WelcomeStep.PHANTOM_ADB))
             android.widget.Toast.makeText(context, "kopiert", android.widget.Toast.LENGTH_SHORT).show()
@@ -234,6 +238,7 @@ private fun LinuxStep(app: KittyApp, onDone: () -> Unit) {
     }
     Spacer(Modifier.height(8.dp))
     Body("oder später: in der leiste \"terminal\" tippen.", dim = true)
+    if (app.termux.installed) Body("du nutzt termux? das geht zusätzlich: einstellungen → termux.", dim = true)
 }
 
 @Composable private fun Body(text: String, dim: Boolean = false) {

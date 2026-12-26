@@ -12,6 +12,10 @@ object GuestFs {
 
     /** Gast-Pfad → Datei im Rootfs, Links aufgelöst; null bei Schleife oder Ausbruch. */
     fun resolve(rootfs: File, guestPath: String): File? {
+        // proot --link2symlink legt Hardlinks als Symlinks mit absolutem HOST-Pfad an (PROOT_L2S_DIR,
+        // kanonisch: /data/data/… statt /data/user/0/…). Diesen Teil abschneiden, Rest ist ein Gast-Pfad.
+        val hostPrefixes = listOfNotNull(rootfs.absolutePath, runCatching { rootfs.canonicalPath }.getOrNull())
+            .distinct().map { it.trimEnd('/') + "/" }
         var parts = ArrayDeque(split(guestPath))
         val done = ArrayList<String>()
         var hops = 0
@@ -25,7 +29,8 @@ object GuestFs {
             val host = File(rootfs, done.joinToString("/"))
             if (Files.isSymbolicLink(host.toPath())) {
                 if (++hops > MAX_LINKS) return null
-                val target = Files.readSymbolicLink(host.toPath()).toString()
+                val raw = Files.readSymbolicLink(host.toPath()).toString()
+                val target = hostPrefixes.firstOrNull { raw.startsWith(it) }?.let { "/" + raw.removePrefix(it) } ?: raw
                 done.removeAt(done.lastIndex)
                 if (target.startsWith("/")) done.clear()
                 parts = ArrayDeque(split(target) + parts)
