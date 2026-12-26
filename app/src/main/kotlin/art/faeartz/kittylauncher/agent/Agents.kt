@@ -16,12 +16,16 @@ enum class Agent(val id: String, val label: String, val binary: String, val npmP
         }
     }
 
-    /** Installiert Node + Agent, falls nötig, und startet ihn. Danach bleibt eine Shell offen. */
+    /**
+     * Installiert Node + Agent, falls nötig, und startet ihn. Danach bleibt eine Shell offen.
+     * Eine kaputte Installation (z. B. von npm ohne --allow-scripts) fällt erst auf, wenn der Agent mit Fehler endet:
+     * startet dann nicht einmal `--version`, wird er neu installiert. Im Normalfall kostet das nichts.
+     */
     fun installAndRun(prompt: String, installed: Boolean): String {
         val run = command(prompt)
-        if (installed) return run
-        return "echo '→ installiere $label…' && pacman -Syu --needed --noconfirm nodejs npm && " +
-            "npm install -g --allow-scripts=$npmPackage $npmPackage && $run"
+        val install = "pacman -Syu --needed --noconfirm nodejs npm && npm install -g --allow-scripts=$npmPackage $npmPackage"
+        if (!installed) return "echo '→ installiere $label…' && $install && $run"
+        return "$run || { $binary --version >/dev/null 2>&1 || { echo '→ $label startet nicht, installiere neu…' && $install && $run; }; }"
     }
 
     companion object {

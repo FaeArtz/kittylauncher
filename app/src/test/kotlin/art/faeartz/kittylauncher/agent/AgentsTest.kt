@@ -23,6 +23,10 @@ class AgentsTest {
         // -S ohne -yu wäre ein Teil-Upgrade: neues Node gegen altes openssl
         assertTrue(s.contains("pacman -Syu --needed --noconfirm nodejs npm"))
         assertTrue(s.endsWith("codex 'hallo'"))
-        assertEquals("codex 'hallo'", Agent.Codex.installAndRun("hallo", installed = true))
+        val ok = Agent.Codex.installAndRun("hallo", installed = true)
+        assertTrue(ok.startsWith("codex 'hallo' || "))
+        // Reparatur nur, wenn nicht einmal --version geht
+        assertTrue(ok.contains("codex --version >/dev/null 2>&1 || {"))
+        assertTrue(ok.contains("npm install -g --allow-scripts=@openai/codex @openai/codex"))
     }
 }
