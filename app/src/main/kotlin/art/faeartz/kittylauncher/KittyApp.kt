@@ -50,10 +50,13 @@ class KittyApp : Application() {
     val voice by lazy { art.faeartz.kittylauncher.voice.Voice(this) }
     val screenPrefs by lazy { art.faeartz.kittylauncher.screen.ScreenPrefs(this) }
     val screen by lazy { art.faeartz.kittylauncher.screen.ScreenCommands(this) }
+    val backups by lazy { art.faeartz.kittylauncher.backup.Backups(this) }
     val updates by lazy { art.faeartz.kittylauncher.update.Updates(this) }
 
     override fun onCreate() {
         super.onCreate()
+        // Vor allem, was Einstellungen liest
+        art.faeartz.kittylauncher.backup.Backups.applyStaged(this)
         // Halten Compose-Zustand: entstünden sie erst nebenbei in einem anderen Thread, während ein Fenster sich
         // aufbaut, stürzt es ab ("Reading a state that was created after the snapshot was taken")
         prefs; purrPrefs; handy; updates; voice; voice.models; screenPrefs; terminals

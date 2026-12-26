@@ -123,6 +123,8 @@ private fun Hello() {
     Body("swipe sideways: widgets. swipe up: all apps.")
     Spacer(Modifier.height(16.dp))
     Body("a few questions and you're ready. you can skip everything and change it later in the settings.", dim = true)
+    val context = LocalContext.current
+    Link("restore a backup") { context.startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(context, art.faeartz.kittylauncher.apps.SettingsPage.BACKUP)) }
 }
 
 @Composable

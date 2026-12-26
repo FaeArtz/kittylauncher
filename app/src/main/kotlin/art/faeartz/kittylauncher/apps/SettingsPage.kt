@@ -15,6 +15,7 @@ enum class SettingsPage(val id: String, val label: String, val group: String) {
     FILES("files", "phone files", "linux and phone"),
     PURR("purr", "purr", "linux and phone"),
     UPDATES("updates", "updates", "kittylauncher"),
+    BACKUP("backup", "backup", "kittylauncher"),
     LAUNCHER("launcher", "launcher", "kittylauncher");
 
     companion object {

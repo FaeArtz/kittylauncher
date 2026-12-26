@@ -121,6 +121,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 if (on.isEmpty()) "linux may not use your phone" else "linux may use: " + on.joinToString(", ") { it.label }
             }
             SettingsPage.UPDATES -> app.updates.available?.let { "${it.tag} is out" } ?: "installed: ${app.updates.current}"
+            SettingsPage.BACKUP -> "save or restore settings and widgets"
             SettingsPage.LAUNCHER -> "default launcher, welcome screens, licenses"
         }
     }
@@ -182,6 +183,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             SettingsPage.FILES -> HandySection(app)
             SettingsPage.PURR -> PurrSection(app)
             SettingsPage.UPDATES -> UpdateSection(app)
+            SettingsPage.BACKUP -> art.faeartz.kittylauncher.backup.BackupSection(app, { Section(it) }) { label, hint, on, set -> Toggle(label, hint, on, set) }
             SettingsPage.LAUNCHER -> {
                 Link("choose default launcher") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                 Link("show the welcome screens again") {

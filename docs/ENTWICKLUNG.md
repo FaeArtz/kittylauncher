@@ -30,6 +30,11 @@ Terminal tile: `terminal/TileTerminals.kt` keeps the shells per tile in the app,
 tap it. A tap opens it over the whole home screen (`TerminalPane.kt`, shared with the terminal window), closing leaves the
 shell running. "command" in the tile menu sets what it runs, for example `btop`.
 
+Backup: `backup/`. A zip with `backup.json` (settings), widgets, cats and the background picture. `Fields` in `Backup.kt` lists
+which settings go in and their types; a new setting only ends up in backups once it is listed there. Passwords and everything
+that allows linux or agents something stay out. A restore is only put aside and applied at the next start, before anything
+reads the settings. Widgets that are new on the phone start without permissions unless you allow them.
+
 The terminal comes with two helpers from kittylauncher:
 `kitty-mirrors` measures the Arch ARM mirrors and writes down the fastest ones that are up to date (runs
 during setup, and once after updating an old installation). `kitty-aur yay`, `kitty-aur paru`
