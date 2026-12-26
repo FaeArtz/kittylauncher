@@ -1,0 +1,75 @@
+widget "2048" {
+  size: 4x4
+  padding: 8
+  meta { owl: 12; description: "Swipe, same numbers merge. How far do you get?"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
+
+  state board = [0, 0, 0, 0, 0, 2, 0, 0, 0, 0, 2, 0, 0, 0, 0, 0] persist
+  state points = 0 persist
+  state best = 0 persist
+  let steps = [2, 4, 8, 16, 32, 64, 128, 256, 512, 1024, 2048]
+  state dx0 = 0
+  state dy0 = 0
+  state way = ""
+
+  // the four lines in the direction of the swipe, each from the wall it runs into
+  let cells = way == "left" ? range(4).map(r => range(4).map(k => r * 4 + k))
+    : way == "right" ? range(4).map(r => range(4).map(k => r * 4 + 3 - k))
+    : way == "up" ? range(4).map(r => range(4).map(k => k * 4 + r))
+    : range(4).map(r => range(4).map(k => (3 - k) * 4 + r))
+  let slid = cells.map(l => reduce(l.map(i => board[i]).filter(v => v > 0),
+    (a, v) => a.open && last(a.out) == v ? {out: take(a.out, len(a.out) - 1) + [v * 2], open: false, won: a.won + v * 2} : {out: a.out + [v], open: true, won: a.won},
+    {out: [], open: false, won: 0}))
+  let moved = range(16).map(i => way == "left" ? slid[floor(i / 4)].out[i % 4] ?? 0
+    : way == "right" ? slid[floor(i / 4)].out[3 - i % 4] ?? 0
+    : way == "up" ? slid[i % 4].out[floor(i / 4)] ?? 0
+    : slid[i % 4].out[3 - floor(i / 4)] ?? 0)
+  let stuck = all(board, v => v > 0) && !any(range(16), i => (i % 4 < 3 && board[i] == board[i + 1]) || (i < 12 && board[i] == board[i + 4]))
+
+  Column {
+    fill: true
+    gap: 6
+    align: center
+    Row {
+      fill: width
+      align: center
+      Text { text: points; style: title; color: magenta; weight: 1 }
+      Text { text: "best ${best}"; style: small; color: muted }
+      Text { text: "new"; style: small; color: accent; padding: 6
+        onTap: { points = 0; way = ""; let a = random(16); board = set(set(range(16).map(i => 0), a, 2), (a + random(1, 15)) % 16, 2) } }
+    }
+    Canvas {
+      weight: 1
+      fill: width
+      onDrag: { dx0 = dx0 + dx; dy0 = dy0 + dy }
+      onDragEnd: {
+        if max(abs(dx0), abs(dy0)) > 20 {
+          way = abs(dx0) > abs(dy0) ? (dx0 > 0 ? "right" : "left") : (dy0 > 0 ? "down" : "up")
+          if toJson(moved) != toJson(board) {
+            points = points + sum(slid.map(l => l.won))
+            best = max(best, points)
+            let next = moved
+            let free = range(16).filter(i => next[i] == 0)
+            board = set(next, free[random(len(free))], random(10) == 0 ? 4 : 2)
+          }
+        }
+        dx0 = 0
+        dy0 = 0
+      }
+      let s = min(width, height)
+      let left = (width - s) / 2
+      let u = s / 4
+      for v, i in board {
+        let x = left + (i % 4) * u
+        let y = floor(i / 4) * u
+        // farther up the powers of two: from violet to pink
+        let k = v == 0 ? 0 : min(1, (indexOf(steps, v) + 1) / 11)
+        rect(x + 3, y + 3, u - 6, u - 6, radius: 8, fill: v == 0 ? lighter_background : mix(selection, magenta, k))
+        if v > 0 { text(v, x + u / 2, y + u / 2, size: v > 999 ? u * 0.28 : u * 0.38, align: center, bold: true, color: k > 0.55 ? background : foreground) }
+      }
+      if stuck {
+        rect(0, height / 2 - 24, width, 48, radius: 8, fill: alpha(background, 0.9))
+        text("no more moves · new?", width / 2, height / 2, size: 15, align: center, color: magenta)
+      }
+    }
+  }
+}

@@ -120,6 +120,7 @@ class Sources(private val context: Context, private val proot: Proot) {
             }
         }
         "media" -> Media.state(context)
+        "calendar" -> PhoneCalendar.state(context)
         "modes" -> JSONObject().put("saver", context.getSystemService(android.os.PowerManager::class.java).isPowerSaveMode)
         else -> null
     }
@@ -134,6 +135,6 @@ class Sources(private val context: Context, private val proot: Proot) {
         const val MAX_OUT = 4 shl 20
         const val MAX_HTTP = 1 shl 20
         /** Quellen, die kittylauncher schon kann; andere bleiben null. */
-        val SUPPORTED = setOf("cmd", "http", "file", "clock", "android.battery", "android.media", "android.modes")
+        val SUPPORTED = setOf("cmd", "http", "file", "clock", "android.battery", "android.media", "android.calendar", "android.modes")
     }
 }

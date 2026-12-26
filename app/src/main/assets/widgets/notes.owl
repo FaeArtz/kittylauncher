@@ -1,0 +1,19 @@
+widget "note" {
+  size: 2x2
+  meta { owl: 10; description: "A sticky note, just tap and write. Tap the dot for another color"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
+
+  state note = "" persist
+  state tint = 0 persist
+  let colors = [accent, magenta, cyan, orange]
+  background: alpha(colors[tint], 0.14)
+
+  Column {
+    fill: true
+    Row {
+      align: center
+      Text { text: "note"; style: label; color: colors[tint]; weight: 1 }
+      Box { size: 24; align: center; onTap: tint = (tint + 1) % 4; Box { size: 10; radius: 5; background: colors[tint] } }
+    }
+    Column { weight: 1; scroll: true; Input { text: note; placeholder: "write…"; lines: 30; underline: false; fontSize: 13; onChange: note = value } }
+  }
+}

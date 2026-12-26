@@ -389,3 +389,12 @@ fn jedes_bild_bewegt_nach_zeit() {
     r.frame(0.1);
     assert_eq!(r.state("x").and_then(Value::num), Some(6.0));
 }
+
+#[test]
+fn rechte_nennen_server_hinter_einer_bedingung() {
+    let hosts = |s: &str| Program::load(&format!("widget \"w\" {{ state u = \"\" source a = http({s}) Text {{ text: u }} }}")).unwrap().rights().hosts;
+    assert_eq!(hosts("u == \"\" ? null : \"https://a.example/${enc(u)}\""), ["a.example"]);
+    for bad in ["u", "u == 1 ? u : \"https://a.example\"", "\"https://${u}/x\""] {
+        assert_eq!(hosts(bad), ["(an address built from widget values)"], "{bad}");
+    }
+}

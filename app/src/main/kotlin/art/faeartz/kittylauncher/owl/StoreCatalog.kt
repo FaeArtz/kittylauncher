@@ -102,7 +102,7 @@ object RightKinds {
     fun ofAction(name: String): String? = when (name) {
         "run", "terminal" -> SHELL
         "post", "send", "web" -> NET
-        "media" -> ANDROID
+        "media", "calendar" -> ANDROID
         else -> null
     }
 

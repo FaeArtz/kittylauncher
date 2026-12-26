@@ -1,0 +1,51 @@
+widget "calendar" {
+  size: 4x2
+  meta { owl: 30; description: "The next events from the phone's calendar. Tap one to open it"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
+
+  source c = android.calendar
+  source now = clock every 1m
+  let today = fmtTime(now, "yyyy-MM-dd")
+  let tomorrow = fmtTime(now + 86400, "yyyy-MM-dd")
+  let events = c == null ? [] : c.events
+
+  if c != null && !c.granted {
+    Column {
+      fill: true
+      justify: center
+      onTap: calendar("request")
+      Text { text: "what's next?"; color: accent }
+      Text { text: "Tap to let kittylauncher read the calendar. It stays on the phone."; style: small; color: muted }
+    }
+  } else {
+    Column {
+      fill: true
+      gap: 6
+      Row {
+        align: center
+        onTap: calendar("open")
+        Text { text: fmtTime(now, "d"); style: title; color: magenta }
+        Text { text: fmtTime(now, "EEEE, MMMM"); style: small; color: muted; weight: 1 }
+      }
+      if len(events) == 0 { Text { text: "nothing in the next two weeks"; style: small; color: muted } }
+      Column {
+        weight: 1
+        scroll: true
+        gap: 6
+        for e in events key e.id {
+          let d = fmtTime(max(e.start, now), "yyyy-MM-dd")
+          Row {
+            align: center
+            onTap: calendar("open", e)
+            Box { width: 3; height: 30; radius: 2; background: e.color }
+            Column {
+              weight: 1
+              gap: 0
+              Text { text: e.title == "" ? "(no title)" : e.title; maxLines: 1 }
+              Text { text: "${d == today ? "today" : d == tomorrow ? "tomorrow" : fmtTime(e.start, "EEE d MMM")}${e.allDay ? "" : fmtTime(e.start, " HH:mm")}${e.location == "" ? "" : " · ${e.location}"}"; style: small; color: d == today ? accent : muted; maxLines: 1 }
+            }
+          }
+        }
+      }
+    }
+  }
+}

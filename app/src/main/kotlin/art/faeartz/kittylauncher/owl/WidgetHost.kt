@@ -309,7 +309,7 @@ class WidgetHost(
             if (result != null && into != null) {
                 handle(Owl.call("setState", id, JSONObject().put("name", into).put("value", result)))
             }
-            if (a.getString("name") in setOf("refresh", "media")) lastRun.clear()
+            if (a.getString("name") in setOf("refresh", "media", "calendar")) lastRun.clear()
         }
     }
 

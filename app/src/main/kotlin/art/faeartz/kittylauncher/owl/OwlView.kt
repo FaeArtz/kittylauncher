@@ -511,7 +511,14 @@ private fun OwlText(n: OwlNode, ctx: OwlContext, scope: NodeScope) {
 @Composable
 private fun OwlInput(n: OwlNode, ctx: OwlContext, scope: NodeScope) {
     val given = n.str("text")?.takeIf { n.has("text") } ?: ""
-    var text by remember(given) { mutableStateOf(given) }
+    var text by remember { mutableStateOf(given) }
+    // Was wir gemeldet haben, kommt etwas später als neuer Wert zurück. Den nicht übernehmen: sonst gehen beim
+    // schnellen Tippen die Buchstaben dazwischen verloren
+    val sent = remember { ArrayDeque<String>() }
+    LaunchedEffect(given) {
+        val at = sent.indexOf(given)
+        if (at >= 0) repeat(at + 1) { sent.removeFirst() } else { text = given; sent.clear() }
+    }
     val change = n.handler("onChange")
     val submit = n.handler("onSubmit")
     val c = n.color("color") ?: Palette.foreground
@@ -520,7 +527,7 @@ private fun OwlInput(n: OwlNode, ctx: OwlContext, scope: NodeScope) {
         if (text.isEmpty()) Text(n.str("placeholder") ?: "", color = Palette.dim, fontFamily = Mono, fontSize = (n.num("fontSize") ?: 14.0).sp)
         BasicTextField(
             text,
-            { t -> text = t; change?.let { ctx.fire(it, JSONObject().put("value", t)) } },
+            { t -> if (t != text && change != null) sent.addLast(t); text = t; change?.let { ctx.fire(it, JSONObject().put("value", t)) } },
             Modifier.fillMaxWidth(),
             textStyle = TextStyle(color = c, fontFamily = Mono, fontSize = (n.num("fontSize") ?: 14.0).sp),
             singleLine = lines == 1,

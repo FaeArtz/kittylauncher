@@ -1752,7 +1752,14 @@ impl Program {
             match &s.kind {
                 SourceKind::Cmd | SourceKind::Stream => push(&mut r.commands, arg),
                 SourceKind::Http | SourceKind::Ws => {
-                    push(&mut r.hosts, host_of(&arg).unwrap_or_else(|| "(an address built from widget values)".into()))
+                    // `http(user == "" ? null : "https://…")`: beide Möglichkeiten zählen
+                    let mut urls = Vec::new();
+                    let clear = s.args.first().is_some_and(|e| links(e, &mut urls));
+                    let hosts: Option<Vec<String>> = urls.iter().map(|u| host_of(u)).collect();
+                    match hosts.filter(|h| clear && !h.is_empty()) {
+                        Some(h) => h.into_iter().for_each(|h| push(&mut r.hosts, h)),
+                        None => push(&mut r.hosts, "(an address built from widget values)".into()),
+                    }
                 }
                 SourceKind::File => push(&mut r.files, arg),
                 SourceKind::Android(n) => push(&mut r.android, n.clone()),

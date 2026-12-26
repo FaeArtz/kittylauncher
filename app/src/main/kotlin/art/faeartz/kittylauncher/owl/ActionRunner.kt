@@ -50,6 +50,9 @@ class ActionRunner(private val context: Context) {
             }
             "refresh" -> null
             "media" -> main { Media.control(context, s(0), args.optDouble(1).takeIf { !it.isNaN() }) }
+            "calendar" -> main {
+                if (s(0) == "request") PhoneCalendar.ask(context) else PhoneCalendar.open(context, args.opt(1))
+            }
             "web" -> main { host.steerWeb(s(0)) }
             else -> main {
                 if (warned.add(name)) Toast.makeText(context, "kittylauncher can't do $name() yet", Toast.LENGTH_SHORT).show()
