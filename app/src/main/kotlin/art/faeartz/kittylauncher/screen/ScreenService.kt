@@ -19,14 +19,19 @@ import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import android.widget.TextView
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.purr.Area
 import art.faeartz.kittylauncher.ui.Palette
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
 import kotlin.coroutines.resume
 
 /**
@@ -83,6 +88,11 @@ class ScreenService : AccessibilityService() {
     /** Bildschirmfoto, in dem alles schwarz ist, was nicht freigegeben ist. Fehlercode als Text, wenn es nicht geht. */
     suspend fun shot(rules: ScreenRules): Result<Bitmap> {
         if (Build.VERSION.SDK_INT < 30) return Result.failure(Exception("screenshots need android 11"))
+        return withoutBar { photo(rules) }
+    }
+
+    @androidx.annotation.RequiresApi(30)
+    private suspend fun photo(rules: ScreenRules): Result<Bitmap> {
         val before = windowList()
         val full = suspendCancellableCoroutine<Result<Bitmap>> { c ->
             takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
@@ -139,6 +149,22 @@ class ScreenService : AccessibilityService() {
         p.y = (6 * d).toInt()
         runCatching { getSystemService(WindowManager::class.java).addView(v, p); bar = v }
     }.let {}
+
+    /** Fürs Foto kurz weg, sonst fehlt darin der obere Rand der App. Geht sie nicht rechtzeitig, bleibt die Stelle schwarz. */
+    private suspend fun <T> withoutBar(work: suspend () -> T): T {
+        val v = withContext(Dispatchers.Main) { bar?.also { it.visibility = View.INVISIBLE } } ?: return work()
+        try {
+            val end = SystemClock.uptimeMillis() + 600
+            while (SystemClock.uptimeMillis() < end && barListed()) delay(30)
+            // Aus der Fensterliste ist sie etwas früher verschwunden als vom Bildschirm
+            delay(60)
+            return work()
+        } finally { main.post { v.visibility = View.VISIBLE } }
+    }
+
+    private fun barListed() = windows.any { w ->
+        w.type == AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY && w.root?.packageName.let { it == null || it == packageName }
+    }
 
     private fun hideBar() {
         main.removeCallbacks(hide)
