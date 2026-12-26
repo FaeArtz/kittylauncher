@@ -33,6 +33,11 @@ class DiskIo {
         /** Ersatz für /etc/mtab: ein Laufwerk, das Rootfs. Größe und Belegung fragen Programme selbst ab (statvfs). */
         const val MTAB = "/dev/block/$DEVICE / ext4 rw,relatime 0 0\n"
 
+        /** Ergänzt /etc/fstab um das Rootfs, wenn nichts darin steht: btop zeigt ab Werk nur, was dort eingetragen ist. Null = lassen. */
+        fun fstab(now: String): String? =
+            if (now.lineSequence().any { it.isNotBlank() && !it.trimStart().startsWith("#") }) null
+            else now.trimEnd('\n').let { if (it.isEmpty()) "" else "$it\n" } + MTAB
+
         fun diskstats(stat: String) = " 259       0 $DEVICE $stat\n"
 
         /** read_bytes und write_bytes aus /proc/<pid>/io. */

@@ -102,6 +102,12 @@ class Proot(
             f.parentFile?.mkdirs()
             if (!f.isFile || (name !in LiveProc.FILES && f.readText() != text)) f.writeText(text)
         }
+        if (!FakeProc.readable("/proc/diskstats")) runCatching {
+            val f = File(rootfs, "etc/fstab")
+            if (f.isFile && !java.nio.file.Files.isSymbolicLink(f.toPath())) DiskIo.fstab(f.readText())?.let(f::writeText)
+        }
+        // pacman kann beim Aktualisieren von "filesystem" seinen Link an diese Stelle legen
+        File(procDir, "mtab").let { if (java.nio.file.Files.isSymbolicLink(it.toPath())) it.delete() }
         File(procDir, "mtab").let { if (!it.isFile || it.readText() != DiskIo.MTAB) it.writeText(DiskIo.MTAB) }
         if (procBinds.isNotEmpty()) liveProc.refresh()
         if (rootfs.isDirectory) {

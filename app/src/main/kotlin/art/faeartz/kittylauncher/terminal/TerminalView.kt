@@ -78,7 +78,15 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     /** Was gerade zu sehen ist, in sp: beim Einpassen kleiner als [fontSize]. */
     val shownSize get() = if (fitColumns > 0) TermFont.clamp(fontSize * paint.textSize / px(fontSize)) else fontSize
 
+    private val stretched = android.util.SparseArray<Float>()
+
+    /** Streckung, mit der das Zeichen genau eine Zelle breit wird. */
+    private fun stretch(cp: Int): Float = stretched.get(cp) ?: paint.measureText(String(Character.toChars(cp))).let { w ->
+        (if (w > 0) cellW / w else 1f).also { stretched.put(cp, it) }
+    }
+
     private fun applyFont() {
+        stretched.clear()
         fun measure(size: Float) {
             paint.typeface = regular
             paint.textSize = size
@@ -200,14 +208,17 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
                 }
                 paint.isUnderlineText = fl and Snapshot.F_UNDERLINE != 0
                 paint.isStrikeThruText = fl and Snapshot.F_STRIKE != 0
-                if (fl and Snapshot.F_WIDE != 0 || text.any { it.isSurrogate() }) {
+                if (fl and Snapshot.F_WIDE != 0 || text.any { it.code >= 0x2000 }) {
                     // Breite oder zusammengesetzte Zeichen einzeln setzen, damit das Raster stimmt
                     var x = start
                     var i = 0
                     while (i < text.length) {
                         val cp = text.codePointAt(i)
                         val n = Character.charCount(cp)
-                        canvas.drawText(text, i, i + n, left + x * cellW, y + baseline, paint)
+                        // Linien, Blöcke und Braille kommen oft aus einer anderen Schrift mit eigener Breite
+                        if (TermFont.fillsCell(cp)) paint.textScaleX = stretch(cp)
+                        if (cp != ' '.code) canvas.drawText(text, i, i + n, left + x * cellW, y + baseline, paint)
+                        paint.textScaleX = 1f
                         x += if (fl and Snapshot.F_WIDE != 0) 2 else 1
                         i += n
                     }

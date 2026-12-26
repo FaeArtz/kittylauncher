@@ -24,6 +24,13 @@ class DiskIoTest {
         assertEquals(30L, d.written)
     }
 
+    @Test fun fstabNurWennLeer() {
+        assertEquals("# Static\n" + DiskIo.MTAB, DiskIo.fstab("# Static\n"))
+        assertEquals(DiskIo.MTAB, DiskIo.fstab(""))
+        assertNull(DiskIo.fstab("# x\n/dev/sda1 / ext4 rw 0 1\n"))
+        assertNull(DiskIo.fstab(DiskIo.fstab("")!!))
+    }
+
     @Test fun formatWieDerKernel() {
         val d = DiskIo().apply { step(mapOf(1 to (5120L to 1024L))) }
         val f = d.stat().split(" ")
