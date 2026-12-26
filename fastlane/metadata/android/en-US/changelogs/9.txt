@@ -2,3 +2,4 @@
 - widgets that draw themselves, like matrix or stars, need less power
 - fixed: the home button now closes the widget shelf
 - one color icons are clean symbols now, also on Samsung phones with a theme
+- fixed: a terminal in the background kept drawing

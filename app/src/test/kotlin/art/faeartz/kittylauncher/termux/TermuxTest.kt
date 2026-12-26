@@ -39,6 +39,8 @@ class TermuxTest {
         assertEquals(Route.Termux("htop"), route("tx htop", emptyList()))
         assertEquals(Route.Termux(""), route("tx", emptyList()))
         assertEquals(Route.Termux("pkg upgrade -y"), route("  tx   pkg upgrade -y ", emptyList()))
+        assertEquals(Route.Termux("uname -A"), route("TX uname -A", emptyList()))
+        assertEquals(Route.Termux(""), route("Tx", emptyList()))
         // "txt" ist kein Präfix
         assertTrue(route("txt datei öffnen", emptyList()) is Route.Ask)
     }

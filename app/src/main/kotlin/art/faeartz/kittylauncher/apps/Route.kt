@@ -19,8 +19,9 @@ const val TERMUX_PREFIX = "tx"
 fun route(query: String, matches: List<LaunchItem>): Route {
     val q = query.trim()
     if (q.isEmpty()) return Route.Nothing
-    if (q == TERMUX_PREFIX) return Route.Termux("")
-    if (q.startsWith("$TERMUX_PREFIX ")) return Route.Termux(q.removePrefix(TERMUX_PREFIX).trim())
+    // Manche Tastaturen machen daraus "Tx" oder "TX"
+    if (q.equals(TERMUX_PREFIX, ignoreCase = true)) return Route.Termux("")
+    if (q.startsWith("$TERMUX_PREFIX ", ignoreCase = true)) return Route.Termux(q.drop(TERMUX_PREFIX.length).trim())
     val words = q.split(Regex("\\s+")).size
     val first = matches.firstOrNull()
     return when {

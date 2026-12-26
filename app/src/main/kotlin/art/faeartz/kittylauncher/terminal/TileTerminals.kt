@@ -14,6 +14,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -21,6 +23,8 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -150,7 +154,10 @@ fun OpenTileTerminal(app: KittyApp, instance: String) {
 @Composable
 fun CommandDialog(app: KittyApp, instance: String, onDismiss: () -> Unit) {
     val old = remember(instance) { app.terminals.command(instance) }
-    var text by remember { mutableStateOf(old) }
+    // Alles markiert: wer tippt, ersetzt den alten Befehl
+    var field by remember { mutableStateOf(TextFieldValue(old, TextRange(0, old.length))) }
+    val text = field.text
+    val focus = remember { FocusRequester() }
     Dialog(onDismissRequest = onDismiss) {
         Column(
             Modifier.fillMaxWidth().background(Palette.surface, RoundedCornerShape(8.dp)).border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(16.dp),
@@ -160,7 +167,8 @@ fun CommandDialog(app: KittyApp, instance: String, onDismiss: () -> Unit) {
             Text("runs when you start the tile, for example btop. leave it empty for a plain shell.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             Box(Modifier.fillMaxWidth().border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(12.dp)) {
                 if (text.isEmpty()) Text("shell", color = Palette.dim, fontFamily = Mono, fontSize = 14.sp)
-                BasicTextField(text, { text = it }, Modifier.fillMaxWidth(), singleLine = true, textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp),
+                LaunchedEffect(Unit) { focus.requestFocus() }
+                BasicTextField(field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp),
                     cursorBrush = SolidColor(Palette.pink), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
             }
             if (app.terminals.session(instance) != null && text.trim() != old) Text("saving closes the shell that runs in this tile.", color = Palette.hotPink, fontFamily = Mono, fontSize = 11.sp)

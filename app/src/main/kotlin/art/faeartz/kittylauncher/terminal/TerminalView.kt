@@ -122,8 +122,21 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
             if (on && isAttachedToWindow) next(0) else Choreographer.getInstance().removeFrameCallback(this)
         }
 
+    /** Fenster und alle Ebenen darüber zu sehen. Compose steht im Hintergrund still und könnte [watching] nicht mehr ausschalten. */
+    private var shown = false
+
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (shown == isVisible) return
+        shown = isVisible
+        if (isVisible) next(0) else Choreographer.getInstance().removeFrameCallback(this)
+    }
+
     private fun next(wait: Long) {
-        if (watching) Choreographer.getInstance().postFrameCallbackDelayed(this, wait)
+        val frames = Choreographer.getInstance()
+        // Nie zwei Runden nebeneinander
+        frames.removeFrameCallback(this)
+        if (watching && shown) frames.postFrameCallbackDelayed(this, wait)
     }
 
     init {

@@ -27,6 +27,7 @@ private fun count(n: Int, what: String) = "$n $what${if (n == 1) "" else "s"}"
 private class Opened(val backup: Backup, val wishes: List<Backups.Wish>)
 
 /** Die Einstellungsseite "backup". [toggle] zeichnet einen Schalter wie auf den anderen Seiten. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BackupSection(app: KittyApp, section: @Composable (String) -> Unit, toggle: @Composable (String, String, Boolean, (Boolean) -> Unit) -> Unit) {
     val scope = rememberCoroutineScope()
@@ -76,7 +77,8 @@ fun BackupSection(app: KittyApp, section: @Composable (String) -> Unit, toggle: 
     } else {
         Note("one file with your settings, favorites, widgets, notes, cats and background picture. it is not encrypted, so keep it somewhere private.")
         Note("not in it: passwords, what you allowed linux and agents to do, and the files inside linux.")
-        Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        // Bricht um, statt auf schmalen Bildschirmen abzuschneiden
+        FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OutlineButton("save a backup") { if (!busy) runCatching { save.launch("kittylauncher-backup-${LocalDate.now()}.zip") }.onFailure { said = "no app for files found" } }
             // Manche Dateianbieter kennen den Typ der Zip nicht
             OutlineButton("restore a backup") { if (!busy) runCatching { pick.launch(arrayOf("*/*")) }.onFailure { said = "no app for files found" } }
