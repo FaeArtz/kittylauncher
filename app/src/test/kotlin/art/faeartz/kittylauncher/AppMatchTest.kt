@@ -57,4 +57,13 @@ class AppMatchTest {
         assertEquals("Dolphin", matchApps(all, "dolphin").first().label)
         assertEquals("Thunar Einstellungen", matchApps(all, "thunar-settings").first().label)
     }
+
+    @Test fun eigeneEinstellungenVorAndroids() {
+        val all = apps + app("Einstellungen") + LaunchItem.Settings
+        for (q in listOf("einstellungen", "einst", "settings", "kittylauncher"))
+            assertEquals(q, "kittylauncher Einstellungen", matchApps(all, q).first().label)
+        assertEquals("Einstellungen", matchApps(all, "einstellungen")[1].label)
+        // Kurze Eingaben bleiben, wie sie sind
+        assertEquals("Einstellungen", matchApps(all, "ei").first().label)
+    }
 }
