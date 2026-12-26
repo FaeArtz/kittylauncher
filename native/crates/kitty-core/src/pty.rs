@@ -115,6 +115,13 @@ pub fn resize(master: RawFd, rows: u16, cols: u16) -> io::Result<()> {
     check(unsafe { libc::ioctl(master, libc::TIOCSWINSZ as _, &ws) }).map(|_| ())
 }
 
+/// Name des Programms, das gerade die Tastatur hat (höchstens 15 Zeichen, wie in `ps`).
+pub fn foreground(master: RawFd) -> Option<String> {
+    let group = check(unsafe { libc::tcgetpgrp(master) }).ok().filter(|p| *p > 0)?;
+    let name = std::fs::read(format!("/proc/{group}/comm")).ok()?;
+    Some(String::from_utf8_lossy(&name).trim_end().to_owned())
+}
+
 /// Wartet blockierend auf das Ende; Exit-Code, oder 128+Signal wie in der Shell.
 pub fn wait(pid: libc::pid_t) -> io::Result<i32> {
     let mut status = 0;
@@ -198,6 +205,24 @@ mod tests {
         let out = read_all(&c);
         wait(c.pid).unwrap();
         assert!(out.contains("40 120"), "{out:?}");
+    }
+
+    /// Wartet, bis `name` vorne ist; das Kind braucht bis exec einen Moment.
+    fn front(c: &Child, name: &str) -> bool {
+        (0..200).any(|_| {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            foreground(c.master.as_raw_fd()).as_deref() == Some(name)
+        })
+    }
+
+    #[test]
+    fn programm_im_vordergrund() {
+        // set -m: eigene Prozessgruppe je Befehl, wie in einer Shell mit Tastatur
+        let c = sh("set -m; sleep 0.5; read x", 24, 80);
+        assert!(front(&c, "sleep"));
+        assert!(front(&c, "sh"));
+        signal(c.pid, libc::SIGKILL).unwrap();
+        wait(c.pid).unwrap();
     }
 
     #[test]

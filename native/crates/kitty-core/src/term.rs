@@ -209,6 +209,11 @@ impl Session {
         pty::resize(self.master.lock().unwrap().as_raw_fd(), rows, cols)
     }
 
+    /// Programm, das gerade die Tastatur hat.
+    pub fn program(&self) -> Option<String> {
+        pty::foreground(self.master.lock().unwrap().as_raw_fd())
+    }
+
     pub fn scroll(&self, lines: i32) {
         self.term.lock().unwrap().scroll_display(Scroll::Delta(lines));
         self.generation.fetch_add(1, Ordering::Release);

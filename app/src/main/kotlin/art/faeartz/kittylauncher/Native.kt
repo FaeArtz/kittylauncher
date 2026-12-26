@@ -21,6 +21,7 @@ object Native {
     @JvmStatic external fun termResize(handle: Long, rows: Int, cols: Int)
     @JvmStatic external fun termScroll(handle: Long, lines: Int)
     @JvmStatic external fun termGeneration(handle: Long): Long
+    @JvmStatic external fun termProgram(handle: Long): String?
     @JvmStatic external fun termSnapshot(handle: Long): IntArray?
     @JvmStatic external fun termClose(handle: Long)
     /** 19 Farben 0xRRGGBB: color0–15, Vordergrund, Hintergrund, Cursor; gilt sofort für alle Terminals. */

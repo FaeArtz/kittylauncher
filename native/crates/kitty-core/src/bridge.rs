@@ -161,6 +161,19 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termGeneration<'l>(
     unsafe { session(h) }.map(|s| s.generation() as jlong).unwrap_or(0)
 }
 
+/// null, wenn es sich nicht feststellen lässt.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termProgram<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+) -> jstring {
+    match unsafe { session(h) }.and_then(|s| s.program()) {
+        Some(name) => jstr(&mut env, &name),
+        None => std::ptr::null_mut(),
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termSnapshot<'l>(
     env: JNIEnv<'l>,

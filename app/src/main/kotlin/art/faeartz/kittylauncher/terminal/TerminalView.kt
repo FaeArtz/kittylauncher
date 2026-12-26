@@ -45,6 +45,12 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     /** Mindestens so viele Spalten zeigen, notfalls mit kleinerer Schrift; 0 = egal. */
     var fitColumns = 0
         set(value) { field = value; applyFont() }
+    /** In der Shell läuft ein Programm, das so viele Spalten braucht (btop); 0 = keins. */
+    private var programColumns = 0
+    /** Größe, zu der es nach diesem Programm zurückgeht, wenn währenddessen von Hand geändert wurde; 0 = keine. */
+    private var sizeBefore = 0f
+    /** Was gerade gilt: fest eingestellt oder wegen des laufenden Programms. */
+    private val columns get() = if (fitColumns > 0) fitColumns else if (sizeBefore > 0f) 0 else programColumns
     /** Größe von Hand geändert (Zoomen, Tasten). */
     var onFontSize: (Float) -> Unit = {}
 
@@ -69,14 +75,35 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     /** Größe von Hand; hebt [fitColumns] auf. */
     fun chooseFontSize(sp: Float) {
         val new = TermFont.clamp(sp)
-        if (new == fontSize && fitColumns == 0) return
+        if (new == fontSize && columns == 0) return
+        // Neben btop & Co. gilt die Größe nur, bis das Programm endet
+        val passing = programColumns > 0 && fitColumns == 0
+        if (passing && sizeBefore == 0f) sizeBefore = fontSize
         fontSize = new
         fitColumns = 0
-        onFontSize(new)
+        if (!passing) onFontSize(new)
+    }
+
+    /** Taste "80 cols": einpassen oder zurück zur gewählten Größe. */
+    fun toggleWide() {
+        when {
+            fitColumns > 0 -> fitColumns = 0
+            columns > 0 -> { sizeBefore = fontSize; applyFont() }
+            sizeBefore > 0f -> { fontSize = sizeBefore; sizeBefore = 0f; applyFont() }
+            else -> fitColumns = TermFont.WIDE
+        }
+    }
+
+    private fun programChanged(needs: Int) {
+        if (needs == programColumns) return
+        programColumns = needs
+        if (sizeBefore > 0f) fontSize = sizeBefore
+        sizeBefore = 0f
+        applyFont()
     }
 
     /** Was gerade zu sehen ist, in sp: beim Einpassen kleiner als [fontSize]. */
-    val shownSize get() = if (fitColumns > 0) TermFont.clamp(fontSize * paint.textSize / px(fontSize)) else fontSize
+    val shownSize get() = if (columns > 0) TermFont.clamp(fontSize * paint.textSize / px(fontSize)) else fontSize
 
     private val stretched = android.util.SparseArray<Float>()
 
@@ -94,8 +121,9 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         }
         measure(px(fontSize))
         val room = width - paddingLeft - paddingRight
-        if (fitColumns > 0 && room > 0) while (cols() < fitColumns && paint.textSize > 4f) {
-            measure(minOf(paint.textSize - 0.1f, paint.textSize * room / (cellW * fitColumns)))
+        val need = columns
+        if (need > 0 && room > 0) while (cols() < need && paint.textSize > 4f) {
+            measure(minOf(paint.textSize - 0.1f, paint.textSize * room / (cellW * need)))
         }
         cellH = kotlin.math.ceil(paint.fontMetrics.descent - paint.fontMetrics.ascent)
         baseline = -paint.fontMetrics.ascent
@@ -169,14 +197,27 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
                 s.resize(rows(), cols())
             }
             val g = s.generation()
+            val now = android.os.SystemClock.uptimeMillis()
             if (g != lastGeneration) {
+                lastOutput = now
                 lastGeneration = g
                 snapshot = s.snapshot()
                 invalidate()
                 snapshot?.exitCode?.takeIf { it >= 0 && !reportedExit }?.let { reportedExit = true; onExit(it) }
             }
+            lookAtProgram(s, now)
         }
         next(pauseMs)
+    }
+
+    private var lastOutput = 0L
+    private var lastLook = 0L
+
+    /** Nur kurz nach neuer Ausgabe fragen: ein Programm schreibt etwas, wenn es anfängt, und die Shell, wenn es endet. */
+    private fun lookAtProgram(s: TerminalSession, now: Long) {
+        if (now - lastLook < LOOK_MS || lastLook > lastOutput + 2 * LOOK_MS) return
+        lastLook = now
+        programChanged(s.program()?.let { TermFont.columnsFor(listOf(it)) } ?: 0)
     }
 
     fun rows() = max(1, ((height - paddingTop - paddingBottom) / cellH).toInt())
@@ -184,7 +225,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         sizeChanged = true
-        if (fitColumns > 0 && w != oldw) applyFont()
+        if (columns > 0 && w != oldw) applyFont()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -459,5 +500,6 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
 
     companion object {
         private const val OPAQUE = 0xff000000.toInt()
+        private const val LOOK_MS = 400L
     }
 }

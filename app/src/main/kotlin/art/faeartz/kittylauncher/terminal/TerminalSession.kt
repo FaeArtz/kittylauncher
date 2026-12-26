@@ -10,6 +10,8 @@ class TerminalSession private constructor(private var handle: Long) {
     fun resize(rows: Int, cols: Int) { if (alive) Native.termResize(handle, rows, cols) }
     fun scroll(lines: Int) { if (alive) Native.termScroll(handle, lines) }
     fun generation(): Long = if (alive) Native.termGeneration(handle) else 0
+    /** Name des Programms, das gerade die Tastatur hat. */
+    fun program(): String? = if (alive) Native.termProgram(handle) else null
     fun snapshot(): Snapshot? = if (alive) Native.termSnapshot(handle)?.let(::Snapshot) else null
 
     fun close() {

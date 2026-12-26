@@ -39,7 +39,7 @@ fun TerminalPane(app: KittyApp, columns: Int, modifier: Modifier, start: (Termin
                         v.setPadding(12, 8, 12, 8)
                         v.fitColumns = columns
                         // In einem eingepassten Fenster gilt die Änderung nur dort
-                        if (v.fitColumns == 0) v.onFontSize = { app.prefs.termFont = it }
+                        if (columns == 0) v.onFontSize = { app.prefs.termFont = it }
                         v.onModsConsumed = { ctrl = false; alt = false }
                         v.onExit = { code -> if (onExit != null) onExit() else exited = code }
                         view = v
@@ -66,7 +66,7 @@ fun TerminalPane(app: KittyApp, columns: Int, modifier: Modifier, start: (Termin
             onKey = { view?.sendKey(it) },
             onText = { view?.sendText(it) },
             onZoom = { d -> view?.let { it.chooseFontSize(TermFont.step(it.shownSize + d)) } },
-            onWide = { view?.let { it.fitColumns = if (it.fitColumns == 0) TermFont.WIDE else 0 } },
+            onWide = { view?.toggleWide() },
             onPaste = {
                 context.getSystemService(ClipboardManager::class.java)?.primaryClip?.getItemAt(0)
                     ?.coerceToText(context)?.toString()?.let { view?.paste(it) }
