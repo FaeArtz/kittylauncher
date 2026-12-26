@@ -2,6 +2,8 @@
 # Baut eine Veröffentlichung nach dist/: signierte APK, Quellen von proot & Co. (GPL/LGPL), Prüfsummen.
 # Lädt nichts hoch; der Befehl dafür steht am Ende.
 #   scripts/release.sh            Veröffentlichung
+#   scripts/release.sh foss       dazu die Fassung für F-Droid (kittylauncher_foss-…). Der Name muss hinter dem normalen
+#                                 stehen: die beta.2 installiert einfach die erste APK der Liste
 #   scripts/release.sh umzug      dazu eine APK für Geräte mit dem Debug-Schlüssel dieses PCs: gleicher Inhalt,
 #                                 trägt den Wechsel auf den festen Schlüssel in sich, Daten bleiben
 set -euo pipefail
@@ -12,7 +14,15 @@ source scripts/env.sh
 VERSION="$(sed -n 's/^ *versionName = "\(.*\)"/\1/p' app/build.gradle.kts)"
 DIST="$ROOT/dist"
 APK="$DIST/kittylauncher-$VERSION.apk"
-./gradlew assembleRelease
+FOSS=()
+if [ "${1:-}" = foss ]; then
+  ./gradlew clean assembleRelease -Pfoss
+  mkdir -p "$DIST"
+  FOSS=("$DIST/kittylauncher_foss-$VERSION.apk")
+  cp app/build/outputs/apk/release/app-release.apk "${FOSS[0]}"
+fi
+# clean: nur ein frischer Bau ergibt überall dieselbe Datei
+./gradlew clean assembleRelease
 mkdir -p "$DIST"
 cp app/build/outputs/apk/release/app-release.apk "$APK"
 BT="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)"
@@ -41,7 +51,7 @@ if [ ! -f "$SRC" ]; then
   cp -r patches/proot "$W/patches-proot"; cp scripts/fetch-proot.sh "$W/"
   tar -czf "$SRC" -C "$W" .
 fi
-(cd "$DIST" && sha256sum "kittylauncher-$VERSION.apk" "third-party-sources-$VERSION.tar.gz" | tee "SHA256SUMS-$VERSION")
+(cd "$DIST" && sha256sum "kittylauncher-$VERSION.apk" "${FOSS[@]##*/}" "third-party-sources-$VERSION.tar.gz" | tee "SHA256SUMS-$VERSION")
 echo
-echo "veröffentlichen: gh release create v$VERSION --prerelease --title 'kittylauncher $VERSION' --notes-file <datei> --target $(git rev-parse HEAD) $APK $SRC $DIST/SHA256SUMS-$VERSION"
+echo "veröffentlichen: gh release create v$VERSION --prerelease --title 'kittylauncher $VERSION' --notes-file <datei> --target $(git rev-parse HEAD) $APK ${FOSS[*]} $SRC $DIST/SHA256SUMS-$VERSION"
 [ -z "$(git status --porcelain)" ] || echo "ACHTUNG: es gibt nicht committete Änderungen, die APK passt zu keinem Commit"

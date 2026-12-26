@@ -1,0 +1,17 @@
+An Android home screen in black, purple and pink that looks like a terminal. It can run Arch Linux next to your apps without root, and it has pixel cats that get hungry when your real ones do.
+
+<b>Home</b>
+Swipe up for all apps, sorted into groups you can change. The bar at the bottom opens apps after a few letters. You can also talk to it, with your phone's speech recognition or completely offline. There are several themes, or colors from your wallpaper, and shortcuts for keyboards and gamepads.
+
+<b>Cats</b>
+Tap a cat when it got food. It sleeps when it's full and begs when it's late. It also keeps track of the litter box, medication, weight and vet visits, and can remind you. Redraw the cats pixel by pixel, and share them with someone through your own Nextcloud.
+
+<b>Widgets</b>
+The song that's playing with its cover, calendar, notes, weather, dice, 2048 and more, plus a store with extra ones. Widgets are small text files you can write yourself. Before you add one, you see what it may do.
+
+<b>Linux, if you want it</b>
+Arch Linux ARM with a terminal and Linux windows, about 3 GB. Nothing is downloaded until you start the setup. Coding agents can run in there, and you decide what they may see and do on the phone. Everything is off until you switch it on.
+
+No ads, no tracking, no account.
+
+This is a beta. Keep your old launcher installed, and don't keep the only copy of anything in the Linux part.

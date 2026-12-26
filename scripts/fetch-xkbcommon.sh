@@ -34,12 +34,14 @@ endian = 'little'
 CROSS
 
 meson setup "$WORK/build" "$WORK/libxkbcommon-xkbcommon-$VERSION" --cross-file "$WORK/android.cross" \
-  --prefix="$OUT" --libdir=lib --default-library=static --buildtype=release \
+  --prefix=/usr --libdir=lib --default-library=static --buildtype=release \
   -Denable-tools=false -Denable-x11=false -Denable-wayland=false -Denable-docs=false \
   -Denable-xkbregistry=false -Denable-bash-completion=false \
   -Dxkb-config-root="$XKB_ROOT" -Dx-locale-root="$XKB_ROOT/locale" >"$WORK/log" 2>&1 \
   || { tail -30 "$WORK/log" >&2; exit 1; }
-ninja -C "$WORK/build" install >>"$WORK/log" 2>&1 || { tail -30 "$WORK/log" >&2; exit 1; }
+DESTDIR="$WORK/dest" ninja -C "$WORK/build" install >>"$WORK/log" 2>&1 || { tail -30 "$WORK/log" >&2; exit 1; }
+# Der Pfad steckt in der Bibliothek, darum neutral bauen und erst hier an den Platz legen
+mkdir -p "$OUT"; cp -r "$WORK/dest/usr/lib" "$WORK/dest/usr/include" "$OUT/"
 # Woraus es gebaut ist, damit build-native.sh weiß, ob es neu muss.
 echo "$VERSION $SHA256 $XKB_ROOT" > "$OUT/.source"
 ls -la "$OUT/lib/libxkbcommon.a"

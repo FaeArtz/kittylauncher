@@ -9,6 +9,9 @@ plugins {
 // Der Schlüssel für Veröffentlichungen liegt außerhalb des Repos; keystore.properties nennt Datei und Passwort
 val keystore = Properties().apply { rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use(::load) }
 
+// -Pfoss: die Fassung für F-Droid, ohne den eigenen Update-Knopf und dessen Recht (dort aktualisiert der Store)
+val foss = providers.gradleProperty("foss").isPresent
+
 android {
     namespace = "art.faeartz.kittylauncher"
     compileSdk = 36
@@ -21,6 +24,7 @@ android {
         versionCode = 3
         versionName = "0.1.0-beta.2"
         ndk { abiFilters += "arm64-v8a" }
+        buildConfigField("boolean", "SELF_UPDATE", "${!foss}")
     }
 
     signingConfigs {
@@ -51,7 +55,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
     kotlinOptions { jvmTarget = "17" }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
+    // Der Block ist für Google verschlüsselt, sonst kann niemand hineinsehen; F-Droid lehnt ihn ab
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
+    if (foss) sourceSets.getByName("release").manifest.srcFile("src/foss/AndroidManifest.xml")
     packaging { jniLibs { useLegacyPackaging = true } }
 }
 

@@ -1,0 +1,7 @@
+- Themes, also from your wallpaper
+- Microphone in the bar, offline if you want
+- 17 new widgets and a cover for the song that's playing
+- Widgets can show images, shaders, 3D and web pages
+- Agents can use the screen, only in apps you pick (off by default)
+- Keyboard and gamepad shortcuts
+- Fixed: reminders for new cats never came

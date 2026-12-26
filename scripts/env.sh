@@ -1,9 +1,12 @@
 # Quelle für alle Build-Skripte: isoliertes Rust (Android-Target + cargo-ndk) und das SDK.
 # Nutzung: source scripts/env.sh
-T="$HOME/.local/share/kittylauncher-toolchain"
-export RUSTUP_HOME="$T/rustup"
-export CARGO_HOME="$T/cargo"
-export PATH="$CARGO_HOME/bin:$PATH"
+# Fehlt der Ordner, gilt das Rust, das schon im PATH liegt (z. B. auf dem Bauserver von F-Droid).
+T="${KITTY_TOOLCHAIN:-$HOME/.local/share/kittylauncher-toolchain}"
+if [ -d "$T/cargo" ]; then
+  export RUSTUP_HOME="$T/rustup"
+  export CARGO_HOME="$T/cargo"
+  export PATH="$CARGO_HOME/bin:$PATH"
+fi
 export NDK_VERSION="30.0.16248370"
 # Ein schon gesetztes ANDROID_HOME (z. B. /opt/android-sdk) nur nehmen, wenn das passende NDK dort liegt:
 # sonst bricht der Bau später an Lizenz oder fehlendem NDK ab.

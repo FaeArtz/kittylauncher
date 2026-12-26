@@ -11,6 +11,8 @@ The short version is in the [README](../README.md).
 | proot (Termux) + 3 bugfix patches from Omalauncher | C | `scripts/fetch-proot.sh`, `patches/proot` |
 | Wayland compositor (Smithay, software rendering into the Android surface) | Rust | `native/crates/kitty-compositor` |
 | libxkbcommon, static, data path compiled in | C | `scripts/fetch-xkbcommon.sh` |
+| Offline speech recognition (whisper.cpp) | C++ | `native/speech`, `scripts/fetch-whisper.sh` |
+| Widget language OWL: parser, evaluation, 3D | Rust | `native/crates/kitty-owl`, drawn by `owl/` in the app |
 
 Home: a clock and up to 6 favorites (long press → pin). Swiping up opens the drawer with the tabs
 android/linux and collapsible groups by category. Linux apps come from the .desktop files in the
@@ -41,8 +43,8 @@ Once:
   the NDK is in there, otherwise `~/Android/Sdk`.
 - A separate Rust with the Android target in `~/.local/share/kittylauncher-toolchain` (does not touch the system
   Rust): `rustup` with `aarch64-linux-android`, plus `cargo install cargo-ndk`.
-- For proot and libxkbcommon: `bsdtar`, `meson`, `ninja`, `bison`, `python3`, `perl`, `shasum`
-  (Arch: `pacman -S --needed libarchive meson ninja bison python perl`).
+- For proot, libxkbcommon and whisper.cpp: `bsdtar`, `cmake`, `meson`, `ninja`, `bison`, `python3`, `perl`, `shasum`
+  (Arch: `pacman -S --needed libarchive cmake meson ninja bison python perl`).
 
 `source scripts/env.sh` sets everything up.
 
@@ -99,6 +101,15 @@ device will accept an update anymore, so back it up well.
 Once a day the app checks the GitHub releases (`update/`). On tap it downloads the APK, checks it against
 GitHub's SHA-256 and hands it to Android's installer. `./gradlew assembleFast` builds the same optimised app with the debug key.
 
+## F-Droid
+
+`./gradlew assembleRelease -Pfoss` builds the app without its own updater and without the permission to install apps.
+Everything in it is built from source, the repo holds no binaries except the Gradle wrapper. The store page is in
+`fastlane/metadata/android`, with one `changelogs/<versionCode>.txt` per release. `docs/fdroid/` has the recipe for
+fdroiddata, which compares its own build with `kittylauncher_foss-<version>.apk` from the release
+(`scripts/release.sh foss`) and then ships ours, so both have the same key. F-Droid usually wants six months of public development or proof that people use the app, so it isn't
+submitted yet.
+
 ## Sharing the cats
 
 `cats/Shared.kt` splits the state into single entries with a modification time and merges them (the newer one wins,
@@ -110,4 +121,4 @@ if the file has not changed since it was read (ETag). Test against a real Nextcl
 
 - Never `deleteRecursively`: it follows links, `Trees.delete` does not.
 - Create classes with Compose state that belong to `KittyApp` in `KittyApp.onCreate`, not later on another thread.
-- OWL cannot do shaders, 3D or browser components yet.
+- OWL features that need Android 13 (shaders) should have a `fallback` in the widget.

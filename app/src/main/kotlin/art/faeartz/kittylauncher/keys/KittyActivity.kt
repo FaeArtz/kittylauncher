@@ -21,6 +21,8 @@ abstract class KittyActivity : ComponentActivity() {
     /** Loslassen einer verbrauchten Taste gehört auch uns, selbst wenn Super schon oben ist. */
     private val held = mutableSetOf<Int>()
 
+    // Öffentliche Methode von Activity, androidx hat sie nur versehentlich als intern markiert
+    @android.annotation.SuppressLint("RestrictedApi")
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
         val code = event.keyCode
         if (event.action == KeyEvent.ACTION_UP && held.remove(code)) return true

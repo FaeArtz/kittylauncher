@@ -1,0 +1,50 @@
+AntiFeatures:
+  NonFreeAdd:
+    en-US: Offers to install coding agents in Linux. Claude Code isn't free software.
+  NonFreeNet:
+    en-US: The coding agents work through the online services of their makers.
+Categories:
+  - Launcher
+License: MIT
+AuthorName: FaeArtz
+SourceCode: https://github.com/FaeArtz/kittylauncher
+IssueTracker: https://github.com/FaeArtz/kittylauncher/issues
+Changelog: https://github.com/FaeArtz/kittylauncher/releases
+
+AutoName: kittylauncher
+
+RepoType: git
+Repo: https://github.com/FaeArtz/kittylauncher.git
+Binaries: https://github.com/FaeArtz/kittylauncher/releases/download/v%v/kittylauncher_foss-%v.apk
+
+Builds:
+  - versionName: 0.1.0-beta.3
+    versionCode: 4
+    commit: v0.1.0-beta.3
+    subdir: app
+    sudo:
+      - apt-get update
+      - apt-get install -y bison cmake libarchive-tools make meson ninja-build perl python3 rustup
+    gradle:
+      - yes
+    gradleprops:
+      - foss
+    prebuild:
+      - rustup default 1.101.0
+      - rustup target add aarch64-linux-android
+      - cargo install --locked cargo-ndk@4.1.2
+    build:
+      - cd ..
+      - export PATH="$HOME/.cargo/bin:$PATH"
+      - ./scripts/fetch-proot.sh
+      - ./scripts/fetch-xkbcommon.sh
+      - ./scripts/fetch-whisper.sh
+      - ./scripts/build-native.sh release
+    ndk: 30.0.16248370
+
+AllowedAPKSigningKeys: 5d6d37f32b93c04345e1a5b6a7ac4a199fb01da22ea756503422e7654629dcb6
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[\d.]+(-beta\.\d+)?$
+CurrentVersion: 0.1.0-beta.3
+CurrentVersionCode: 4

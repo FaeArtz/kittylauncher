@@ -199,6 +199,10 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
 
     @Composable private fun UpdateSection(app: KittyApp) {
         val u = app.updates
+        if (!art.faeartz.kittylauncher.BuildConfig.SELF_UPDATE) {
+            Text("installed: ${u.current} · your app store brings the updates", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            return
+        }
         Toggle("check for updates", "once a day on github, nothing gets installed until you tap", u.auto) { u.chooseAuto(it) }
         val r = u.available
         if (r == null) Link("check now") { u.checkNow() }

@@ -11,5 +11,5 @@ else()
   target_link_libraries(${KITTY_LIB} PRIVATE whisper log)
   target_compile_options(${KITTY_LIB} PRIVATE -fvisibility=hidden)
   # Nur die JNI-Funktionen nach außen, der Rest darf wegfallen; 16-KB-Seiten für neue Geräte
-  target_link_options(${KITTY_LIB} PRIVATE -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,-z,max-page-size=16384)
+  target_link_options(${KITTY_LIB} PRIVATE -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,--build-id=none -Wl,-z,max-page-size=16384)
 endif()

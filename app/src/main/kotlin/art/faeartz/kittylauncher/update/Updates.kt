@@ -15,6 +15,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.NotificationCompat
 import androidx.core.content.pm.PackageInfoCompat
+import art.faeartz.kittylauncher.BuildConfig
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.R
 import art.faeartz.kittylauncher.apps.SettingsActivity
@@ -47,7 +48,7 @@ class Updates(private val app: KittyApp) {
     /** Beim Zeigen des Startbildschirms: einmal am Tag still nachsehen, Bescheid geben bei einer neuen Version. */
     fun checkDaily() {
         val now = System.currentTimeMillis()
-        if (!auto || busy || now - sp.getLong("checked", 0) in 0 until DAY) return
+        if (!BuildConfig.SELF_UPDATE || !auto || busy || now - sp.getLong("checked", 0) in 0 until DAY) return
         sp.edit().putLong("checked", now).apply()
         app.scope.launch(Dispatchers.Main) {
             val r = runCatching { find() }.onFailure { Log.i(TAG, "check failed: ${it.message}") }.getOrNull() ?: return@launch

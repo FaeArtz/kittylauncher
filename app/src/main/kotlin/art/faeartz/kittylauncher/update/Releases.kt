@@ -40,7 +40,8 @@ object Releases {
 
     /**
      * Antwort von GitHubs /releases → Veröffentlichungen, die die App nehmen darf: kein Entwurf, eine APK über
-     * https, mit Prüfsumme (GitHub nennt sie als "digest": "sha256:…").
+     * https, mit Prüfsumme (GitHub nennt sie als "digest": "sha256:…"). Die Fassung für F-Droid kann sich nicht selbst
+     * erneuern und zählt deshalb nicht.
      */
     fun parse(json: String): List<Release> {
         val arr = JSONArray(json)
@@ -49,7 +50,7 @@ object Releases {
             if (r.optBoolean("draft")) return@mapNotNull null
             val version = Version.parse(r.optString("tag_name")) ?: return@mapNotNull null
             val assets = r.optJSONArray("assets") ?: return@mapNotNull null
-            val apk = (0 until assets.length()).map(assets::getJSONObject).firstOrNull { it.optString("name").endsWith(".apk") } ?: return@mapNotNull null
+            val apk = (0 until assets.length()).map(assets::getJSONObject).firstOrNull { a -> a.optString("name").let { it.endsWith(".apk") && "foss" !in it } } ?: return@mapNotNull null
             val sha = apk.optString("digest").removePrefix("sha256:").lowercase()
             val url = apk.optString("browser_download_url")
             val size = apk.optLong("size")

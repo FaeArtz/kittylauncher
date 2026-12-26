@@ -24,9 +24,11 @@ Once a day the app checks GitHub for a new version. It only installs one when yo
 
 Swipe up for all apps. They are sorted into groups like social, money or games, and if one is in the wrong place, long
 press it and pick another group. Up to six favorites stay on the home screen. You can show icons or a plain text list.
+There are several themes, or the colors come from your wallpaper.
 
 The bar at the bottom opens apps after a few letters. Whole sentences go to a coding agent if you set one up: Claude
-Code, opencode or Codex.
+Code, opencode or Codex. The microphone takes dictation, with the speech recognition of your phone or offline with
+Whisper. With a keyboard or gamepad, the settings list the shortcuts.
 
 ### Cats
 
@@ -41,6 +43,9 @@ user) and which packages you want, nothing is preselected. There is a terminal, 
 in Android's recent apps.
 
 Inside Linux, the `purr` command talks to the phone: battery, notifications, clipboard, files, location, calendar and more.
+With `purr screen` an agent can read the screen, tap and type, either only in apps you pick or in all of them. A
+banner with a stop button stays on top while it does. Passwords, Android's settings and kittylauncher itself are
+always off limits.
 
 ```sh
 purr notify "done" "the build is finished"
@@ -51,9 +56,10 @@ If you already use Termux, kittylauncher can run commands and agents there too.
 
 ### Widgets
 
-Battery, clock, weather, system load and pacman updates are built in, and there are more in the
+The song that's playing with its cover, calendar, a sticky note, battery, clock, weather, 2048, a pixel bat and pacman
+updates are built in. To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
 [widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
-from Omalauncher. Before you add one, you see which commands it runs and which servers it talks to.
+from Omalauncher, and can draw images, shaders and 3D scenes. Before you add one, you see which commands it runs and which servers it talks to.
 
 ## What Linux and agents can touch
 
@@ -61,7 +67,7 @@ from Omalauncher. Before you add one, you see which commands it runs and which s
 - Phone files are off too. You can share single folders, or give Linux the whole storage. **Whatever you share, every
   program in Linux can read, change and delete. That includes the agents**
 - No ads, no tracking, no account. The app itself connects to GitHub (updates, widget store), archlinuxarm.org (Linux
-  setup) and your Nextcloud if you share the cats. Widgets, agents and Linux programs make their own connections
+  setup), huggingface.co (only if you download a speech model) and your Nextcloud if you share the cats. Widgets, agents and Linux programs make their own connections
 
 ## Known problems
 

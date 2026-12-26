@@ -31,4 +31,11 @@ class ReleasesTest {
         assertNull(Releases.newer("0.1.0", all))
         assertNull(Releases.newer("0.1.0-beta.1", emptyList()))
     }
+
+    @Test fun fassungFuerFdroidZaehltNicht() {
+        fun asset(n: String) = """{"name":"$n","digest":"sha256:${"a".repeat(64)}","size":5,"browser_download_url":"https://x.example/$n"}"""
+        fun of(vararg n: String) = Releases.parse("""[{"tag_name":"v0.2.0","assets":[${n.joinToString(",", transform = ::asset)}]}]""").map { it.apkUrl }
+        assertEquals(listOf("https://x.example/kittylauncher-0.2.0.apk"), of("kittylauncher_foss-0.2.0.apk", "kittylauncher-0.2.0.apk"))
+        assertEquals(emptyList<String>(), of("kittylauncher_foss-0.2.0.apk"))
+    }
 }
