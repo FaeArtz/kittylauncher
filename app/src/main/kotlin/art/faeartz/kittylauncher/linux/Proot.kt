@@ -22,6 +22,18 @@ class Proot(
     /** Ersatz für /proc-Einträge, die Android sperrt ([FakeProc]). */
     val procDir = File(filesDir, "proc")
 
+    private val cpus = Runtime.getRuntime().availableProcessors()
+
+    /** Echte Werte für /proc/stat & Co. ([LiveProc]); start/stop macht LinuxService. */
+    val liveProc by lazy { LiveProcWriter(procDir, sysDir, cpus, ::uptimeSec) }
+
+    /** Temperaturen (btop, sensors-Widgets): echte Ordner, wenn Android sie lesen lässt. Die Einträge in
+     *  /sys/class/thermal sind Links nach /sys/devices/virtual/thermal, darum beide. */
+    private val thermalBinds: List<String> by lazy {
+        val dirs = listOf("/sys/class/thermal", "/sys/devices/virtual/thermal")
+        if (dirs.all { File(it).list()?.isNotEmpty() == true }) dirs.flatMap { listOf("-b", it) } else emptyList()
+    }
+
     /** Seit Gerätestart; in Unit-Tests (ohne android.os) ein beliebiger Zähler. */
     private fun uptimeSec(): Double = runCatching { android.os.SystemClock.elapsedRealtime() / 1000.0 }
         .getOrElse { System.nanoTime() / 1e9 }
@@ -72,15 +84,16 @@ class Proot(
     /** Verzeichnisse anlegen, die proot binden soll: fehlt der Host-Ordner, überspringt proot den Bind still. */
     fun prepare() {
         tmpDir.mkdirs()
-        for (sub in listOf("devices/system/cpu", "class", "block", "bus", "dev", "fs", "kernel")) File(sysDir, sub).mkdirs()
+        for (sub in listOf("devices/system/cpu", "devices/virtual/thermal", "class/thermal", "block", "bus", "dev", "fs", "kernel")) File(sysDir, sub).mkdirs()
         runtimeDir.mkdirs()
-        // Ersatz für gesperrte /proc-Dateien; uptime bei jedem Start neu, damit sie nicht ewig gleich bleibt
-        for ((name, text) in FakeProc.files(Runtime.getRuntime().availableProcessors(),
-            uptimeSec(), System.getProperty("os.version") ?: "6.1")) {
+        // Ersatz für gesperrte /proc-Dateien: Rahmen einmal anlegen, stat/uptime/loadavg/net/dev mit echten
+        // Werten (LiveProc; läuft sekündlich, solange LinuxService lebt, hier einmal für Terminal und Widgets)
+        for ((name, text) in FakeProc.files(cpus, uptimeSec(), System.getProperty("os.version") ?: "6.1")) {
             val f = File(procDir, name)
             f.parentFile?.mkdirs()
-            if (!f.isFile || f.readText() != text) f.writeText(text)
+            if (!f.isFile || (name !in LiveProc.FILES && f.readText() != text)) f.writeText(text)
         }
+        if (procBinds.isNotEmpty()) liveProc.refresh()
         if (rootfs.isDirectory) {
             linkStore.mkdirs()
             // Mountpunkt, damit / ihn listet und proot nicht ins Rootfs schreibt
@@ -111,6 +124,7 @@ class Proot(
             ) + procBinds + listOf(
                 "-b", "${sysDir.path}:/sys",
                 "-b", "/sys/devices/system/cpu",
+            ) + thermalBinds + listOf(
                 "-b", "${tmpDir.path}:/tmp",
                 "-b", "${tmpDir.path}:/dev/shm",
                 "-b", "${runtimeDir.path}:$guestRuntimeDir",

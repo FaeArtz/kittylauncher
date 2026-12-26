@@ -48,6 +48,12 @@ class LinuxService : Service() {
             if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE else 0,
         )
         startCompositor()
+        (application as KittyApp).proot.liveProc.start()
+    }
+
+    override fun onDestroy() {
+        (application as KittyApp).proot.liveProc.stop()
+        super.onDestroy()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
