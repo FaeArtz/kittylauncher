@@ -94,7 +94,8 @@ pub struct Prop {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Handler {
     pub name: String,
-    pub stmts: Vec<Stmt>,
+    /** Rc, damit gerenderte Knoten ihre Handler ohne Kopie behalten. */
+    pub stmts: std::rc::Rc<Vec<Stmt>>,
     pub pos: usize,
 }
 

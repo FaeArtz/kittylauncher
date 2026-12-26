@@ -44,6 +44,10 @@ pub trait Globals {
     fn now(&self) -> f64 {
         0.0
     }
+    /** `str.name(…)`: ein Text mit Parametern aus `strings { }`. */
+    fn string_fn(&self, _name: &str) -> Option<(&[String], &Expr)> {
+        None
+    }
     /** Zufall 0..1; nur in Handlern erlaubt (siehe Ev::impure). */
     fn random(&self) -> f64 {
         0.5
@@ -249,6 +253,21 @@ impl<'a> Ev<'a> {
     }
 
     pub fn call(&self, c: &Call, scope: &Scope) -> R<Value> {
+        if let Some(Expr::Name(n, _)) = c.args.first()
+            && n == "str"
+            && scope.get("str").is_none()
+            && let Some((params, body)) = self.globals.string_fn(&c.name)
+        {
+            let mut s = Scope::default();
+            for (i, p) in params.iter().enumerate() {
+                let v = match c.args.get(i + 1) {
+                    Some(a) => self.eval(a, scope)?,
+                    None => Value::Null,
+                };
+                s = s.with(p, v);
+            }
+            return self.eval(body, &s);
+        }
         let mut args = Vec::with_capacity(c.args.len() + 1);
         for a in &c.args {
             args.push(match a {

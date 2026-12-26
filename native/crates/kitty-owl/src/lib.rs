@@ -8,6 +8,7 @@ pub mod eval;
 pub mod json;
 pub mod lexer;
 pub mod parser;
+pub mod program;
 pub mod search;
 pub mod time;
 pub mod value;

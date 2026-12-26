@@ -219,7 +219,7 @@ impl Parser<'_> {
                     let stmts = self.handler()?;
                     b.handlers.push(Handler {
                         name: start.text.clone(),
-                        stmts,
+                        stmts: std::rc::Rc::new(stmts),
                         pos: start.pos,
                     });
                 } else {
