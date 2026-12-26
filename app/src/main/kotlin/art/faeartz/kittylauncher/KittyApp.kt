@@ -10,6 +10,7 @@ import java.lang.ref.WeakReference
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /** Hält, was eine Activity überleben muss (Setup läuft weiter, wenn man das Handy dreht oder aufklappt). */
 class KittyApp : Application() {
@@ -34,6 +35,10 @@ class KittyApp : Application() {
     override fun onCreate() {
         super.onCreate()
         purr.start()
+        // "Linux" im Teilen-Menü nur, solange Linux eingerichtet ist
+        scope.launch {
+            bootstrap.state.collect { art.faeartz.kittylauncher.files.ShareToLinuxActivity.setEnabled(this@KittyApp, it is Bootstrap.State.Done) }
+        }
         // Neue Linux-Fenster dürfen nur aus einer sichtbaren Activity gestartet werden, sonst per Benachrichtigung.
         // Hier zentral, damit es für jede Activity gilt (auch den Homescreen) und beim Verlassen wieder endet.
         registerActivityLifecycleCallbacks(object : ActivityLifecycleCallbacks {

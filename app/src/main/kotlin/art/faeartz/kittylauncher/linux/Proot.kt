@@ -36,6 +36,9 @@ class Proot(
         if (dirs.all { File(it).list()?.isNotEmpty() == true }) dirs.flatMap { listOf("-b", it) } else emptyList()
     }
 
+    /** Gemeinsamer Speicher des Handys (Hauptbenutzer). */
+    val sdcard = File(SDCARD)
+
     /** Seit Gerätestart; in Unit-Tests (ohne android.os) ein beliebiger Zähler. */
     private fun uptimeSec(): Double = runCatching { android.os.SystemClock.elapsedRealtime() / 1000.0 }
         .getOrElse { System.nanoTime() / 1e9 }
@@ -131,6 +134,10 @@ class Proot(
                 "-b", "${tmpDir.path}:/tmp",
                 "-b", "${tmpDir.path}:/dev/shm",
                 "-b", "${runtimeDir.path}:$guestRuntimeDir",
+                // Handy-Speicher: ohne Recht sieht Linux hier nur, was es selbst angelegt hat (Download, Documents,
+                // Pictures …), mit "Zugriff auf alle Dateien" alles. /storage für Pfade, die Android-Apps nennen.
+                "-b", "/storage",
+                "-b", "$SDCARD:/sdcard",
                 // Arbeitsordner = Home dessen, der arbeitet; sonst starten Widget-Befehle des Benutzers in /root
                 "-w", home,
                 "/usr/bin/env", "-i",
@@ -207,6 +214,8 @@ class Proot(
         const val ON_SHELL_START = "[ -x /usr/local/bin/kitty-mirrors ] && /usr/local/bin/kitty-mirrors --once"
 
         const val GUEST_HOME = "/root"
+        /** Gemeinsamer Speicher, wie Android ihn Apps zeigt. */
+        const val SDCARD = "/storage/emulated/0"
         const val INSTALLED_MARKER = "var/lib/kittylauncher/installed"
         const val USER_FILE = "var/lib/kittylauncher/user"
         /** Bleibt bei `su -l` stehen: ohne sie finden Apps den Compositor nicht. */

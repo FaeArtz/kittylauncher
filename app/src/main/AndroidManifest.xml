@@ -82,6 +82,23 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Hält eine Linux-Umgebung (proot) und ihren Wayland-Compositor am Laufen, solange der Nutzer Linux-Programme nutzt." />
         </service>
+        <!-- "Linux" im Teilen-Menü: legt Geteiltes in ~/Downloads; aus, bis Linux eingerichtet ist -->
+        <activity
+            android:name=".files.ShareToLinuxActivity"
+            android:exported="true"
+            android:enabled="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:label="Linux"
+            android:icon="@mipmap/ic_launcher"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
         <!-- purr pick: Dateiauswahl ohne eigenes Fenster -->
         <activity
             android:name=".purr.PurrPickActivity"
