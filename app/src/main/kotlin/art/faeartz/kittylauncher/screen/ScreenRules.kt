@@ -12,15 +12,18 @@ data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int) {
 /** Ein Fenster, wie Android es stapelt: größeres [layer] liegt weiter oben. [pkg] null = Android verrät es nicht. */
 data class Win(val pkg: String?, val layer: Int, val box: Box)
 
-/** Was Agents am Bildschirm dürfen. Reine Regeln; Lesen, Tippen und Fotografieren fragen alle hier. */
-class ScreenRules(private val own: String, private val allApps: Boolean, private val picked: Set<String>) {
+/**
+ * Was Agents am Bildschirm dürfen. Reine Regeln; Lesen, Tippen und Fotografieren fragen alle hier.
+ * [installs]: darf diese App ohne Androids Rückfrage installieren (Hersteller-Läden)?
+ */
+class ScreenRules(private val own: String, private val allApps: Boolean, private val picked: Set<String>, private val installs: (String) -> Boolean = { false }) {
     fun allowed(pkg: String?): Boolean = pkg != null && !blocked(pkg) && (allApps || pkg in picked)
 
     /**
      * Gesperrt, egal was eingestellt ist: hier könnte sich ein Agent selbst mehr erlauben (eigene Einstellungen,
      * Android-Rechte, Bedienungshilfen, Installieren) oder in fremde Benachrichtigungen schauen.
      */
-    fun blocked(pkg: String): Boolean = pkg == own || pkg in ALWAYS_BLOCKED || BLOCKED_PARTS.any { it in pkg }
+    fun blocked(pkg: String): Boolean = pkg == own || pkg in ALWAYS_BLOCKED || BLOCKED_PARTS.any { it in pkg } || installs(pkg)
 
     /** Das Fenster, das eine Berührung an dieser Stelle bekäme. */
     fun windowAt(windows: List<Win>, x: Int, y: Int): Win? = windows.filter { it.box.contains(x, y) }.maxByOrNull { it.layer }
@@ -36,7 +39,9 @@ class ScreenRules(private val own: String, private val allApps: Boolean, private
     companion object {
         private val ALWAYS_BLOCKED = setOf("android", "com.android.settings", "com.android.systemui", "com.android.vending", "com.google.android.gms", "com.android.shell")
         /** Hersteller benennen diese Pakete um (com.samsung.android.permissioncontroller …). */
-        private val BLOCKED_PARTS = listOf("permissioncontroller", "packageinstaller", "credentialmanager", "devicepolicy", "managedprovisioning", "com.samsung.accessibility", "com.samsung.android.settings", "com.miui.securitycenter")
+        private val BLOCKED_PARTS = listOf("permissioncontroller", "packageinstaller", "credentialmanager", "devicepolicy", "managedprovisioning", "com.samsung.accessibility", "com.samsung.android.settings", "com.miui.securitycenter",
+            // Läden und Verwaltungen, falls Android ihr Installationsrecht vor uns verbirgt
+            "com.huawei.appmarket", "com.huawei.systemmanager", "com.sec.android.app.samsungapps", "com.xiaomi.mipicks")
     }
 }
 

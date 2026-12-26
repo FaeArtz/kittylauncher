@@ -140,44 +140,53 @@ class Voice(private val app: KittyApp) {
     @Volatile private var busy = false
     private val unload = Runnable { worker.execute { free() } }
 
-    @SuppressLint("MissingPermission")
     private fun record(id: Int, model: Model) {
         stopRequested = false
         main.removeCallbacks(unload)
         val lang = language()?.substringBefore('-') ?: "auto"
         worker.execute {
-            val alive = { run.get() == id }
-            if (!alive()) return@execute
-            val frame = FloatArray(RATE / 1000 * Endpointer.FRAME_MS)
-            val rec = runCatching {
-                val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
-                AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, frame.size * 4 * 16))
-            }.getOrNull()
-            if (rec?.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); finish(id, null, "the microphone is busy"); return@execute }
-            var pcm = FloatArray(RATE * 10)
-            var n = 0
-            val ears = Endpointer()
-            var verdict = Endpointer.Verdict.GoOn
-            try {
-                rec.startRecording()
-                while (alive() && !stopRequested && verdict == Endpointer.Verdict.GoOn) {
-                    val got = rec.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
-                    if (got <= 0) break
-                    if (n + got > pcm.size) pcm = pcm.copyOf(pcm.size * 2)
-                    frame.copyInto(pcm, n, 0, got); n += got
-                    verdict = ears.feed(frame, got)
-                    val l = ears.level
-                    main.post { if (alive()) level = l }
-                }
-            } finally { runCatching { rec.stop() }; rec.release() }
-            if (!alive()) return@execute
-            if (!ears.spoke) { finish(id, null); return@execute }
-            main.post { if (alive()) state = State.Thinking }
-            val text = runCatching { transcribe(model, pcm.copyOf(n), lang, alive) }.getOrNull()
-            finish(id, text, "i could not make that out")
-            // Das Modell belegt mehrere hundert MB: nur kurz für den nächsten Satz behalten
-            main.postDelayed(unload, 90_000)
+            try { listen(id, model, lang) }
+            finally {
+                // Das Modell belegt mehrere hundert MB: nur kurz für den nächsten Satz behalten, auch wenn diesmal
+                // nichts gesagt oder abgebrochen wurde
+                main.removeCallbacks(unload)
+                if (handle != 0L) main.postDelayed(unload, 90_000)
+            }
         }
+    }
+
+    /** Aufnehmen und auswerten, im worker. */
+    @SuppressLint("MissingPermission")
+    private fun listen(id: Int, model: Model, lang: String) {
+        val alive = { run.get() == id }
+        if (!alive()) return
+        val frame = FloatArray(RATE / 1000 * Endpointer.FRAME_MS)
+        val rec = runCatching {
+            val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
+            AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, frame.size * 4 * 16))
+        }.getOrNull()
+        if (rec?.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); finish(id, null, "the microphone is busy"); return }
+        var pcm = FloatArray(RATE * 10)
+        var n = 0
+        val ears = Endpointer()
+        var verdict = Endpointer.Verdict.GoOn
+        try {
+            rec.startRecording()
+            while (alive() && !stopRequested && verdict == Endpointer.Verdict.GoOn) {
+                val got = rec.read(frame, 0, frame.size, AudioRecord.READ_BLOCKING)
+                if (got <= 0) break
+                if (n + got > pcm.size) pcm = pcm.copyOf(pcm.size * 2)
+                frame.copyInto(pcm, n, 0, got); n += got
+                verdict = ears.feed(frame, got)
+                val l = ears.level
+                main.post { if (alive()) level = l }
+            }
+        } finally { runCatching { rec.stop() }; rec.release() }
+        if (!alive()) return
+        if (!ears.spoke) { finish(id, null); return }
+        main.post { if (alive()) state = State.Thinking }
+        val text = runCatching { transcribe(model, pcm.copyOf(n), lang, alive) }.getOrNull()
+        finish(id, text, "i could not make that out")
     }
 
     private fun transcribe(model: Model, pcm: FloatArray, lang: String, alive: () -> Boolean): String? {

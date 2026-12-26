@@ -20,6 +20,13 @@ class ScreenTest {
             "com.android.permissioncontroller", "com.google.android.packageinstaller", "com.samsung.android.packageinstaller", "com.android.vending")) assertFalse(p, r.allowed(p))
     }
 
+    /** Sonst könnte ein Agent in einem Hersteller-Laden Apps installieren. */
+    @Test fun laedenMitStillemInstallierenSindGesperrt() {
+        val r = ScreenRules(own, true, setOf("org.laden")) { it == "org.laden" }
+        assertFalse(r.allowed("org.laden")); assertTrue(r.allowed("org.notes"))
+        assertFalse(all.allowed("com.huawei.appmarket")); assertFalse(all.allowed("com.huawei.systemmanager"))
+    }
+
     @Test fun beruehrungGehoertDemOberstenFenster() {
         val app = Win("org.notes", 1, full)
         val dialog = Win("com.google.android.permissioncontroller", 5, Box(100, 800, 900, 1200))

@@ -18,7 +18,7 @@ curl -fsSL -o "$WORK/src.tar.gz" "https://github.com/ggml-org/whisper.cpp/archiv
 echo "$SHA256  $WORK/src.tar.gz" | sha256sum -c --status || { echo "whisper.cpp: SHA256 mismatch" >&2; exit 1; }
 tar xzf "$WORK/src.tar.gz" -C "$WORK"
 
-CMAKE="$(ls -d "$ANDROID_HOME"/cmake/*/bin/cmake 2>/dev/null | sort -V | tail -1)"
+CMAKE="$(ls -d "$ANDROID_HOME"/cmake/*/bin/cmake 2>/dev/null | sort -V | tail -1 || true)"
 CMAKE="${CMAKE:-cmake}"
 common=(-S "$ROOT/native/speech" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$WORK/whisper.cpp-$VERSION"
   -DBUILD_SHARED_LIBS=OFF -DGGML_OPENMP=OFF -DWHISPER_BUILD_TESTS=OFF -DWHISPER_BUILD_EXAMPLES=OFF)
