@@ -66,6 +66,9 @@ class LinuxService : Service() {
         // libxkbcommon hat den Pfad einkompiliert; im Zweitprofil (anderer Nutzer) passt er nicht.
         val expected = File(filesDir, "xkb").canonicalPath
         if (runCatching { File(xkb).canonicalPath }.getOrNull() != expected) Log.w(TAG, "XKB-Pfad $xkb ≠ $expected, Tastatur fehlt evtl.")
+        // Smithay legt die Tastaturbelegung für ältere Clients (wl_seat < 7, z. B. GTK3) als Temp-Datei an; ohne
+        // beschreibbaren Ordner scheitert das still, und das Programm bekommt nie eine Taste.
+        android.system.Os.setenv("XDG_RUNTIME_DIR", app.proot.runtimeDir.path, true)
         val (w, h) = screenSize()
         val ok = Native.waylandStart(
             app.proot.waylandSocket.path, xkb, scaleFor(resources.displayMetrics.density), w, h, app.prefs.layout, app.wayland,
