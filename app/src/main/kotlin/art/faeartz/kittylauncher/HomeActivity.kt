@@ -51,6 +51,9 @@ import android.view.KeyEvent
 import art.faeartz.kittylauncher.keys.KittyActivity
 import art.faeartz.kittylauncher.keys.Shortcut
 import art.faeartz.kittylauncher.keys.ShortcutAction
+import art.faeartz.kittylauncher.voice.Voice
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import art.faeartz.kittylauncher.ui.KittyUi
 import art.faeartz.kittylauncher.ui.AppIcon
 import art.faeartz.kittylauncher.ui.LinuxMark
@@ -118,6 +121,25 @@ class HomeActivity : KittyActivity() {
 
     /** Zählt erfolgreiche .owl-Importe, damit der Dialog danach wieder aufgeht. */
     private var imported by mutableIntStateOf(0)
+
+    private var micGranted: (() -> Unit)? = null
+    private val askMic = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (ok) micGranted?.invoke()
+        // Fragt Android nicht mehr (zweimal abgelehnt), passiert sonst sichtbar nichts
+        else android.widget.Toast.makeText(this, "microphone permission missing: app info → permissions", android.widget.Toast.LENGTH_LONG).show()
+        micGranted = null
+    }
+
+    private fun withMic(go: () -> Unit) {
+        if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) go()
+        else { micGranted = go; askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
+    }
+
+    override fun onStop() {
+        // Nie weiter zuhören, wenn der Launcher nicht mehr zu sehen ist
+        app.voice.cancel()
+        super.onStop()
+    }
 
     private val importWidget = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
         if (uri == null) return@registerForActivityResult
@@ -202,12 +224,14 @@ class HomeActivity : KittyActivity() {
             byKey = false
         }
         var showKeys by remember { mutableStateOf(false) }
+        var speakNow by remember { mutableStateOf({}) }
         fun run(s: Shortcut) {
             when (s.action) {
                 null -> art.faeartz.kittylauncher.apps.Favorites.resolve(prefs.favorites, items).getOrNull(s.favorite)?.let(::open)
                 ShortcutAction.Apps -> { val was = mode; reset(); if (was == Mode.Home) { mode = Mode.Drawer; byKey = true } }
                 ShortcutAction.Bar -> barFocus.requestFocus()
                 ShortcutAction.Agent -> pendingAsk = ""
+                ShortcutAction.Speak -> speakNow()
                 ShortcutAction.PageLeft -> pageFlips.tryEmit(-1)
                 ShortcutAction.PageRight -> pageFlips.tryEmit(1)
                 ShortcutAction.Help -> showKeys = !showKeys
@@ -218,6 +242,28 @@ class HomeActivity : KittyActivity() {
         LaunchedEffect(Unit) { shortcuts.collect { runNow(it) } }
         LaunchedEffect(pending) { pending?.let { pending = null; runNow(it) } }
         if (showKeys) ShortcutList { showKeys = false }
+
+        fun submit(text: String) {
+            when (val r = route(text, if (text.isBlank()) emptyList() else matchApps(items, text))) {
+                is Route.Open -> open(r.item)
+                is Route.Ask -> ask(r.text)
+                is Route.Termux -> { repo.runInTermux(this@HomeActivity, r.command); reset() }
+                Route.Nothing -> {}
+            }
+        }
+        val submitNow by rememberUpdatedState(::submit)
+        val voice = app.voice
+        fun speak() {
+            if (voice.state != Voice.State.Idle) { voice.stop(); return }
+            focus.clearFocus()
+            // Befehle an Termux nie ungelesen ausführen, auch nicht mit "gleich abschicken"
+            withMic { voice.start { said -> if (prefs.voiceSend && route(said, emptyList()) !is Route.Termux) submitNow(said) else query = said } }
+        }
+        SideEffect { speakNow = ::speak }
+        voice.error?.let { why -> LaunchedEffect(why) {
+            android.widget.Toast.makeText(this@HomeActivity, why, android.widget.Toast.LENGTH_LONG).show()
+            voice.clearError()
+        } }
 
         val matches = remember(items, query) { if (query.isBlank()) emptyList() else matchApps(items, query) }
 
@@ -257,21 +303,16 @@ class HomeActivity : KittyActivity() {
                         modifier = Modifier.fillMaxWidth().clickable { mode = Mode.Drawer }.padding(vertical = 8.dp))
                 }
             }
-            Bar(
+            if (voice.state != Voice.State.Idle) ListeningBar(voice, ::speak) else Bar(
                 query, onQuery = { query = it }, agent = prefs.agent,
                 onEnter = {
                     // Hardware-Enter (Tastatur, adb) meldet "Go" zweimal kurz hintereinander: einmal reicht
                     val now = android.os.SystemClock.uptimeMillis()
                     if (now - lastEnter < 400) return@Bar
                     lastEnter = now
-                    when (val r = route(query, matches)) {
-                        is Route.Open -> open(r.item)
-                        is Route.Ask -> ask(r.text)
-                        is Route.Termux -> { repo.runInTermux(this@HomeActivity, r.command); reset() }
-                        Route.Nothing -> {}
-                    }
+                    submit(query)
                 },
-                onAgent = { pendingAsk = "" },
+                onAgent = { pendingAsk = "" }, onMic = ::speak,
                 focusRequester = barFocus,
             )
         }
@@ -488,7 +529,7 @@ class HomeActivity : KittyActivity() {
     }
 
     @Composable
-    private fun Bar(query: String, onQuery: (String) -> Unit, agent: Agent?, onEnter: () -> Unit, onAgent: () -> Unit, focusRequester: FocusRequester) {
+    private fun Bar(query: String, onQuery: (String) -> Unit, agent: Agent?, onEnter: () -> Unit, onAgent: () -> Unit, onMic: () -> Unit, focusRequester: FocusRequester) {
         val shape = RoundedCornerShape(10.dp)
         Row(
             Modifier.fillMaxWidth().background(Palette.surface, shape).border(1.dp, Palette.selection, shape).padding(start = 14.dp, end = 6.dp),
@@ -507,8 +548,42 @@ class HomeActivity : KittyActivity() {
                     inner()
                 },
             )
+            MicIcon(Palette.cyan, Modifier.clickable(onClick = onMic).padding(10.dp).size(20.dp))
             Text(agent?.id ?: "agent", color = Palette.violet, fontFamily = Mono, fontSize = 12.sp,
                 modifier = Modifier.clickable(onClick = onAgent).padding(horizontal = 10.dp, vertical = 12.dp))
+        }
+    }
+
+    /** Steht statt der Leiste da, solange das Mikrofon an ist: antippen heißt fertig, × verwirft. */
+    @Composable
+    private fun ListeningBar(voice: Voice, onStop: () -> Unit) {
+        val shape = RoundedCornerShape(10.dp)
+        val thinking = voice.state == Voice.State.Thinking
+        BackHandler { voice.cancel() }
+        Row(Modifier.fillMaxWidth().background(Palette.surface, shape).border(1.dp, Palette.pink, shape).clickable(onClick = onStop).padding(start = 14.dp, end = 6.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            MicIcon(if (thinking) Palette.dim else Palette.pink, Modifier.size(20.dp))
+            // Balken aus Blockzeichen, passend zum Terminal-Look
+            val bars = remember { mutableStateListOf<Float>() }
+            LaunchedEffect(voice.level) { bars += voice.level; while (bars.size > 8) bars.removeAt(0) }
+            if (!thinking) Text(bars.joinToString("") { "▁▂▃▄▅▆▇█"[(it * 7.99f).toInt().coerceIn(0, 7)].toString() }.padStart(8, '▁'),
+                color = Palette.lilac, fontFamily = Mono, fontSize = 14.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp))
+            Text(voice.partial.ifEmpty { if (thinking) "one moment…" else "listening, tap when done" }, color = if (voice.partial.isEmpty()) Palette.dim else Palette.foreground,
+                fontFamily = Mono, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 14.dp))
+            Text("×", color = Palette.foreground, fontFamily = Mono, fontSize = 20.sp, modifier = Modifier.clickable { voice.cancel() }.padding(horizontal = 12.dp, vertical = 8.dp))
+        }
+    }
+
+    @Composable
+    private fun MicIcon(color: Color, modifier: Modifier) {
+        androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "speak" }) {
+            val u = size.width / 20f
+            val line = androidx.compose.ui.graphics.drawscope.Stroke(1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+            fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * u, y * u)
+            drawRoundRect(color, at(7f, 1.5f), androidx.compose.ui.geometry.Size(6 * u, 10.5f * u), androidx.compose.ui.geometry.CornerRadius(3 * u))
+            drawArc(color, 0f, 180f, false, at(4f, 3.5f), androidx.compose.ui.geometry.Size(12 * u, 12 * u), style = line)
+            drawLine(color, at(10f, 15.5f), at(10f, 18.5f), 1.8f * u, androidx.compose.ui.graphics.StrokeCap.Round)
+            drawLine(color, at(7f, 18.5f), at(13f, 18.5f), 1.8f * u, androidx.compose.ui.graphics.StrokeCap.Round)
         }
     }
 

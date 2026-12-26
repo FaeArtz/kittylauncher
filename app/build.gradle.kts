@@ -62,14 +62,23 @@ val buildProot by tasks.registering(Exec::class) {
     onlyIf { !rootProject.file("app/src/main/jniLibs/arm64-v8a/libproot.so").exists() }
 }
 
+// Spracherkennung ohne Netz (whisper.cpp), wie proot nur bauen, wenn sie fehlt oder sich native/speech geändert hat.
+val buildSpeech by tasks.registering(Exec::class) {
+    workingDir = rootProject.projectDir
+    inputs.files(fileTree(rootProject.file("native/speech")), rootProject.file("scripts/fetch-whisper.sh"))
+    outputs.files(listOf("kitty_speech", "kitty_speech_v82").map { rootProject.file("app/src/main/jniLibs/arm64-v8a/lib$it.so") })
+    commandLine("bash", "scripts/fetch-whisper.sh")
+}
+
 // Rust-Kern vor jedem Build bauen, damit die APK nie eine alte .so mitnimmt.
 val buildNative by tasks.registering(Exec::class) {
     val profile = if (gradle.startParameter.taskNames.any { it.contains("Release", true) || it.contains("Fast", true) }) "release" else "debug"
     workingDir = rootProject.projectDir
     commandLine("bash", "scripts/build-native.sh", profile)
 }
-buildNative { mustRunAfter(buildProot) }
-tasks.named("preBuild") { dependsOn(buildProot, buildNative) }
+buildSpeech { mustRunAfter(buildProot) }
+buildNative { mustRunAfter(buildProot, buildSpeech) }
+tasks.named("preBuild") { dependsOn(buildProot, buildSpeech, buildNative) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.12.01")

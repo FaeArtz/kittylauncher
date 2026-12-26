@@ -12,6 +12,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.graphics.Color
 import art.faeartz.kittylauncher.ui.KittyUi
 import art.faeartz.kittylauncher.ui.Themes
+import art.faeartz.kittylauncher.voice.Voice
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -65,6 +66,9 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                             rootCommand = "echo '→ reinstalling ${a.label}…' && ${a.install}"))
                     }
                 }
+
+                Section("microphone")
+                VoiceSection(app)
 
                 Section("keyboard and gamepad")
                 Toggle("shortcuts", "for a real keyboard or a gamepad. super works everywhere in kittylauncher, alt on the home screen", p.shortcuts) { p.chooseShortcuts(it) }
@@ -146,6 +150,50 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             }
         }
         if (wall == null) Text("your wallpaper does not tell android its colors, so there is no wallpaper theme.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+    }
+
+    /** Welche Spracherkennung hinter dem Mikrofon in der Leiste steckt. */
+    @Composable private fun VoiceSection(app: KittyApp) {
+        val p = app.prefs
+        val m = app.voice.models
+        val phone = remember { app.voice.phoneAvailable }
+        Text("tap the microphone in the bar and talk. it only listens then.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        Choice("from your phone", if (phone) "google, samsung or whatever is set up. your voice may go to their servers" else "not available on this phone",
+            p.voiceEngine == Voice.PHONE) { p.chooseVoiceEngine(Voice.PHONE) }
+        Choice("offline (whisper)", "nothing leaves your phone. needs a download, and a moment to think", p.voiceEngine == Voice.OFFLINE) { p.chooseVoiceEngine(Voice.OFFLINE) }
+        if (p.voiceEngine == Voice.OFFLINE) Column(Modifier.padding(start = 22.dp)) {
+            if (!art.faeartz.kittylauncher.voice.WhisperLib.loaded) Text("does not run on this phone.", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+            for (model in art.faeartz.kittylauncher.voice.Model.entries) {
+                val have = model in m.installed
+                val loading = m.progress[model]
+                val used = have && (p.voiceModel == model.id || m.installed.size == 1)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Choice(model.label, model.about + when {
+                            loading != null -> " · ${(loading * 100).toInt()}%"
+                            !have -> " · tap to download"
+                            else -> ""
+                        }, used) { if (have) p.chooseVoiceModel(model.id) else m.download(model) { p.chooseVoiceModel(model.id) } }
+                    }
+                    if (have || loading != null) Text(if (have) "delete" else "stop", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp,
+                        modifier = Modifier.clickable { if (have) m.delete(model) else m.cancel(model) }.padding(10.dp))
+                }
+            }
+            m.error?.let { Text(it, color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp) }
+        }
+        Text("language", color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+        // Die Sprachen, die auf dem Handy eingestellt sind, dazu Englisch
+        val langs = remember {
+            val l = android.content.res.Resources.getSystem().configuration.locales
+            ((0 until l.size()).map { l[it] } + java.util.Locale.US).distinctBy { it.language }
+        }
+        for (l in langs) {
+            val tag = l.toLanguageTag()
+            val first = l == langs.first()
+            Choice(l.getDisplayLanguage(java.util.Locale.ENGLISH).lowercase(), null, p.voiceLanguage == tag || first && p.voiceLanguage == "") { p.chooseVoiceLanguage(if (first) "" else tag) }
+        }
+        Choice("work it out", "short sentences can end up in the wrong language", p.voiceLanguage == Voice.DETECT) { p.chooseVoiceLanguage(Voice.DETECT) }
+        Toggle("send right away", "off = what you said goes into the bar first, so you can check it", p.voiceSend) { p.chooseVoiceSend(it) }
     }
 
     @Composable private fun UpdateSection(app: KittyApp) {

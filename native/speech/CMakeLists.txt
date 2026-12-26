@@ -1,0 +1,15 @@
+# Spracherkennung ohne Netz: whisper.cpp plus unsere JNI-Brücke als eine Bibliothek. Gebaut von scripts/fetch-whisper.sh.
+cmake_minimum_required(VERSION 3.22)
+project(kitty_speech LANGUAGES C CXX)
+set(CMAKE_CXX_STANDARD 17)
+add_subdirectory(${WHISPER_SRC} whisper EXCLUDE_FROM_ALL)
+if(KITTY_CLI)
+  add_executable(speech-cli cli.cpp speech.cpp)
+  target_link_libraries(speech-cli PRIVATE whisper)
+else()
+  add_library(${KITTY_LIB} SHARED jni.cpp speech.cpp)
+  target_link_libraries(${KITTY_LIB} PRIVATE whisper log)
+  target_compile_options(${KITTY_LIB} PRIVATE -fvisibility=hidden)
+  # Nur die JNI-Funktionen nach außen, der Rest darf wegfallen; 16-KB-Seiten für neue Geräte
+  target_link_options(${KITTY_LIB} PRIVATE -Wl,--exclude-libs,ALL -Wl,--gc-sections -Wl,-z,max-page-size=16384)
+endif()

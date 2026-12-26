@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <!-- Termux als zweites Linux (RUN_COMMAND); der Nutzer erteilt sie in den Einstellungen -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+    <!-- Mikrofon in der Leiste: gefragt beim ersten Antippen, hört nur dann zu -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <!-- purr (Handy-Befehl in Linux): nur angefragt, wenn der Mensch den Bereich einschaltet -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
@@ -36,6 +39,10 @@
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <!-- Spracherkennung des Handys -->
+        <intent>
+            <action android:name="android.speech.RecognitionService" />
         </intent>
         <!-- Termux als zweites Linux: ohne das ist es ab Android 11 für uns unsichtbar -->
         <package android:name="com.termux" />

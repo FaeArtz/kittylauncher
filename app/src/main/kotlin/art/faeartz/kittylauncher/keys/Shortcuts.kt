@@ -9,6 +9,7 @@ enum class ShortcutAction(val label: String, val key: String, val button: String
     Files("files", "F", null, everywhere = true),
     Settings("settings", "S", "select", everywhere = true),
     Bar("search bar", "/", "X"),
+    Speak("speak", "V", null, everywhere = true),
     Agent("choose agent", "A", null),
     PageLeft("page to the left", "←", "L1"),
     PageRight("page to the right", "→", "R1"),
@@ -30,7 +31,7 @@ object Shortcuts {
         KeyEvent.KEYCODE_F to ShortcutAction.Files, KeyEvent.KEYCODE_S to ShortcutAction.Settings,
         KeyEvent.KEYCODE_SLASH to ShortcutAction.Bar, KeyEvent.KEYCODE_A to ShortcutAction.Agent,
         KeyEvent.KEYCODE_DPAD_LEFT to ShortcutAction.PageLeft, KeyEvent.KEYCODE_DPAD_RIGHT to ShortcutAction.PageRight,
-        KeyEvent.KEYCODE_N to ShortcutAction.NextTheme, KeyEvent.KEYCODE_K to ShortcutAction.Help,
+        KeyEvent.KEYCODE_V to ShortcutAction.Speak, KeyEvent.KEYCODE_N to ShortcutAction.NextTheme, KeyEvent.KEYCODE_K to ShortcutAction.Help,
     )
     private val buttons = mapOf(
         KeyEvent.KEYCODE_BUTTON_Y to ShortcutAction.Apps, KeyEvent.KEYCODE_BUTTON_START to ShortcutAction.Terminal,

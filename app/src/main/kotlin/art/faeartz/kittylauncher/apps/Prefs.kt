@@ -19,6 +19,17 @@ class Prefs(context: Context) {
     /** Tastatur- und Gamepad-Kürzel. */
     var shortcuts by mutableStateOf(sp.getBoolean("shortcuts", true)); private set
     fun chooseShortcuts(on: Boolean) { shortcuts = on; sp.edit().putBoolean("shortcuts", on).apply() }
+    /** Mikrofon in der Leiste: Erkennung des Handys oder Whisper ohne Netz. */
+    var voiceEngine by mutableStateOf(sp.getString("voiceEngine", "phone")!!); private set
+    var voiceModel by mutableStateOf(sp.getString("voiceModel", null)); private set
+    /** "" = Sprache des Handys, "detect" = selbst erkennen, sonst z. B. "de-DE". */
+    var voiceLanguage by mutableStateOf(sp.getString("voiceLanguage", "")!!); private set
+    /** Gesprochenes gleich abschicken statt erst in die Leiste. */
+    var voiceSend by mutableStateOf(sp.getBoolean("voiceSend", false)); private set
+    fun chooseVoiceEngine(v: String) { voiceEngine = v; sp.edit().putString("voiceEngine", v).apply() }
+    fun chooseVoiceModel(v: String) { voiceModel = v; sp.edit().putString("voiceModel", v).apply() }
+    fun chooseVoiceLanguage(v: String) { voiceLanguage = v; sp.edit().putString("voiceLanguage", v).apply() }
+    fun chooseVoiceSend(v: Boolean) { voiceSend = v; sp.edit().putBoolean("voiceSend", v).apply() }
     /** Zugeklappte Gruppen im Drawer, als "tab:Gruppe". */
     var collapsed by mutableStateOf(sp.getStringSet("collapsed", emptySet())!!.toSet()); private set
 

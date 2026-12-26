@@ -12,6 +12,7 @@ kittylauncher itself is MIT, see [LICENSE](LICENSE). It builds on and ships thes
 | [xkeyboard-config](https://gitlab.freedesktop.org/xkeyboard-config/xkeyboard-config) | MIT/X11 | compiled keymaps in `native/crates/kitty-compositor/xkb` |
 | [alacritty_terminal](https://github.com/alacritty/alacritty) | Apache-2.0 | terminal emulation |
 | [Smithay](https://github.com/Smithay/smithay) | MIT | Wayland compositor |
+| [whisper.cpp](https://github.com/ggml-org/whisper.cpp) with ggml | MIT | offline speech recognition, `libkitty_speech*.so` (`native/speech`) |
 | [AndroidSVG](https://github.com/BigBadaboom/androidsvg) | Apache-2.0 | icons of Linux apps |
 | AndroidX, Jetpack Compose, Kotlin | Apache-2.0 | the app |
 
@@ -20,6 +21,9 @@ Unlicense, 0BSD, bzip2 or Unicode terms.
 
 The exact sources of proot, talloc and libandroid-shmem, with the patches and the build script, are attached to
 every release as `third-party-sources-<version>.tar.gz`.
+
+The Whisper speech models (OpenAI, MIT) are not part of the app either. They are downloaded from huggingface.co when you
+choose offline recognition in the settings.
 
 Arch Linux ARM is not part of the app. It is downloaded from archlinuxarm.org when you set up Linux, and its packages
 have their own licenses.
