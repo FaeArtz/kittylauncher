@@ -38,9 +38,15 @@ den fest eingebauten Build-Schlüssel 68B3537F…2BDBE6A6 geprüft, bevor es ent
 
 ## Bauen
 
-Einmalig: Android SDK unter `~/Android/Sdk` mit NDK `30.0.16248370`, und ein eigenes Rust
-mit Android-Target unter `~/.local/share/kittylauncher-toolchain` (berührt das System-Rust nicht).
-`scripts/env.sh` setzt alles.
+Einmalig:
+- Android SDK mit Platform 36 und NDK `30.0.16248370`. `scripts/env.sh` nimmt ein gesetztes `ANDROID_HOME`,
+  wenn das NDK dort liegt, sonst `~/Android/Sdk`.
+- Ein eigenes Rust mit Android-Target unter `~/.local/share/kittylauncher-toolchain` (berührt das System-Rust
+  nicht): `rustup` mit `aarch64-linux-android`, dazu `cargo install cargo-ndk`.
+- Für proot und libxkbcommon: `bsdtar`, `meson`, `ninja`, `bison`, `python3`, `perl`, `shasum`
+  (Arch: `pacman -S --needed libarchive meson ninja bison python perl`).
+
+`source scripts/env.sh` setzt alles.
 
 ```sh
 ./gradlew assembleDebug          # baut auch den Rust-Kern
