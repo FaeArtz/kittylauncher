@@ -66,6 +66,21 @@ class HomeActivity : ComponentActivity() {
         if (intent.hasCategory(Intent.CATEGORY_HOME)) homePresses++
     }
 
+    /** Zählt erfolgreiche .owl-Importe, damit der Dialog danach wieder aufgeht. */
+    private var imported by mutableIntStateOf(0)
+
+    private val importWidget = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@registerForActivityResult
+        val name = uri.lastPathSegment?.substringAfterLast('/') ?: "widget.owl"
+        val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
+        if (text == null || text.size > 2 shl 20) {
+            android.widget.Toast.makeText(this, "datei zu groß oder nicht lesbar", android.widget.Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        app.widgets.catalog.import(name, String(text, Charsets.UTF_8))
+        imported++
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge(androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT), androidx.activity.SystemBarStyle.dark(android.graphics.Color.TRANSPARENT))
@@ -86,11 +101,14 @@ class HomeActivity : ComponentActivity() {
         var menuFor by remember { mutableStateOf<LaunchItem?>(null) }
         var pendingAsk by remember { mutableStateOf<String?>(null) }
         var reload by remember { mutableIntStateOf(0) }
+        var addOnPage by remember { mutableStateOf<Int?>(null) }
+        var resumed by remember { mutableStateOf(true) }
+        LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { resumed = false }
         val focus = LocalFocusManager.current
         val barFocus = remember { FocusRequester() }
 
         // Neu laden, wenn der Launcher wieder sichtbar wird: Apps installiert, Linux eingerichtet, pacman -S …
-        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++ }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { reload++; resumed = true }
         LaunchedEffect(reload) { items = withContext(Dispatchers.IO) { repo.items() } }
 
         fun reset() { query = ""; mode = Mode.Home; focus.clearFocus() }
@@ -119,10 +137,23 @@ class HomeActivity : ComponentActivity() {
                 query.isNotBlank() -> Results(matches, query, prefs.showIcons, prefs.agent, ::open, { menuFor = it }, ::ask, Modifier.weight(1f))
                 mode == Mode.Drawer -> Drawer(items, tab, { tab = it }, prefs.showIcons, ::open, { menuFor = it }, Modifier.weight(1f))
                 else -> {
-                    Spacer(Modifier.weight(1f))
-                    Clock()
-                    Spacer(Modifier.weight(1f))
-                    Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, ::open) { menuFor = it }
+                    val placements by app.widgets.placements.collectAsState()
+                    val pages = 1 + (placements.maxOfOrNull { it.page } ?: 0) + 1
+                    val pager = androidx.compose.foundation.pager.rememberPagerState { pages }
+                    LaunchedEffect(homePresses) { if (homePresses > 0) pager.animateScrollToPage(0) }
+                    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
+                        if (page == 0) {
+                            Column(Modifier.fillMaxSize()) {
+                                Spacer(Modifier.weight(1f))
+                                Clock()
+                                Spacer(Modifier.weight(1f))
+                                Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, ::open) { menuFor = it }
+                            }
+                        } else {
+                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed) { addOnPage = page }
+                        }
+                    }
+                    PageDots(pages, pager.currentPage)
                     Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
                         modifier = Modifier.fillMaxWidth().clickable { mode = Mode.Drawer }.padding(vertical = 8.dp))
                 }
@@ -141,6 +172,13 @@ class HomeActivity : ComponentActivity() {
             )
         }
 
+        addOnPage?.let { page ->
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                val rows = art.faeartz.kittylauncher.owl.gridRows(maxWidth.value, maxHeight.value * 0.8f)
+                art.faeartz.kittylauncher.owl.AddWidgetDialog(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }) { addOnPage = null }
+            }
+        }
+        LaunchedEffect(imported) { if (imported > 0 && addOnPage == null) addOnPage = 1 }
         menuFor?.let { item -> ItemMenu(item, item.key in prefs.favorites, onDismiss = { menuFor = null }) { action ->
             menuFor = null
             when (action) {
@@ -159,6 +197,16 @@ class HomeActivity : ComponentActivity() {
     }
 
     // ---- Teile ----
+
+    @Composable
+    private fun PageDots(count: Int, current: Int) {
+        Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.Center) {
+            repeat(count) { i ->
+                Box(Modifier.padding(horizontal = 3.dp).size(if (i == current) 7.dp else 5.dp)
+                    .background(if (i == current) Palette.lilac else Palette.selection, RoundedCornerShape(50)))
+            }
+        }
+    }
 
     @Composable
     private fun Clock() {

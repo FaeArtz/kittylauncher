@@ -62,4 +62,6 @@ dependencies {
     implementation("com.caverock:androidsvg-aar:1.4")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     testImplementation("junit:junit:4.13.2")
+    // org.json ist in Unit-Tests nur ein Android-Stub; die echte Bibliothek für die Widget-Tests
+    testImplementation("org.json:json:20240303")
 }

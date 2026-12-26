@@ -1,0 +1,28 @@
+widget "uhr" {
+  size: 2x2
+  padding: 6
+  meta { owl: 10; description: "Analoge Uhr in Lila und Pink"; version: "1.0"; license: "MIT" }
+
+  source now = clock every 1s
+  let h = num(fmtTime(now, "H"))
+  let m = num(fmtTime(now, "m"))
+  let s = num(fmtTime(now, "s"))
+
+  // 0 Grad ist 12 Uhr, im Uhrzeigersinn
+  Canvas {
+    fill: true
+    let cx = width / 2
+    let cy = height / 2
+    let r = min(width, height) / 2 - 3
+    circle(cx, cy, r, stroke: border, width: 1.5)
+    for i in range(12) {
+      rotate(i * 30, cx, cy) {
+        line(cx, cy - r + 3, cx, cy - r + (i % 3 == 0 ? 11 : 7), stroke: i % 3 == 0 ? accent : muted, width: 2, cap: round)
+      }
+    }
+    rotate((h % 12 + m / 60) * 30, cx, cy) { line(cx, cy, cx, cy - r * 0.5, stroke: foreground, width: 4, cap: round) }
+    rotate((m + s / 60) * 6, cx, cy) { line(cx, cy, cx, cy - r * 0.75, stroke: accent, width: 3, cap: round) }
+    rotate(s * 6, cx, cy) { line(cx, cy + r * 0.15, cx, cy - r * 0.85, stroke: magenta, width: 1.5, cap: round) }
+    circle(cx, cy, 3.5, fill: magenta)
+  }
+}

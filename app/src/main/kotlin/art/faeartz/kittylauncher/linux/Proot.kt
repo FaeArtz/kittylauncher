@@ -109,6 +109,13 @@ class Proot(
             redirectErrorStream(true)
         }
 
+    /** Ein Widget-Befehl: `bash -c` ohne Login, stdout und stderr getrennt (für `status`). */
+    fun widgetProcess(script: String): ProcessBuilder =
+        ProcessBuilder(argv(listOf("/bin/bash", "-c", script), killOnExit = true)).apply {
+            environment().clear()
+            environment().putAll(hostEnv())
+        }
+
     /** Login-Shell für das Terminal; mit [command] erst der Befehl, danach bleibt die Shell offen. */
     fun shellArgv(command: String? = null): List<String> =
         argv(listOf("/bin/bash", "-lc", listOfNotNull(ON_SHELL_START, command, "exec /bin/bash -l").joinToString("; ")))

@@ -1,0 +1,40 @@
+widget "wetter" {
+  size: 4x2
+  meta { owl: 10; description: "Wetter von wttr.in, Stadt antippen zum Ändern"; version: "1.0"; license: "MIT" }
+
+  state city = "Berlin" persist
+  state editing = false
+  source w = http("https://wttr.in/${enc(city)}?format=j1&lang=${lang()}") every 30m json status timeout 20s
+  source now = clock every 1m
+
+  let cur = w != null && w.ok ? w.out.current_condition[0] : null
+  // wttr.in hängt nachts noch beim Vortag: nur Tage ab heute
+  let today = fmtTime(now ?? 0, "yyyy-MM-dd")
+  let days = w != null && w.ok ? take(filter(w.out.weather, d => d.date >= today), 3) : []
+
+  Column {
+    gap: 6
+    Row {
+      align: center
+      if editing {
+        Input { text: city; placeholder: "stadt"; weight: 1; focus: true; onSubmit: { city = trim(value); editing = false } }
+      } else {
+        Text { text: city; style: title; color: accent; onTap: editing = true }
+      }
+      Spacer { weight: 1 }
+      Text { text: cur == null ? (w != null && !w.ok ? "offline" : "…") : "${cur.temp_C}°"; style: title; color: magenta }
+    }
+    Text { text: cur == null ? "" : cur.weatherDesc[0].value; style: small; color: muted; maxLines: 1 }
+    Row {
+      gap: 10
+      for d in days {
+        Column {
+          weight: 1
+          gap: 0
+          Text { text: fmtTime(parseTime(d.date), "EEE"); style: label }
+          Text { text: "${d.mintempC}° / ${d.maxtempC}°"; style: small }
+        }
+      }
+    }
+  }
+}

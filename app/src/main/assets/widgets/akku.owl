@@ -1,0 +1,21 @@
+widget "akku" {
+  size: 2x2
+  meta { owl: 10; description: "Akkustand als Ring"; version: "1.0"; license: "MIT" }
+
+  source bat = android.battery every 30s
+
+  let level = bat == null ? 0 : bat.level
+  let tint = bat != null && bat.charging ? cyan : level < 20 ? red : accent
+
+  Box {
+    fill: true
+    align: center
+    Ring { value: level; max: 100; color: tint; track: lighter_background; thickness: 7; size: 84; start: 225; sweep: 270 }
+    Column {
+      align: center
+      gap: 0
+      Text { text: bat == null ? "…" : "${level}%"; style: title; color: foreground }
+      Text { text: bat != null && bat.charging ? "lädt" : "akku"; style: label }
+    }
+  }
+}

@@ -2,6 +2,7 @@
 //! Terminal und OWL-Parser; Kotlin redet nur über die JNI-Funktionen in bridge.rs.
 
 mod bridge;
+pub mod owl;
 pub mod pty;
 pub mod rootfs;
 pub mod term;

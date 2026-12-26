@@ -14,6 +14,8 @@ flate2 = "1"
 libc = "0.2"
 alacritty_terminal = "0.26.0"
 kitty-compositor = { path = "../kitty-compositor" }
+kitty-owl = { path = "../kitty-owl" }
+serde_json = { version = "1", features = ["preserve_order"] }
 pgp = "0.23.1"
 
 

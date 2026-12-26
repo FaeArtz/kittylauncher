@@ -198,3 +198,22 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_verifyImage<'l>(
         Err(e) => jstr(&mut env, &e),
     }
 }
+
+/// OWL-Widgets: ein Einstieg für alles, JSON rein und raus (siehe owl.rs). Nur vom "owl"-Thread aufrufen.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_owl<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    op: JString<'l>,
+    id: jlong,
+    arg: JString<'l>,
+) -> jstring {
+    let (op, arg): (String, String) = match (env.get_string(&op), env.get_string(&arg)) {
+        (Ok(o), Ok(a)) => (o.into(), a.into()),
+        _ => return jstr(&mut env, r#"{"error":"bad arguments"}"#),
+    };
+    // Ein Fehler im Widget darf nie den Launcher mitnehmen
+    let out = std::panic::catch_unwind(|| crate::owl::call(&op, id, &arg))
+        .unwrap_or_else(|_| r#"{"error":"the widget engine crashed on this widget"}"#.to_string());
+    jstr(&mut env, &out)
+}

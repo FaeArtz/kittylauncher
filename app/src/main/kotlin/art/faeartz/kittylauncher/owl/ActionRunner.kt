@@ -1,0 +1,57 @@
+package art.faeartz.kittylauncher.owl
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.widget.Toast
+import art.faeartz.kittylauncher.terminal.TerminalActivity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+
+/**
+ * Führt Widget-Aktionen aus. Rückgabe = Wert für `x = aktion(…)`, sonst null. Was es noch nicht gibt,
+ * meldet sich einmal als kurzer Hinweis statt still nichts zu tun.
+ */
+class ActionRunner(private val context: Context) {
+    private val warned = HashSet<String>()
+
+    suspend fun run(host: WidgetHost, name: String, args: JSONArray): Any? {
+        fun s(i: Int) = if (args.isNull(i)) "" else args.opt(i)?.toString() ?: ""
+        return when (name) {
+            "run" -> withContext(Dispatchers.IO) { host.runForValue(s(0)) }
+            "terminal" -> main { context.startActivity(TerminalActivity.intent(context, s(0), s(1).ifEmpty { null }).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            "url", "open" -> main {
+                val uri = Uri.parse(s(0))
+                if (uri.scheme in setOf("https", "http", "mailto", "tel", "sms", "geo")) {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+            }
+            "androidApp" -> main {
+                val pkg = s(0).substringBefore('@')
+                context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            }
+            "copy" -> main {
+                val cm = context.getSystemService(ClipboardManager::class.java)
+                cm.setPrimaryClip(ClipData.newPlainText("widget", s(0)))
+            }
+            "notify" -> main { Toast.makeText(context, listOf(s(0), s(1)).filter { it.isNotEmpty() }.joinToString(": "), Toast.LENGTH_SHORT).show() }
+            "haptic" -> main {
+                context.getSystemService(Vibrator::class.java)?.vibrate(VibrationEffect.createPredefined(VibrationEffect.EFFECT_CLICK))
+            }
+            "refresh" -> null
+            else -> main {
+                if (warned.add(name)) Toast.makeText(context, "$name() kann kittylauncher noch nicht", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private suspend fun main(block: () -> Unit): Any? {
+        withContext(Dispatchers.Main) { runCatching(block) }
+        return null
+    }
+}

@@ -234,3 +234,95 @@ fn zu_viele_knoten() {
     let r = Runtime::new(Rc::new(Program::load(src).unwrap()), HostInfo::default());
     assert!(r.render(false).unwrap_err().0.contains("over 500 nodes"));
 }
+
+#[test]
+fn rechte_vor_dem_hinzufuegen() {
+    let prog = Program::load(W).unwrap();
+    let r = prog.rights();
+    assert_eq!(r.commands, ["top -bn1 | grep Cpu", "echo …", "date"]);
+    assert_eq!(r.hosts, ["wttr.in"]);
+    assert_eq!(r.actions, ["notify", "run"]);
+    let src = r#"widget "x" { source b = android.battery  source f = file("~/.cache/a.json") json
+      Button { text: "x"; onTap: url("https://example.org/a?b=${1}") } }"#;
+    let r = Program::load(src).unwrap().rights();
+    assert_eq!(r.android, ["battery"]);
+    assert_eq!(r.files, ["~/.cache/a.json"]);
+    assert_eq!(r.hosts, ["example.org"]);
+}
+
+fn canvases(n: &Node, out: &mut Vec<u32>) {
+    if let Some((_, v)) = n.props.iter().find(|p| p.0 == "$canvas") {
+        out.push(v.num().unwrap() as u32);
+    }
+    for c in &n.children {
+        canvases(c, out);
+    }
+}
+
+/** Die Widgets, die mit der App kommen: laden, rendern, zeichnen, ohne und mit Quellwerten. */
+#[test]
+fn mitgelieferte_widgets_laufen() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../app/src/main/assets/widgets");
+    let mut n = 0;
+    for f in std::fs::read_dir(&dir).unwrap().flatten() {
+        let path = f.path();
+        if path.extension().is_none_or(|e| e != "owl") {
+            continue;
+        }
+        n += 1;
+        let src = std::fs::read_to_string(&path).unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let prog = Rc::new(Program::load(&src).unwrap_or_else(|e| panic!("{name}: {}", e.format(&src))));
+        let mut rt = Runtime::new(prog, HostInfo { lang: "de".into(), now: 1.8e9, ..Default::default() });
+        let check = |rt: &Runtime, when: &str| {
+            let root = rt.render(false).unwrap_or_else(|e| panic!("{name} ({when}): {}", e.0));
+            assert!(rt.errors.is_empty(), "{name} ({when}): {:?}", rt.errors);
+            let mut ids = Vec::new();
+            canvases(&root, &mut ids);
+            for id in ids {
+                rt.draw(id, 160.0, 160.0).unwrap_or_else(|e| panic!("{name} draw ({when}): {}", e.0));
+            }
+        };
+        check(&rt, "leer");
+        // Typische Antworten einsetzen
+        for s in rt.sources() {
+            let out = match (s.kind.clone(), s.name.as_str()) {
+                (SourceKind::Clock, _) => {
+                    rt.set_source_value(&s.name, Value::Num(1.8e9));
+                    continue;
+                }
+                (SourceKind::Android(_), _) => {
+                    let v = kitty_owl::json::parse_or_text(r#"{"level": 64, "charging": false}"#);
+                    rt.set_source_value(&s.name, v);
+                    continue;
+                }
+                (SourceKind::Http, _) => r#"{"current_condition":[{"temp_C":"7","weatherDesc":[{"value":"Nebel"}]}],"weather":[{"date":"2027-01-14","mintempC":"0","maxtempC":"2"},{"date":"2027-01-15","mintempC":"1","maxtempC":"6"}]}"#.to_string(),
+                (_, "mem") => "2100 7800".into(),
+                (_, "disk") => "41%".into(),
+                (_, "load") => "0.42".into(),
+                _ => "3".into(),
+            };
+            rt.set_source(&s.name, SourceResult { out, err: String::new(), code: if s.kind == SourceKind::Http { 200 } else { 0 } });
+        }
+        assert!(rt.errors.is_empty(), "{name}: {:?}", rt.errors);
+        check(&rt, "mit werten");
+        let mut shown = Vec::new();
+        texts(&rt.render(false).unwrap(), &mut shown);
+        let want: &[&str] = match name.as_str() {
+            // now = 1.8e9 ist der 15.01.2027: der 14. fällt raus
+            "wetter.owl" => &["7°", "Nebel", "1° / 6°", "Berlin"],
+            "system.owl" => &["platz 41%", "last 0.42", "ram 2.1G / 7.6G"],
+            "akku.owl" => &["64%", "akku"],
+            "updates.owl" => &["3 updates"],
+            "katzen.owl" => &["Lillith", "noch nie"],
+            _ => &[],
+        };
+        for w in want {
+            assert!(shown.iter().any(|t| t == w), "{name}: '{w}' fehlt in {shown:?}");
+        }
+        if name == "wetter.owl" {
+            assert!(!shown.iter().any(|t| t == "0° / 2°"), "{name}: der Vortag wird gezeigt: {shown:?}");
+        }
+    }
+    assert!(n >= 6, "nur {n} widgets gefunden in {}", dir.display());
+}

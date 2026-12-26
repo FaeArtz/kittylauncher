@@ -1,0 +1,170 @@
+package art.faeartz.kittylauncher.owl
+
+import android.graphics.Paint
+import android.graphics.Typeface
+import androidx.compose.foundation.Canvas
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Fill
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.graphics.nativeCanvas
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import art.faeartz.kittylauncher.ui.Palette
+import org.json.JSONArray
+import org.json.JSONObject
+
+/** Ein Canvas: die Engine liefert für seine Größe die Zeichenbefehle (Runtime::draw), hier werden sie gemalt. */
+@Composable
+fun OwlCanvas(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
+    val id = n.num("\$canvas")?.toInt() ?: return
+    val density = LocalDensity.current.density
+    var size by remember { mutableStateOf(Size.Zero) }
+    var ops by remember { mutableStateOf<JSONArray?>(null) }
+    val frame = ctx.frame.value
+    val renders = ctx.renders.value
+    LaunchedEffect(id, renders, size, frame) {
+        if (size.width > 0 && size.height > 0) ops = ctx.draw(id, size.width / density, size.height / density)
+    }
+    Canvas(modifier.onSizeChanged { size = Size(it.width.toFloat(), it.height.toFloat()) }) {
+        ops?.let { scale(density, density, Offset.Zero) { CanvasPainter(this).ops(it) } }
+    }
+}
+
+/** Malt die Befehle in dp (der DrawScope ist schon auf dp skaliert). */
+internal class CanvasPainter(private val d: DrawScope) {
+    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+
+    fun ops(list: JSONArray) {
+        for (i in 0 until list.length()) op(list.getJSONObject(i))
+    }
+
+    private fun f(a: JSONArray, i: Int, default: Float = 0f): Float = OwlValues.num(a.opt(i))?.toFloat() ?: default
+
+    private fun op(o: JSONObject) {
+        val a = o.optJSONArray("a") ?: JSONArray()
+        val named = o.optJSONObject("n") ?: JSONObject()
+        val children = o.optJSONArray("c")
+        when (o.optString("op")) {
+            "rect" -> shape(named, filledByDefault = true) { brush, style ->
+                val r = OwlValues.num(named.opt("radius"))?.toFloat() ?: 0f
+                d.drawRoundRect(brush, Offset(f(a, 0), f(a, 1)), Size(f(a, 2), f(a, 3)), CornerRadius(r), style = style)
+            }
+            "circle" -> shape(named, filledByDefault = true) { brush, style ->
+                d.drawCircle(brush, f(a, 2), Offset(f(a, 0), f(a, 1)), style = style)
+            }
+            "arc" -> shape(named, filledByDefault = true) { brush, style ->
+                val cx = f(a, 0)
+                val cy = f(a, 1)
+                val r = f(a, 2)
+                // 0° oben, im Uhrzeigersinn; Compose zählt ab 3 Uhr
+                d.drawArc(brush, f(a, 3) - 90f, f(a, 4), useCenter = style is Fill, topLeft = Offset(cx - r, cy - r), size = Size(2 * r, 2 * r), style = style)
+            }
+            "line" -> {
+                val brush = paint(named.opt("stroke")) ?: paint(named.opt("color")) ?: SolidColor(Palette.foreground)
+                d.drawLine(brush, Offset(f(a, 0), f(a, 1)), Offset(f(a, 2), f(a, 3)), strokeWidth(named), cap(named))
+            }
+            "path" -> {
+                val pts = a.optJSONArray(0) ?: return
+                val path = Path()
+                for (i in 0 until pts.length()) {
+                    val (x, y) = when (val p = pts.opt(i)) {
+                        is JSONArray -> f(p, 0) to f(p, 1)
+                        is JSONObject -> (OwlValues.num(p.opt("x"))?.toFloat() ?: 0f) to (OwlValues.num(p.opt("y"))?.toFloat() ?: 0f)
+                        else -> continue
+                    }
+                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                }
+                if (OwlValues.truthy(named.opt("closed"))) path.close()
+                paint(named.opt("fill"))?.let { d.drawPath(path, it) }
+                paint(named.opt("stroke"))?.let { d.drawPath(path, it, style = Stroke(strokeWidth(named), cap = cap(named))) }
+            }
+            "text" -> text(a, named)
+            "translate" -> d.translate(f(a, 0), f(a, 1)) { children?.let { ops(it) } }
+            "rotate" -> d.rotate(f(a, 0), Offset(f(a, 1), f(a, 2))) { children?.let { ops(it) } }
+            "scale" -> {
+                val sx = f(a, 0, 1f)
+                val sy = if (a.length() > 1) f(a, 1, sx) else sx
+                d.scale(sx, sy, Offset(f(a, 2), f(a, 3))) { children?.let { ops(it) } }
+            }
+            "clip" -> d.clipRect(f(a, 0), f(a, 1), f(a, 0) + f(a, 2), f(a, 1) + f(a, 3)) { children?.let { ops(it) } }
+            "layer" -> {
+                val alpha = f(a, 0, 1f).coerceIn(0f, 1f)
+                val canvas = d.drawContext.canvas
+                canvas.saveLayer(androidx.compose.ui.geometry.Rect(Offset.Zero, d.size), androidx.compose.ui.graphics.Paint().apply { this.alpha = alpha })
+                children?.let { ops(it) }
+                canvas.restore()
+            }
+            // image, sprite, scene, model: kommen mit Bildern und 3D später
+            else -> {}
+        }
+    }
+
+    /** fill/stroke wie upstream: ohne beides füllt `color` oder der Vordergrund. */
+    private inline fun shape(named: JSONObject, filledByDefault: Boolean, draw: (Brush, androidx.compose.ui.graphics.drawscope.DrawStyle) -> Unit) {
+        val fill = paint(named.opt("fill"))
+        val stroke = paint(named.opt("stroke"))
+        if (fill != null) draw(fill, Fill)
+        if (stroke != null) draw(stroke, Stroke(strokeWidth(named), cap = cap(named)))
+        if (fill == null && stroke == null && filledByDefault) draw(paint(named.opt("color")) ?: SolidColor(Palette.foreground), Fill)
+    }
+
+    /** Farbe, oder ein Verlauf mit Punkten in Canvas-dp (nicht in Bruchteilen wie bei background). */
+    private fun paint(v: Any?): Brush? {
+        val g = (v as? JSONObject)?.optJSONObject("\$g")
+        if (g != null) {
+            val colors = g.getJSONArray("colors").let { c -> (0 until c.length()).map { Color(c.getLong(it).toInt()) } }
+            val p = g.getJSONArray("coords").let { c -> (0 until c.length()).map { c.getDouble(it).toFloat() } }
+            return if (g.optBoolean("radial")) Brush.radialGradient(colors, Offset(p[0], p[1]), p[2].coerceAtLeast(0.01f))
+            else Brush.linearGradient(colors, Offset(p[0], p[1]), Offset(p[2], p[3]))
+        }
+        return OwlValues.color(v)?.let { SolidColor(it) }
+    }
+
+    private fun strokeWidth(named: JSONObject) = OwlValues.num(named.opt("width"))?.toFloat() ?: 1f
+
+    private fun cap(named: JSONObject) = when (named.optString("cap")) {
+        "round" -> StrokeCap.Round
+        "square" -> StrokeCap.Square
+        else -> StrokeCap.Butt
+    }
+
+    /** `text(s, x, y)`: y ist die Mitte der Zeile. */
+    private fun text(a: JSONArray, named: JSONObject) {
+        val s = when (val v = a.opt(0)) {
+            is JSONArray -> (0 until v.length()).joinToString("") { i -> v.opt(i).let { p -> if (p is JSONObject) OwlValues.text(p.opt("text")) else OwlValues.text(p) } }
+            else -> OwlValues.text(v)
+        }
+        val size = OwlValues.num(named.opt("size"))?.toFloat() ?: 13f
+        textPaint.textSize = size
+        textPaint.color = (OwlValues.color(named.opt("color")) ?: Palette.foreground).toArgb()
+        textPaint.typeface = Typeface.create(Typeface.MONOSPACE, if (OwlValues.truthy(named.opt("bold"))) Typeface.BOLD else Typeface.NORMAL)
+        textPaint.textAlign = when (named.optString("align")) {
+            "center" -> Paint.Align.CENTER
+            "end" -> Paint.Align.RIGHT
+            else -> Paint.Align.LEFT
+        }
+        val fm = textPaint.fontMetrics
+        val baseline = f(a, 2) - (fm.ascent + fm.descent) / 2
+        d.drawContext.canvas.nativeCanvas.drawText(s, f(a, 1), baseline, textPaint)
+    }
+}

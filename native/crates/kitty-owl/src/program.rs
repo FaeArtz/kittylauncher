@@ -155,6 +155,8 @@ pub struct SourceReq {
     pub every: f64,
     pub timeout: f64,
     pub optional: bool,
+    /** Mit `status` wertet das Widget Fehler selbst aus; sonst zeigt die Kachel sie. */
+    pub status: bool,
 }
 
 /** Was der Host von einem Lauf zurückmeldet. */
@@ -745,6 +747,34 @@ impl Runtime {
         self.state.get(name)
     }
 
+    /** Ein State von außen setzen: das Ergebnis von `x = run("…")`, oder wiederhergestellte Werte. */
+    pub fn set_state(&mut self, name: &str, v: Value) -> R<Vec<Action>> {
+        if !self.state.contains_key(name) {
+            return err(format!("'{name}' is not a state"));
+        }
+        self.state.insert(name.to_string(), v);
+        self.invalidate();
+        Ok(self.run_change_triggers(None))
+    }
+
+    /** Zeitzonen mit Namen, die im Widget als Text stehen ("Europe/Berlin"); der Host liefert ihre Versätze. */
+    pub fn zone_names(src: &str) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for part in src.split('"').skip(1).step_by(2) {
+            let ok = part.split_once('/').is_some_and(|(a, b)| {
+                a.len() >= 3
+                    && a.chars().next().is_some_and(char::is_uppercase)
+                    && a.chars().all(char::is_alphabetic)
+                    && !b.is_empty()
+                    && b.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '-' | '/'))
+            });
+            if ok && !out.iter().any(|x| x == part) {
+                out.push(part.to_string());
+            }
+        }
+        out
+    }
+
     /** Werte mit `persist`, zum Speichern durch den Host; secret-States getrennt (verschlüsselt). */
     pub fn persisted(&self) -> (Map, Map) {
         let (mut plain, mut secret) = (Map::new(), Map::new());
@@ -820,6 +850,7 @@ impl Runtime {
                     every: num(&s.every, every_default).max(min),
                     timeout: num(&s.timeout, 10.0).clamp(1.0, 300.0),
                     optional: s.optional,
+                    status: s.status,
                 }
             })
             .collect()
@@ -1496,4 +1527,129 @@ fn clock_seconds(s: &str) -> Option<f64> {
     let (h, m) = s.trim().split_once(':')?;
     let (h, m) = (h.parse::<u32>().ok()?, m.parse::<u32>().ok()?);
     (h < 24 && m < 60).then(|| (h * 3600 + m * 60) as f64)
+}
+
+/** Was ein Widget darf: steht vor dem Hinzufügen zur Bestätigung da. */
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Rights {
+    /** Befehle im Arch, als Text; "(aus Widget-Werten gebaut)" wo nicht fest. */
+    pub commands: Vec<String>,
+    /** Hosts für http/ws/post. */
+    pub hosts: Vec<String>,
+    /** Dateien im Arch, die es liest. */
+    pub files: Vec<String>,
+    /** android.*-Quellen (Akku, Benachrichtigungen …). */
+    pub android: Vec<String>,
+    /** Aktionen aus Handlern und Triggern (run, url, notify …). */
+    pub actions: Vec<String>,
+}
+
+/** Ein fester Text, oder Teile davon mit ${…} als "…". */
+fn shown(e: &Expr) -> String {
+    match e {
+        Expr::Lit(Value::Str(s), _) => s.to_string(),
+        Expr::Interp(parts, _) => parts
+            .iter()
+            .map(|p| match p {
+                Expr::Lit(Value::Str(s), _) => s.to_string(),
+                _ => "…".into(),
+            })
+            .collect(),
+        _ => "(built from widget values)".into(),
+    }
+}
+
+fn host_of(url: &str) -> Option<String> {
+    let rest = url.split_once("://")?.1;
+    let host = rest.split(['/', '?', '#']).next()?.rsplit('@').next()?;
+    let host = host.split(':').next()?;
+    (!host.is_empty() && !host.contains('…')).then(|| host.to_lowercase())
+}
+
+fn push(v: &mut Vec<String>, s: String) {
+    if !v.contains(&s) {
+        v.push(s);
+    }
+}
+
+impl Program {
+    pub fn rights(&self) -> Rights {
+        let mut r = Rights::default();
+        for s in &self.sources {
+            let arg = s.args.first().map(shown).unwrap_or_default();
+            match &s.kind {
+                SourceKind::Cmd | SourceKind::Stream => push(&mut r.commands, arg),
+                SourceKind::Http | SourceKind::Ws => {
+                    push(&mut r.hosts, host_of(&arg).unwrap_or_else(|| "(an address built from widget values)".into()))
+                }
+                SourceKind::File => push(&mut r.files, arg),
+                SourceKind::Android(n) => push(&mut r.android, n.clone()),
+                SourceKind::Clock => {}
+            }
+        }
+        let mut calls = Vec::new();
+        let mut visit = |stmts: &[Stmt]| collect_calls(stmts, &mut calls);
+        for t in &self.triggers {
+            visit(&t.stmts);
+        }
+        walk_handlers(&self.widget.body, &mut visit);
+        if let Some(b) = &self.screen {
+            walk_handlers(b, &mut visit);
+        }
+        for c in self.components.values() {
+            walk_handlers(&c.body, &mut visit);
+        }
+        for c in calls {
+            push(&mut r.actions, c.name.clone());
+            match c.name.as_str() {
+                "run" | "terminal" => {
+                    if let Some(a) = c.args.first() {
+                        push(&mut r.commands, shown(a));
+                    }
+                }
+                "post" | "url" | "open" => {
+                    if let Some(h) = c.args.first().and_then(|a| host_of(&shown(a))) {
+                        push(&mut r.hosts, h);
+                    }
+                }
+                _ => {}
+            }
+        }
+        r.actions.sort();
+        r
+    }
+}
+
+fn walk_handlers(b: &Body, f: &mut dyn FnMut(&[Stmt])) {
+    for h in &b.handlers {
+        f(&h.stmts);
+    }
+    for it in &b.items {
+        match it {
+            Item::Node { body, .. } => walk_handlers(body, f),
+            Item::If { then, or_else, .. } => {
+                walk_handlers(then, f);
+                if let Some(e) = or_else {
+                    walk_handlers(e, f);
+                }
+            }
+            Item::For { body, .. } => walk_handlers(body, f),
+            Item::Call { body: Some(b), .. } => walk_handlers(b, f),
+            _ => {}
+        }
+    }
+}
+
+fn collect_calls(stmts: &[Stmt], out: &mut Vec<Call>) {
+    for s in stmts {
+        match s {
+            Stmt::Do { call, .. } if ACTIONS.contains(&call.name.as_str()) => out.push(call.clone()),
+            Stmt::Assign { value: Expr::Call(c), .. } if ACTIONS.contains(&c.name.as_str()) => out.push(c.clone()),
+            Stmt::If { then, or_else, .. } => {
+                collect_calls(then, out);
+                collect_calls(or_else, out);
+            }
+            _ => {}
+        }
+    }
 }

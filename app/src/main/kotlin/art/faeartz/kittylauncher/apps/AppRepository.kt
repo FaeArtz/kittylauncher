@@ -77,6 +77,13 @@ class AppRepository(private val context: Context) {
         return bmp.asImageBitmap().also { icons.put(item.key, it) }
     }
 
+    /** Icon einer Android-App nach Paketname, für `Image { src: "app:org.pkg" }` in Widgets (IO). */
+    fun packageIcon(pkg: String): ImageBitmap? {
+        icons.get("pkg:$pkg")?.let { return it }
+        val bmp = runCatching { pm.getApplicationIcon(pkg).toBitmap(iconPx, iconPx) }.getOrNull() ?: return null
+        return bmp.asImageBitmap().also { icons.put("pkg:$pkg", it) }
+    }
+
     private fun decode(file: File): Bitmap? =
         if (file.name.endsWith(".svg")) {
             val svg = file.inputStream().use { SVG.getFromInputStream(it) }

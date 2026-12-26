@@ -1211,9 +1211,11 @@ dependencies = [
  "flate2",
  "jni",
  "kitty-compositor",
+ "kitty-owl",
  "libc",
  "ndk",
  "pgp",
+ "serde_json",
  "tar",
  "tempfile",
 ]

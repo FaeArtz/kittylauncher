@@ -12,6 +12,7 @@ pub mod program;
 pub mod search;
 pub mod time;
 pub mod value;
+pub mod wire;
 
 pub use parser::parse;
 
