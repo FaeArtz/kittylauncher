@@ -24,13 +24,33 @@
   },
   {
    "id": "terminal",
-   "title": "wayland-terminal",
-   "note": "ein terminal als eigenes fenster",
+   "title": "terminal-fenster",
+   "note": "terminals als eigene fenster (neben dem eingebauten); brauchen eine schrift",
    "packages": [
     {
      "name": "foot",
-     "description": "schnelles Wayland-Terminal",
+     "description": "schlank und schnell",
      "mb": 28
+    },
+    {
+     "name": "kitty",
+     "description": "GPU-Terminal, hier per Software gezeichnet",
+     "mb": 526
+    },
+    {
+     "name": "alacritty",
+     "description": "GPU-Terminal, hier per Software gezeichnet",
+     "mb": 44
+    },
+    {
+     "name": "xfce4-terminal",
+     "description": "GTK, mit Tabs und Menü",
+     "mb": 561
+    },
+    {
+     "name": "konsole",
+     "description": "KDE, mit Tabs und geteilter Ansicht; groß wegen Qt/KDE",
+     "mb": 1351
     }
    ]
   },

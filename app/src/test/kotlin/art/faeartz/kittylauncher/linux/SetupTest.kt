@@ -26,7 +26,7 @@ class SetupTest {
         val g = Packages.parse(f.readText())
         val names = g.flatMap { it.packages }.map { it.name }
         // was Finn haben wollte
-        for (n in listOf("ttf-dejavu", "ttf-ubuntu-font-family", "foot", "vim", "neovim", "btop", "htop", "base-devel", "git", "yay", "paru", "firefox")) {
+        for (n in listOf("ttf-dejavu", "ttf-ubuntu-font-family", "foot", "kitty", "alacritty", "konsole", "xfce4-terminal", "vim", "neovim", "btop", "htop", "base-devel", "git", "yay", "paru", "firefox")) {
             assertTrue(n, n in names)
         }
         assertTrue(g.flatMap { it.packages }.all { it.mb > 0 })
@@ -109,6 +109,7 @@ class SetupTest {
         assertEquals("/run/user/1001", p.guestRuntimeDir)
         assertTrue(p.argv(listOf("true")).contains("${p.runtimeDir.path}:/run/user/1001"))
         assertTrue("XDG_RUNTIME_DIR=/run/user/1001" in p.guestEnv())
+        assertTrue("SHELL=/bin/bash" in p.guestEnv())
         assertEquals("sudo pacman -S x", p.root("pacman -S x"))
         val s = p.asUser("echo 'hi'")
         assertTrue(s, s.startsWith("exec su -l -w LANG,"))

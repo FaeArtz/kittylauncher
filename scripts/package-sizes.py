@@ -19,8 +19,12 @@ GROUPS = [
         ("ttf-ubuntu-font-family", "Ubuntu-Schrift"),
         ("noto-fonts-emoji", "Emoji in Farbe"),
     ]),
-    ("terminal", "wayland-terminal", "ein terminal als eigenes fenster", [
-        ("foot", "schnelles Wayland-Terminal"),
+    ("terminal", "terminal-fenster", "terminals als eigene fenster (neben dem eingebauten); brauchen eine schrift", [
+        ("foot", "schlank und schnell"),
+        ("kitty", "GPU-Terminal, hier per Software gezeichnet"),
+        ("alacritty", "GPU-Terminal, hier per Software gezeichnet"),
+        ("xfce4-terminal", "GTK, mit Tabs und Menü"),
+        ("konsole", "KDE, mit Tabs und geteilter Ansicht; groß wegen Qt/KDE"),
     ]),
     ("werkzeuge", "werkzeuge", "beliebte kommandozeilen-programme", [
         ("btop", "Systemmonitor, bunt"),

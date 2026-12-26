@@ -101,6 +101,8 @@ class Proot(
     /** Umgebung im Gast (nach env -i). */
     fun guestEnv(): List<String> = listOf(
         "HOME=$GUEST_HOME",
+        // Ohne SHELL starten Terminals wie Konsole mit einer Warnung (su -l setzt es für Benutzer selbst)
+        "SHELL=/bin/bash",
         "USER=root",
         "LANG=C.UTF-8",
         "TZ=$timeZone",
