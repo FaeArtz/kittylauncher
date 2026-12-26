@@ -60,6 +60,14 @@ Compositor mit echten Clients auf dem PC, ohne Bildschirm (speichert Fenster als
 
 Gegen das echte Image: `KITTY_ALARM_TARBALL=<pfad>.tar.gz cargo test --release -- --ignored` (die `.sig` daneben).
 
+## Paketauswahl
+
+`app/src/main/assets/packages.json` kommt aus `scripts/package-sizes.py`: Gruppen und Pakete stehen
+dort oben, die Größe rechnet das Skript mit den Abhängigkeiten aus, die im Image noch fehlen.
+Neu bauen, wenn sich die Liste oder das Image ändert:
+
+    scripts/package-sizes.py <ordner mit entpackter core.db und extra.db> <image>/var/lib/pacman/local
+
 ## Widget-Store
 
 Die Widgets kommen aus [kittylauncher-widgets](https://github.com/FaeArtz/kittylauncher-widgets) (`catalog.json` +
@@ -80,9 +88,10 @@ Teile von proot-Build, Patches und Bootstrap-Ablauf stammen aus
 2. ~~Arch ARM unter proot, Terminal~~ (gebaut, Gerätetest offen)
 3. ~~Rust-Compositor (Smithay): Linux-Fenster als eigene Android-Tasks~~ (gebaut, Gerätetest offen)
 4. ~~Home-Screen, Drawer, Agent-Leiste~~ (gebaut, Gerätetest offen)
-5. OWL-Widgets und eigener Store
-6. Setup mit Paketauswahl: beim Einrichten selbst wählen, was installiert wird (nichts ungefragt),
-   darunter eine Schrift, root oder eigener Benutzer, sudo mit/ohne Passwort, yay/paru.
+5. ~~OWL-Widgets und eigener Store~~ (Kern gebaut; Shader, 3D und Browser-Bausteine fehlen noch)
+6. ~~Setup mit Paketauswahl~~ (gebaut, Gerätetest offen): erst root oder eigener Benutzer mit sudo
+   ohne Passwort, mit Passwort oder ohne sudo, dann Pakete zum Anhaken (nichts vorausgewählt, Größen
+   aus `scripts/package-sizes.py`). Später änderbar unter Einstellungen → linux-pakete.
    Aus Ashleys Test (26.12.) noch offen: Compositor (Emoji über die Tastatur, Popups am Bildschirmrand,
    Zwischenablage, Text markieren statt nur scrollen), Startzeit und Hänger im Debug-Build, Autoupdate
 7. Termux als zusätzliches, wählbares Backend neben Arch (Wunsch von Ashley; Arch bleibt Standard)

@@ -1,0 +1,173 @@
+{
+ "groups": [
+  {
+   "id": "schrift",
+   "title": "schriften",
+   "note": "ohne schrift startet keine linux-fenster-app",
+   "packages": [
+    {
+     "name": "ttf-dejavu",
+     "description": "DejaVu, die übliche Grundschrift",
+     "mb": 10
+    },
+    {
+     "name": "ttf-ubuntu-font-family",
+     "description": "Ubuntu-Schrift",
+     "mb": 4
+    },
+    {
+     "name": "noto-fonts-emoji",
+     "description": "Emoji in Farbe",
+     "mb": 11
+    }
+   ]
+  },
+  {
+   "id": "terminal",
+   "title": "wayland-terminal",
+   "note": "ein terminal als eigenes fenster",
+   "packages": [
+    {
+     "name": "foot",
+     "description": "schnelles Wayland-Terminal",
+     "mb": 28
+    }
+   ]
+  },
+  {
+   "id": "werkzeuge",
+   "title": "werkzeuge",
+   "note": "beliebte kommandozeilen-programme",
+   "packages": [
+    {
+     "name": "btop",
+     "description": "Systemmonitor, bunt",
+     "mb": 2
+    },
+    {
+     "name": "htop",
+     "description": "Systemmonitor, klassisch",
+     "mb": 1
+    },
+    {
+     "name": "fastfetch",
+     "description": "Systeminfo mit Logo",
+     "mb": 3
+    },
+    {
+     "name": "tmux",
+     "description": "mehrere Shells in einem Terminal",
+     "mb": 2
+    },
+    {
+     "name": "ripgrep",
+     "description": "rg: schnell in Dateien suchen",
+     "mb": 4
+    },
+    {
+     "name": "fd",
+     "description": "Dateien finden",
+     "mb": 4
+    },
+    {
+     "name": "bat",
+     "description": "cat mit Farben",
+     "mb": 12
+    },
+    {
+     "name": "eza",
+     "description": "ls mit Farben und Icons",
+     "mb": 6
+    },
+    {
+     "name": "wget",
+     "description": "Dateien laden",
+     "mb": 6
+    },
+    {
+     "name": "unzip",
+     "description": "zip entpacken",
+     "mb": 1
+    },
+    {
+     "name": "man-db",
+     "description": "Handbuchseiten (man)",
+     "mb": 90
+    }
+   ]
+  },
+  {
+   "id": "entwickeln",
+   "title": "entwickeln",
+   "note": "bauen und bearbeiten; base-devel braucht auch yay/paru",
+   "packages": [
+    {
+     "name": "base-devel",
+     "description": "Compiler und makepkg",
+     "mb": 604
+    },
+    {
+     "name": "git",
+     "description": "Versionsverwaltung",
+     "mb": 128
+    },
+    {
+     "name": "nano",
+     "description": "einfacher Editor",
+     "mb": 1
+    },
+    {
+     "name": "vim",
+     "description": "Vim",
+     "mb": 1
+    },
+    {
+     "name": "neovim",
+     "description": "Neovim",
+     "mb": 40
+    }
+   ]
+  },
+  {
+   "id": "aur",
+   "title": "aur-helfer",
+   "note": "fertig gebaut aus dem AUR, braucht base-devel und git",
+   "packages": [
+    {
+     "name": "yay",
+     "description": "AUR-Helfer yay (yay-bin)",
+     "mb": 666,
+     "aur": true
+    },
+    {
+     "name": "paru",
+     "description": "AUR-Helfer paru (paru-bin)",
+     "mb": 665,
+     "aur": true
+    }
+   ]
+  },
+  {
+   "id": "desktop",
+   "title": "desktop-apps",
+   "note": "fenster-apps über den compositor",
+   "packages": [
+    {
+     "name": "mousepad",
+     "description": "Texteditor",
+     "mb": 557
+    },
+    {
+     "name": "thunar",
+     "description": "Dateimanager",
+     "mb": 571
+    },
+    {
+     "name": "firefox",
+     "description": "Browser",
+     "mb": 1198
+    }
+   ]
+  }
+ ]
+}

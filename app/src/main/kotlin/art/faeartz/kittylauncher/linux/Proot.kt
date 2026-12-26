@@ -27,6 +27,37 @@ class Proot(
 
     val installed: Boolean get() = File(rootfs, INSTALLED_MARKER).isFile
 
+    /** Eigener Benutzer aus dem Setup, null = root. Terminal, Apps und Widget-Befehle laufen dann als er. */
+    val user: String? get() = File(rootfs, USER_FILE).takeIf { it.isFile }?.readText()?.trim()?.takeIf { SetupChoice.validName(it) }
+
+    /** UID des Benutzers aus /etc/passwd im Gast, 0 für root. */
+    val uid: Int get() {
+        val u = user ?: return 0
+        return runCatching {
+            File(rootfs, "etc/passwd").readLines().firstNotNullOfOrNull { l ->
+                l.split(":").takeIf { it.size > 2 && it[0] == u }?.get(2)?.toIntOrNull()
+            }
+        }.getOrNull() ?: 0
+    }
+
+    /** $XDG_RUNTIME_DIR im Gast: /run/user/<uid> wie im normalen Linux; GTK & Co. prüfen das. */
+    val guestRuntimeDir: String get() = "/run/user/$uid"
+
+    /** $HOME im Gast für den, der arbeitet. */
+    val home: String get() = user?.let { "/home/$it" } ?: GUEST_HOME
+
+    /** Befehl, der root braucht, aus einer Shell des Benutzers: mit sudo davor; als root unverändert. */
+    fun root(command: String): String = if (user != null) "sudo $command" else command
+
+    /**
+     * [script] als eigener Benutzer, wenn es einen gibt: `su -l` (wie ein Login), die Wayland- und
+     * Sprachvariablen bleiben stehen. Ohne Benutzer unverändert als root.
+     */
+    fun asUser(script: String): String {
+        val u = user ?: return script
+        return "exec su -l -w $KEEP_ENV $u -c ${shellQuote(script)}"
+    }
+
     /** Verzeichnisse anlegen, die proot binden soll: fehlt der Host-Ordner, überspringt proot den Bind still. */
     fun prepare() {
         tmpDir.mkdirs()
@@ -35,7 +66,7 @@ class Proot(
         if (rootfs.isDirectory) {
             linkStore.mkdirs()
             // Mountpunkt, damit / ihn listet und proot nicht ins Rootfs schreibt
-            File(rootfs, GUEST_RUNTIME_DIR.removePrefix("/")).mkdirs()
+            File(rootfs, guestRuntimeDir.removePrefix("/")).mkdirs()
         }
         // Eine Sperre von einem abgebrochenen pacman räumen, aber nur einmal pro App-Start: danach kann sie
         // zu einem pacman gehören, das gerade in einem anderen Terminal läuft.
@@ -62,7 +93,7 @@ class Proot(
                 "-b", "/sys/devices/system/cpu",
                 "-b", "${tmpDir.path}:/tmp",
                 "-b", "${tmpDir.path}:/dev/shm",
-                "-b", "${runtimeDir.path}:$GUEST_RUNTIME_DIR",
+                "-b", "${runtimeDir.path}:$guestRuntimeDir",
                 "-w", GUEST_HOME,
                 "/usr/bin/env", "-i",
             ) + guestEnv() + command
@@ -77,7 +108,7 @@ class Proot(
         "COLORTERM=truecolor",
         "PATH=/usr/local/sbin:/usr/local/bin:/usr/bin:/usr/sbin:$GUEST_HOME/.local/bin",
         // Wayland: unser Compositor; GPU kommt später, bis dahin rendert Mesa auf der CPU (wl_shm).
-        "XDG_RUNTIME_DIR=$GUEST_RUNTIME_DIR",
+        "XDG_RUNTIME_DIR=$guestRuntimeDir",
         "WAYLAND_DISPLAY=${waylandSocket.name}",
         "XDG_SESSION_TYPE=wayland",
         "GDK_BACKEND=wayland",
@@ -111,16 +142,20 @@ class Proot(
             redirectErrorStream(true)
         }
 
-    /** Ein Widget-Befehl: `bash -c` ohne Login, stdout und stderr getrennt (für `status`). */
+    /** Ein Widget-Befehl: `bash -c` ohne Login, stdout und stderr getrennt (für `status`). Als eigener Benutzer, wenn es ihn gibt. */
     fun widgetProcess(script: String): ProcessBuilder =
-        ProcessBuilder(argv(listOf("/bin/bash", "-c", script), killOnExit = true)).apply {
+        ProcessBuilder(argv(listOf("/bin/bash", "-c", user?.let { u -> "exec su -w $KEEP_ENV $u -c ${shellQuote(script)}" } ?: script), killOnExit = true)).apply {
             environment().clear()
             environment().putAll(hostEnv())
         }
 
     /** Login-Shell für das Terminal; mit [command] erst der Befehl, danach bleibt die Shell offen. */
-    fun shellArgv(command: String? = null): List<String> =
-        argv(listOf("/bin/bash", "-lc", listOfNotNull(ON_SHELL_START, command, "exec /bin/bash -l").joinToString("; ")))
+    fun shellArgv(command: String? = null): List<String> {
+        // Reparaturen laufen als root, die Shell selbst als der Benutzer
+        val inner = listOfNotNull(command, "exec /bin/bash -l").joinToString("; ")
+        val shell = if (user != null) asUser(inner) else inner
+        return argv(listOf("/bin/bash", "-lc", "$ON_SHELL_START; $shell"))
+    }
 
     private val staleLockCleared = java.util.concurrent.atomic.AtomicBoolean(false)
 
@@ -129,7 +164,12 @@ class Proot(
         const val ON_SHELL_START = "[ -x /usr/local/bin/kitty-mirrors ] && /usr/local/bin/kitty-mirrors --once"
 
         const val GUEST_HOME = "/root"
-        const val GUEST_RUNTIME_DIR = "/run/user/0"
         const val INSTALLED_MARKER = "var/lib/kittylauncher/installed"
+        const val USER_FILE = "var/lib/kittylauncher/user"
+        /** Bleibt bei `su -l` stehen: ohne sie finden Apps den Compositor nicht. */
+        const val KEEP_ENV = "LANG,TZ,COLORTERM,XDG_RUNTIME_DIR,WAYLAND_DISPLAY,XDG_SESSION_TYPE,GDK_BACKEND,QT_QPA_PLATFORM," +
+            "SDL_VIDEODRIVER,MOZ_ENABLE_WAYLAND,ELECTRON_OZONE_PLATFORM_HINT,LIBGL_ALWAYS_SOFTWARE,DISABLE_AUTOUPDATER,OPENCODE_DISABLE_AUTOUPDATE"
+
+        fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
     }
 }

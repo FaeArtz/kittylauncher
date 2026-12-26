@@ -93,7 +93,7 @@ class Sources(private val context: Context, private val proot: Proot) {
 
     /** `file("~/…")` im Arch; fehlend = "". */
     fun file(path: String): Pair<SourceOutput, Long> {
-        val guest = if (path.startsWith("~/")) Proot.GUEST_HOME + path.drop(1) else path
+        val guest = if (path.startsWith("~/")) proot.home + path.drop(1) else path
         val f = GuestFs.resolve(proot.rootfs, guest) ?: return SourceOutput("") to 0L
         if (!f.isFile) return SourceOutput("") to 0L
         val text = runCatching { f.inputStream().use { readCapped(it, MAX_HTTP).toString(Charsets.UTF_8) } }.getOrDefault("")
@@ -101,7 +101,7 @@ class Sources(private val context: Context, private val proot: Proot) {
     }
 
     fun fileStamp(path: String): Long {
-        val guest = if (path.startsWith("~/")) Proot.GUEST_HOME + path.drop(1) else path
+        val guest = if (path.startsWith("~/")) proot.home + path.drop(1) else path
         return GuestFs.resolve(proot.rootfs, guest)?.lastModified() ?: 0L
     }
 

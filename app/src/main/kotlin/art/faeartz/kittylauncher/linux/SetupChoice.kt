@@ -1,0 +1,58 @@
+package art.faeartz.kittylauncher.linux
+
+enum class Sudo { NOPASS, PASS, NONE }
+
+/**
+ * Was beim Einrichten gewählt wurde. Das Passwort lebt nur im Speicher (nie in Einstellungen oder Logs)
+ * und geht per stdin an chpasswd, nicht über die Befehlszeile.
+ */
+data class SetupChoice(
+    /** null = als root arbeiten. */
+    val user: String? = null,
+    val sudo: Sudo = Sudo.NOPASS,
+    val password: String = "",
+    val packages: Set<String> = emptySet(),
+) {
+    /** null, wenn alles passt; sonst was fehlt, so wie es auf der Seite steht. */
+    fun problem(repeat: String): String? = when {
+        user == null -> null
+        user.isEmpty() -> EMPTY_NAME
+        !validName(user) -> "name: kleinbuchstaben, ziffern, _ und -, am anfang ein buchstabe oder _, höchstens 32"
+        user in RESERVED -> "den namen gibt es im system schon"
+        sudo == Sudo.PASS && password.length < 4 -> "passwort: mindestens 4 zeichen"
+        sudo == Sudo.PASS && password != repeat -> "die passwörter sind nicht gleich"
+        else -> null
+    }
+
+    /** Paket sudo kommt nur dazu, wenn ein Benutzer sudo haben soll. */
+    val extraPackages: Set<String> get() = if (user != null && sudo != Sudo.NONE) setOf("sudo") else emptySet()
+
+    /** Skript (als root im Gast), das den Benutzer anlegt; leer für root. Passwort kommt über stdin. */
+    fun userScript(): String {
+        val u = user ?: return ""
+        val lines = mutableListOf(
+            "set -e",
+            "id $u >/dev/null 2>&1 || useradd -m -G wheel -s /bin/bash $u",
+        )
+        when (sudo) {
+            Sudo.NOPASS -> lines += "echo '$u ALL=(ALL:ALL) NOPASSWD: ALL' > /etc/sudoers.d/10-kittylauncher"
+            Sudo.PASS -> {
+                lines += "read -r pw; printf '%s:%s\\n' $u \"\$pw\" | chpasswd"
+                lines += "echo '$u ALL=(ALL:ALL) ALL' > /etc/sudoers.d/10-kittylauncher"
+            }
+            Sudo.NONE -> lines += "rm -f /etc/sudoers.d/10-kittylauncher"
+        }
+        if (sudo != Sudo.NONE) lines += "chmod 440 /etc/sudoers.d/10-kittylauncher"
+        // Merken für Terminal, Apps und Widgets (Proot.user)
+        lines += "mkdir -p /var/lib/kittylauncher && echo $u > /var/lib/kittylauncher/user"
+        return lines.joinToString("\n")
+    }
+
+    companion object {
+        /** Noch nichts getippt: kein Fehler, nur ein Hinweis. */
+        const val EMPTY_NAME = "name eingeben"
+        private val NAME = Regex("^[a-z_][a-z0-9_-]{0,31}$")
+        private val RESERVED = setOf("root", "bin", "daemon", "mail", "ftp", "http", "nobody", "dbus", "systemd-network", "alarm", "kitty-aur")
+        fun validName(name: String) = NAME.matches(name)
+    }
+}

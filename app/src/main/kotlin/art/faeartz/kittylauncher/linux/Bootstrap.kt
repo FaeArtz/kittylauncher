@@ -38,7 +38,12 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
         while (log.size > 200) log.removeFirst()
     }
 
+    /** Auswahl aus dem Setup; bleibt für "nochmal" stehen, solange die App läuft (Passwort nur im Speicher). */
+    @Volatile var choice: SetupChoice? = null
+    @Volatile var groups: List<PackageGroup> = emptyList()
+
     suspend fun install() = withContext(Dispatchers.IO) {
+        val choice = choice ?: SetupChoice()
         cancelled = false
         log.clear()
         try {
@@ -63,6 +68,14 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
             guest("Kernel und Firmware entfernen", TRIM_SCRIPT)
             // Das Image selbst auch: nur das Grundsystem auf Stand bringen, keine Extra-Pakete
             guest("System aktualisieren", "pacman -Syu --noconfirm && rm -rf /var/cache/pacman/pkg/*", timeoutMin = 40)
+            // Nur was ausgewählt wurde (plus sudo, wenn ein Benutzer sudo haben soll)
+            val install = choice.packages + choice.extraPackages
+            if (install.isNotEmpty()) {
+                guest("Pakete installieren", Packages.command(install, emptySet(), groups, confirm = false) + " && rm -rf /var/cache/pacman/pkg/*", timeoutMin = 60)
+            }
+            if (choice.user != null) {
+                guest("Benutzer ${choice.user} anlegen", choice.userScript(), input = if (choice.sudo == Sudo.PASS) choice.password + "\n" else null)
+            }
             File(proot.rootfs, Proot.INSTALLED_MARKER).apply { parentFile?.mkdirs(); writeText("1\n") }
             _state.value = State.Done
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -188,11 +201,14 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
             ?.let { write("etc/machine-id", it) }
     }
 
-    private fun guest(step: String, script: String, timeoutMin: Long = GUEST_TIMEOUT_MIN) {
+    private fun guest(step: String, script: String, timeoutMin: Long = GUEST_TIMEOUT_MIN, input: String? = null) {
         checkCancelled()
         report(step)
-        addLog("$ $script")
+        // Mehrzeilige Skripte nur mit der ersten Zeile ins Log
+        addLog("$ " + script.lineSequence().first() + if (script.contains('\n')) " …" else "")
         val process = proot.process(script).start()
+        // Passwort o. Ä. über stdin, nie in der Befehlszeile oder im Log
+        runCatching { process.outputStream.use { out -> if (input != null) out.write(input.toByteArray()) } }
         val reader = Thread {
             runCatching { process.inputStream.bufferedReader().forEachLine { addLog(it); report(step) } }
         }.apply { isDaemon = true; start() }

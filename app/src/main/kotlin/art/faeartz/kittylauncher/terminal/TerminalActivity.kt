@@ -194,7 +194,15 @@ class TerminalActivity : ComponentActivity() {
                 else -> emptyList()
             }
             when (state) {
-                Bootstrap.State.Idle -> Button("installieren", onStart)
+                Bootstrap.State.Idle -> {
+                    var choosing by remember { mutableStateOf(false) }
+                    if (!choosing) Button("einrichten") { choosing = true }
+                    else SetupChooser(app.packageGroups, app.bootstrap.choice ?: art.faeartz.kittylauncher.linux.SetupChoice(), onBack = { choosing = false }) { c ->
+                        app.bootstrap.choice = c
+                        app.bootstrap.groups = app.packageGroups
+                        onStart()
+                    }
+                }
                 is Bootstrap.State.Working -> {
                     Text(state.step, color = Palette.foreground, fontFamily = mono, fontSize = 14.sp)
                     Spacer(Modifier.height(8.dp))

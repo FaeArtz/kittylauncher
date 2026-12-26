@@ -51,7 +51,7 @@ class AppRepository(private val context: Context) {
         val root = app.proot.rootfs
         if (!app.proot.installed) return emptyList()
         val byId = linkedMapOf<String, DesktopEntry>()
-        for (dir in listOf("/usr/share/applications", "/usr/local/share/applications", "/root/.local/share/applications")) {
+        for (dir in listOf("/usr/share/applications", "/usr/local/share/applications", "${app.proot.home}/.local/share/applications")) {
             val d = GuestFs.resolve(root, dir) ?: continue
             for (f in d.listFiles().orEmpty().filter { it.name.endsWith(".desktop") }) {
                 val id = f.name.removeSuffix(".desktop")
@@ -125,7 +125,7 @@ class AppRepository(private val context: Context) {
             val name = art.faeartz.kittylauncher.agent.Shell.quote(entry.name)
             from.startActivity(TerminalActivity.intent(from,
                 "echo \"→ \"$name\" braucht eine Schrift, im Arch ist noch keine.\"; " +
-                    "pacman -Syu --needed ttf-dejavu && echo \"→ fertig, tipp \"$name\" nochmal an\"", "Schrift"))
+                    "${app.proot.root("pacman -Syu --needed ttf-dejavu")} && echo \"→ fertig, tipp \"$name\" nochmal an\"", "Schrift"))
             return
         }
         // Compositor muss laufen, bevor das Programm seinen Socket sucht
@@ -133,7 +133,7 @@ class AppRepository(private val context: Context) {
         app.proot.prepare()
         thread(name = "linux-app", isDaemon = true) {
             runCatching {
-                val p = app.proot.process("exec $command", keepChildren = true).start()
+                val p = app.proot.process(app.proot.asUser("exec $command"), keepChildren = true).start()
                 val tail = ArrayDeque<String>()
                 p.inputStream.bufferedReader().forEachLine {
                     Log.i("kitty-app", "${entry.id}: $it")
@@ -159,12 +159,12 @@ class AppRepository(private val context: Context) {
         .any { it.isFile && FONT_FILE.containsMatchIn(it.name) }
 
     fun agentInstalled(agent: Agent): Boolean =
-        listOf("/usr/bin/", "/usr/local/bin/", "/root/.local/bin/").any {
+        listOf("/usr/bin/", "/usr/local/bin/", "${app.proot.home}/.local/bin/").any {
             GuestFs.resolve(app.proot.rootfs, it + agent.binary)?.isFile == true
         }
 
     fun ask(from: Context, agent: Agent, prompt: String) {
-        val command = agent.installAndRun(prompt, agentInstalled(agent))
+        val command = agent.installAndRun(prompt, agentInstalled(agent), app.proot::root)
         from.startActivity(TerminalActivity.intent(from, command, agent.label))
     }
 

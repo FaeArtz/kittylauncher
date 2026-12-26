@@ -12,7 +12,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.lifecycle.repeatOnLifecycle
+import art.faeartz.kittylauncher.linux.Packages
+import art.faeartz.kittylauncher.ui.OutlineButton
+import art.faeartz.kittylauncher.ui.PackagePicker
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -51,9 +57,49 @@ class SettingsActivity : ComponentActivity() {
                     }
                 }
 
+                if (app.proot.installed) {
+                    Section("linux-pakete")
+                    LinuxPackages(app)
+                }
+
                 Section("android")
                 Link("standard-launcher wählen") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                 Text(Native.versionLine(), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 24.dp))
+            }
+        }
+    }
+
+    /** Haken = installiert. Ändern öffnet ein Terminal mit pacman bzw. kitty-aur; pacman fragt dort selbst nach. */
+    @Composable private fun LinuxPackages(app: KittyApp) {
+        val groups = app.packageGroups
+        var installed by remember { mutableStateOf(emptySet<String>()) }
+        var selected by remember { mutableStateOf(emptySet<String>()) }
+        // Bei jedem Zurückkommen neu lesen: nach dem Terminal hat sich die Datenbank geändert
+        val owner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        LaunchedEffect(owner) {
+            owner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
+                val now = withContext(Dispatchers.IO) { Packages.installed(app.proot.rootfs, groups) }
+                installed = now
+                selected = now
+            }
+        }
+        Text("haken = installiert. abhaken entfernt das paket wieder.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        PackagePicker(groups, selected, installed) { selected = it }
+        val add = selected - installed
+        val remove = installed - selected
+        if (add.isNotEmpty() || remove.isNotEmpty()) {
+            val summary = listOfNotNull(
+                add.takeIf { it.isNotEmpty() }?.let { "+ " + it.sorted().joinToString(" ") },
+                remove.takeIf { it.isNotEmpty() }?.let { "− " + it.sorted().joinToString(" ") },
+            ).joinToString("\n")
+            Text(summary, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 10.dp))
+            Row(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlineButton("verwerfen", Palette.dim) { selected = installed }
+                OutlineButton("im terminal anwenden") {
+                    val command = Packages.command(add, remove, groups, confirm = true)
+                        .split(" && ").joinToString(" && ") { part -> if (part.startsWith("kitty-aur")) part else app.proot.root(part) }
+                    startActivity(art.faeartz.kittylauncher.terminal.TerminalActivity.intent(this@SettingsActivity, command, "pakete"))
+                }
             }
         }
     }
