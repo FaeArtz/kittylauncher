@@ -21,7 +21,7 @@ class PurrBridge(private val app: KittyApp, private val scope: CoroutineScope) {
         if (observer != null) return
         inbox.mkdirs()
         // Reste von früher (abgebrochene Anfragen, alte Freigaben) räumen
-        inbox.listFiles()?.forEach { it.deleteRecursively() }
+        inbox.listFiles()?.forEach { art.faeartz.kittylauncher.files.Trees.delete(it) }
         observer = object : FileObserver(inbox, CLOSE_WRITE or MOVED_TO) {
             override fun onEvent(event: Int, path: String?) {
                 if (path == null || !path.endsWith(".req")) return

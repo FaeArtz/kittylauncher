@@ -72,6 +72,9 @@ class SettingsActivity : ComponentActivity() {
                 Section("termux")
                 TermuxSection(app)
 
+                Section("handy-dateien im linux")
+                HandySection(app)
+
                 Section("purr (handy-befehl)")
                 PurrSection(app)
 
@@ -104,6 +107,8 @@ class SettingsActivity : ComponentActivity() {
         if (pp.folders.values.none { it == uri }) {
             pp.addFolder(art.faeartz.kittylauncher.purr.Purr.folderName(android.provider.DocumentsContract.getTreeDocumentId(uri), pp.folders.keys), uri)
         }
+        val h = (application as KittyApp).handy
+        if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) (application as KittyApp).scope.launch { h.syncNow() }
     }
 
     private fun purrPermission(a: art.faeartz.kittylauncher.purr.Area): String? = when (a) {
@@ -125,7 +130,7 @@ class SettingsActivity : ComponentActivity() {
             val perm = purrPermission(a)
             val granted = perm == null || androidx.core.content.ContextCompat.checkSelfPermission(this, perm) == android.content.pm.PackageManager.PERMISSION_GRANTED
             val on = pp.allowed(a)
-            val hint = a.about + when {
+            val hint = a.about + (if (a == art.faeartz.kittylauncher.purr.Area.FILES) " (ordner unter handy-dateien)" else "") + when {
                 on && !granted -> " · android-erlaubnis fehlt, tippen"
                 else -> ""
             }
@@ -133,18 +138,66 @@ class SettingsActivity : ComponentActivity() {
                 if (want && !granted && perm != null) { purrPending = a; askPurr.launch(perm) }
                 else pp.setArea(a, want)
             }
-            if (a == art.faeartz.kittylauncher.purr.Area.FILES && on) {
-                for ((name, uri) in pp.folders) {
-                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(name, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.weight(1f))
-                        Text("[entfernen]", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable {
-                            runCatching { contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
-                            pp.removeFolder(name)
-                        }.padding(6.dp))
-                    }
+        }
+    }
+
+    private val askLegacyStorage = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { purrTick++; handyChanged() }
+
+    override fun onResume() {
+        super.onResume()
+        // Zurück aus Androids "alle Dateien"-Seite: Recht neu prüfen, ~/handy anpassen
+        purrTick++
+        handyChanged()
+    }
+
+    private fun handyChanged() {
+        val app = application as KittyApp
+        app.scope.launch(Dispatchers.IO) { runCatching { app.handy.applyLinks() } }
+    }
+
+    /** Wie Handy-Dateien im Linux erscheinen, und welche Ordner freigegeben sind (auch für purr). */
+    @Composable private fun HandySection(app: KittyApp) {
+        val h = app.handy
+        val pp = app.purrPrefs
+        @Suppress("UNUSED_EXPRESSION") purrTick
+        val scope = rememberCoroutineScope()
+        Choice("aus", "/sdcard zeigt nur, was linux selbst dort anlegt (download, documents, pictures …)",
+            h.mode == art.faeartz.kittylauncher.files.StorageMode.OFF) { h.choose(art.faeartz.kittylauncher.files.StorageMode.OFF) }
+        Choice("einzelne ordner", "freigegebene ordner liegen als kopie in ~/handy/<ordner>, abgleich jede minute solange linux läuft. braucht den platz doppelt.",
+            h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) { h.choose(art.faeartz.kittylauncher.files.StorageMode.FOLDERS) }
+        val granted = h.allFilesGranted()
+        Choice("ganzer speicher", "android-recht \"zugriff auf alle dateien\": ~/handy zeigt direkt auf /sdcard, ohne kopie" +
+            if (h.mode == art.faeartz.kittylauncher.files.StorageMode.ALL && !granted) " · recht fehlt noch, tippen" else "",
+            h.mode == art.faeartz.kittylauncher.files.StorageMode.ALL) {
+            h.choose(art.faeartz.kittylauncher.files.StorageMode.ALL)
+            if (!h.allFilesGranted()) {
+                if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
+                    startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")))
+                }.onFailure { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                else askLegacyStorage.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
+        }
+        if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS || pp.allowed(art.faeartz.kittylauncher.purr.Area.FILES)) {
+            Text("freigegebene ordner" + if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) " (in ~/handy und für purr)" else " (für purr)",
+                color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(top = 10.dp))
+            for ((name, uri) in pp.folders) {
+                Row(Modifier.fillMaxWidth().padding(start = 16.dp, top = 2.dp, bottom = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(name, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.weight(1f))
+                    Text("[entfernen]", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable {
+                        runCatching { contentResolver.releasePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+                        pp.removeFolder(name)
+                    }.padding(6.dp))
                 }
-                if (pp.folders.isEmpty()) Text("noch kein ordner freigegeben", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
-                Box(Modifier.padding(start = 16.dp)) { Link("ordner freigeben") { pickFolder.launch(null) } }
+            }
+            if (pp.folders.isEmpty()) Text("noch kein ordner freigegeben", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
+            Box(Modifier.padding(start = 16.dp)) { Link("ordner freigeben") { pickFolder.launch(null) } }
+            if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) {
+                Text("entfernte ordner: die kopie in ~/handy bleibt liegen, wird aber nicht mehr abgeglichen.",
+                    color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
+                h.status?.let { Text(it, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp, top = 6.dp)) }
+                Box(Modifier.padding(start = 16.dp)) {
+                    Link(if (h.running) "gleicht ab …" else "jetzt abgleichen") { if (!h.running) scope.launch { h.syncNow() } }
+                }
             }
         }
     }

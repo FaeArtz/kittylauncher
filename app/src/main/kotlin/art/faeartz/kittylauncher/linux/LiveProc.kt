@@ -171,7 +171,7 @@ class LiveProcWriter(private val procDir: File, private val sysDir: File, privat
         val ifaces = LiveProc.splitNet(names, total, mobile)
         write("net/dev", LiveProc.netDev(ifaces))
         val net = File(sysDir, "class/net")
-        net.listFiles()?.filter { it.name !in ifaces && it.name != "lo" }?.forEach { it.deleteRecursively() }
+        net.listFiles()?.filter { it.name !in ifaces && it.name != "lo" }?.forEach { art.faeartz.kittylauncher.files.Trees.delete(it) }
         for ((n, c) in ifaces + ("lo" to LiveProc.Net(0, 0, 0, 0))) {
             val d = File(net, n)
             File(d, "statistics").mkdirs()

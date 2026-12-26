@@ -49,10 +49,12 @@ class LinuxService : Service() {
         )
         startCompositor()
         (application as KittyApp).proot.liveProc.start()
+        (application as KittyApp).handy.startLoop()
     }
 
     override fun onDestroy() {
         (application as KittyApp).proot.liveProc.stop()
+        (application as KittyApp).handy.stopLoop()
         super.onDestroy()
     }
 

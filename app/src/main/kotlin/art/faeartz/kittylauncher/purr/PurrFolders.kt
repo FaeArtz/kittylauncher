@@ -25,7 +25,9 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
     fun children(e: Entry): List<Entry> {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(e.tree, e.docId)
         val out = ArrayList<Entry>()
-        resolver.query(uri, columns, null, null, null)?.use { c ->
+        // Keine Antwort ist ein Fehler, kein leerer Ordner: der Abgleich hielte sonst alles für gelöscht
+        val cursor = resolver.query(uri, columns, null, null, null) ?: throw IOException("ordner nicht lesbar: ${e.name}")
+        cursor.use { c ->
             while (c.moveToNext()) out += Entry(
                 e.tree, c.getString(0), c.getString(1) ?: "?", c.getString(2) ?: "",
                 if (c.isNull(3)) 0 else c.getLong(3), if (c.isNull(4)) 0 else c.getLong(4),
@@ -34,7 +36,7 @@ class PurrFolders(private val resolver: ContentResolver, private val folders: ()
         return out.sortedBy { it.name.lowercase() }
     }
 
-    private fun root(name: String): Entry? {
+    fun root(name: String): Entry? {
         val tree = folders()[name] ?: return null
         val id = DocumentsContract.getTreeDocumentId(tree)
         return Entry(tree, id, name, Document.MIME_TYPE_DIR, 0, 0)

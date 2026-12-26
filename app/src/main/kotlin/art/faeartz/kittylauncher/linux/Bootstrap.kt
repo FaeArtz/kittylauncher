@@ -175,14 +175,14 @@ class Bootstrap(private val proot: Proot, private val cacheDir: File) {
 
     private fun extract(tarball: File) {
         report("Entpacke", 0f)
-        proot.rootfs.deleteRecursively()
+        art.faeartz.kittylauncher.files.Trees.delete(proot.rootfs)
         val total = tarball.length().coerceAtLeast(1)
         val error = Native.extractRootfs(tarball.path, proot.rootfs.path) { read, entries ->
             report("Entpacke: $entries Dateien", read.toFloat() / total)
             !cancelled
         }
         if (error != null) {
-            proot.rootfs.deleteRecursively()
+            art.faeartz.kittylauncher.files.Trees.delete(proot.rootfs)
             // Ein kaputtes Archiv nicht ewig wiederverwenden
             if (!cancelled) tarball.delete()
             error("Entpacken: $error")

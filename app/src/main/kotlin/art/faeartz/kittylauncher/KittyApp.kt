@@ -18,7 +18,10 @@ class KittyApp : Application() {
     val proot by lazy {
         Proot(File(applicationInfo.nativeLibraryDir), filesDir,
             guestScripts = { GUEST_SCRIPTS.associateWith { name -> assets.open("guest/$name").bufferedReader().use { it.readText() } } },
-            afterPrepare = { art.faeartz.kittylauncher.purr.PurrAgents.write(it) },
+            afterPrepare = {
+                art.faeartz.kittylauncher.purr.PurrAgents.write(it)
+                handy.applyLinks()
+            },
         )
     }
     val bootstrap by lazy { Bootstrap(proot, cacheDir) }
@@ -31,6 +34,7 @@ class KittyApp : Application() {
     val widgets by lazy { art.faeartz.kittylauncher.owl.Widgets(this) }
     val purrPrefs by lazy { art.faeartz.kittylauncher.purr.PurrPrefs(this) }
     val purr by lazy { art.faeartz.kittylauncher.purr.PurrBridge(this, scope) }
+    val handy by lazy { art.faeartz.kittylauncher.files.HandyFiles(this) }
 
     override fun onCreate() {
         super.onCreate()
