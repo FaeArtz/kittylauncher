@@ -450,7 +450,7 @@ impl Camera {
     pub fn project(&self, p: V3, w: f32, h: f32) -> Option<V3> {
         let [x, y, d] = self.turn(sub(p, self.eye));
         let s = self.focal(h) / d;
-        (d >= self.near).then(|| [w / 2.0 + x * s, h / 2.0 - y * s, d])
+        (d >= self.near).then_some([w / 2.0 + x * s, h / 2.0 - y * s, d])
     }
 }
 

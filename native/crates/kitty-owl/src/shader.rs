@@ -134,7 +134,7 @@ impl Count<'_> {
                 continue;
             }
             if is(self.t, i + 1, "(") && self.functions.contains_key(tok) {
-                sum += self.function(&tok.to_string())?;
+                sum += self.function(tok)?;
             }
             i += 1;
         }
