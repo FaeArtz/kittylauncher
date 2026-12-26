@@ -8,8 +8,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -30,7 +30,9 @@ val Mono = FontFamily.Monospace
 /** Icon einer App, im Hintergrund geladen; bis dahin (oder ohne Icon) der erste Buchstabe. */
 @Composable
 fun AppIcon(item: LaunchItem, repo: AppRepository, size: Dp = 44.dp) {
-    val icon by produceState(repo.cachedIcon(item), item.key) { value = withContext(Dispatchers.IO) { repo.icon(item) } }
+    // Schon geladen: ohne Umweg über einen Hintergrund-Thread, das zählt beim Scrollen
+    val cached = remember(item.key) { repo.cachedIcon(item) }
+    val icon = cached ?: produceState<ImageBitmap?>(null, item.key) { value = withContext(Dispatchers.IO) { repo.icon(item) } }.value
     val shape = RoundedCornerShape(size / 4)
     Box(Modifier.size(size).clip(shape), contentAlignment = Alignment.Center) {
         val bmp = icon

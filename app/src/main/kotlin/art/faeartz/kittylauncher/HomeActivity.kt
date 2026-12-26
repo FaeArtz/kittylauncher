@@ -13,7 +13,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -31,7 +36,10 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
@@ -60,9 +68,13 @@ import art.faeartz.kittylauncher.ui.LinuxMark
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
+import art.faeartz.kittylauncher.ui.Sheet
+import art.faeartz.kittylauncher.ui.stage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -170,7 +182,6 @@ class HomeActivity : KittyActivity() {
         }
     }
 
-    private enum class Mode { Home, Drawer }
     private enum class Tab(val label: String) { Android("android"), Linux("linux"), Termux("termux") }
 
     @Composable
@@ -179,8 +190,12 @@ class HomeActivity : KittyActivity() {
         val repo = app.apps
         var items by remember { mutableStateOf(repo.lastItems) }
         var query by remember { mutableStateOf("") }
-        var mode by remember { mutableStateOf(Mode.Home) }
-        var tab by remember { mutableStateOf(Tab.Android) }
+        val scope = rememberCoroutineScope()
+        val density = LocalDensity.current.density
+        val sheet = remember { Sheet(scope, density) }
+        // Termux-Reiter nur, wenn Termux installiert ist
+        val tabs = remember(items) { Tab.entries.filter { it != Tab.Termux || app.termux.installed } }
+        val tabPager = rememberPagerState { tabs.size }
         var menuFor by remember { mutableStateOf<LaunchItem?>(null) }
         var pendingAsk by remember { mutableStateOf<String?>(null) }
         // Agent fehlt im Arch: erst fragen, dann installieren (nichts ungefragt)
@@ -198,29 +213,41 @@ class HomeActivity : KittyActivity() {
         LaunchedEffect(reload) {
             items = if (reload <= 1 && firstLoad != null) firstLoad!!.await().also { firstLoad = null } else withContext(Dispatchers.IO) { repo.items() }
         }
-        LaunchedEffect(items) { hints = duplicateHints(items) }
+        LaunchedEffect(items) {
+            hints = duplicateHints(items)
+            // Alle Icons vorab, damit beim Wischen keins mehr geladen werden muss
+            withContext(Dispatchers.IO) { items.forEach { repo.icon(it) } }
+        }
 
         var lastEnter by remember { mutableLongStateOf(0L) }
-        fun reset() { query = ""; mode = Mode.Home; focus.clearFocus() }
-        fun open(item: LaunchItem) { repo.launch(this, item); reset() }
+        fun reset() { query = ""; sheet.go(false); focus.clearFocus() }
+        // Aufgeräumt wird erst, wenn die App den Launcher verdeckt, sonst blitzt vorher noch die Uhr auf
+        var leaving by remember { mutableStateOf(false) }
+        LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { leaving = false }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { if (leaving) { leaving = false; query = ""; sheet.snap(false); focus.clearFocus() } }
+        fun open(item: LaunchItem) { leaving = true; repo.launch(this, item) }
         fun ask(text: String) {
             val agent = prefs.agent
             if (agent == null) { pendingAsk = text; return }
             // In Termux fragt die Shell selbst, ob der Agent installiert werden soll
             if (prefs.agentBackend == "arch" && !repo.agentInstalled(agent)) { pendingInstall = agent to text; return }
-            repo.ask(this, agent, text); reset()
+            leaving = true; repo.ask(this, agent, text)
         }
         // Als Standard-Launcher führt Zurück nie aus dem Launcher heraus (wie die Home-Taste: zur Uhr);
         // als normale App geöffnet verhält sich Zurück wie gewohnt.
-        BackHandler(enabled = mode != Mode.Home || query.isNotEmpty() || isDefaultHome()) {
-            if (mode != Mode.Home || query.isNotEmpty()) reset() else homePresses++
+        BackHandler(enabled = sheet.open || query.isNotEmpty() || isDefaultHome()) {
+            if (sheet.open || query.isNotEmpty()) reset() else homePresses++
         }
         LaunchedEffect(homePresses) { if (homePresses > 0) { reset(); menuFor = null; pendingAsk = null; pendingInstall = null } }
 
         // Per Taste geöffnet: gleich in die Liste, sonst bleibt der Rahmen unten in der Leiste
         var byKey by remember { mutableStateOf(false) }
-        LaunchedEffect(byKey, mode) {
-            if (byKey && mode == Mode.Drawer) { androidx.compose.runtime.withFrameNanos {}; runCatching { drawerFocus.requestFocus() } }
+        LaunchedEffect(byKey, sheet.open) {
+            if (byKey && sheet.open) {
+                snapshotFlow { sheet.progress }.first { it > 0f }
+                repeat(2) { androidx.compose.runtime.withFrameNanos {} }
+                runCatching { drawerFocus.requestFocus() }
+            }
             byKey = false
         }
         var showKeys by remember { mutableStateOf(false) }
@@ -228,7 +255,7 @@ class HomeActivity : KittyActivity() {
         fun run(s: Shortcut) {
             when (s.action) {
                 null -> art.faeartz.kittylauncher.apps.Favorites.resolve(prefs.favorites, items).getOrNull(s.favorite)?.let(::open)
-                ShortcutAction.Apps -> { val was = mode; reset(); if (was == Mode.Home) { mode = Mode.Drawer; byKey = true } }
+                ShortcutAction.Apps -> { val was = sheet.open; reset(); if (!was) { sheet.go(true); byKey = true } }
                 ShortcutAction.Bar -> barFocus.requestFocus()
                 ShortcutAction.Agent -> pendingAsk = ""
                 ShortcutAction.Speak -> speakNow()
@@ -247,7 +274,7 @@ class HomeActivity : KittyActivity() {
             when (val r = route(text, if (text.isBlank()) emptyList() else matchApps(items, text))) {
                 is Route.Open -> open(r.item)
                 is Route.Ask -> ask(r.text)
-                is Route.Termux -> { repo.runInTermux(this@HomeActivity, r.command); reset() }
+                is Route.Termux -> { leaving = true; repo.runInTermux(this@HomeActivity, r.command) }
                 Route.Nothing -> {}
             }
         }
@@ -272,24 +299,27 @@ class HomeActivity : KittyActivity() {
             // displayCutout: außen am Flip ragen die Kameras ins Bild
             Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().displayCutoutPadding().imePadding()
                 .padding(horizontal = if (compact) 12.dp else 16.dp, vertical = if (compact) 6.dp else 12.dp)
-                .pointerInput(mode) {
-                    var dy = 0f
-                    detectVerticalDragGestures(onDragStart = { dy = 0f }, onDragEnd = {
-                        if (dy < -120 && mode == Mode.Home) mode = Mode.Drawer
-                        if (dy > 120 && mode == Mode.Drawer) mode = Mode.Home
-                    }) { _, amount -> dy += amount }
-                },
+                .draggable(rememberDraggableState { if (query.isBlank()) sheet.drag(it) }, Orientation.Vertical, onDragStopped = { if (query.isBlank()) sheet.settle(it) }),
         ) {
-            when {
-                query.isNotBlank() -> Results(matches, query, prefs.showIcons, prefs.agent, ::open, { menuFor = it }, ::ask, Modifier.weight(1f))
-                mode == Mode.Drawer -> Drawer(items, tab, { tab = it }, prefs.showIcons, ::open, { menuFor = it }, Modifier.weight(1f)) { reload++ }
-                else -> {
+            val searching = query.isNotBlank()
+            val searchingNow by rememberUpdatedState(searching)
+            val homeShown by remember { derivedStateOf { !searchingNow && sheet.progress < 1f } }
+            val drawerShown by remember { derivedStateOf { !searchingNow && sheet.progress > 0f } }
+            // Die Liste ist schon aufgebaut, bevor jemand wischt, aber erst nach dem Start des Launchers
+            var drawerReady by remember { mutableStateOf(false) }
+            LaunchedEffect(items.isEmpty()) { if (items.isNotEmpty()) { delay(400); drawerReady = true } }
+            Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { sheet.height = it.height.coerceAtLeast(1).toFloat() }) {
+                if (searching) Results(matches, query, prefs.showIcons, prefs.agent, ::open, { menuFor = it }, ::ask, Modifier.fillMaxSize())
+                Column(Modifier.fillMaxSize().stage({ homeShown }) {
+                    alpha = (1f - sheet.progress * 1.6f).coerceIn(0f, 1f)
+                    translationY = -sheet.progress * size.height * 0.12f
+                }) {
                     val placements by app.widgets.placements.collectAsState()
                     val pages = 1 + (placements.maxOfOrNull { it.page } ?: 0) + 1
-                    val pager = androidx.compose.foundation.pager.rememberPagerState { pages }
+                    val pager = rememberPagerState { pages }
                     LaunchedEffect(homePresses) { if (homePresses > 0) pager.animateScrollToPage(0) }
                     LaunchedEffect(pager) { pageFlips.collect { pager.animateScrollToPage((pager.targetPage + it).coerceIn(0, pager.pageCount - 1)) } }
-                    androidx.compose.foundation.pager.HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
+                    HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth(), beyondViewportPageCount = 1) { page ->
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
                                 Spacer(Modifier.weight(1f))
@@ -298,17 +328,22 @@ class HomeActivity : KittyActivity() {
                                 Favorites(prefs.favorites.let { art.faeartz.kittylauncher.apps.Favorites.resolve(it, items) }, prefs.showIcons, compact, ::open) { menuFor = it }
                             }
                         } else {
-                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed) { addOnPage = page }
+                            art.faeartz.kittylauncher.owl.WidgetPage(app, page, visible = pager.currentPage == page && resumed && homeShown) { addOnPage = page }
                         }
                     }
                     // Wenig Höhe: Punkte und Hinweis teilen sich eine Zeile, die auch antippbar ist
-                    if (compact) Box(Modifier.fillMaxWidth().clickable { mode = Mode.Drawer }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
+                    if (compact) Box(Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                         PageDots(pages, pager.currentPage)
                         Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd))
                     } else PageDots(pages, pager.currentPage)
                     if (!compact) Text("⌃ apps", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().clickable { mode = Mode.Drawer }.padding(vertical = 8.dp))
+                        modifier = Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 8.dp))
                 }
+                if (drawerReady || drawerShown) Drawer(items, tabs, tabPager, sheet, prefs.showIcons, ::open, { menuFor = it },
+                    Modifier.fillMaxSize().stage({ drawerShown }) {
+                        translationY = (1f - sheet.progress) * size.height
+                        alpha = (sheet.progress * 3f).coerceIn(0f, 1f)
+                    }) { reload++ }
             }
             if (voice.state != Voice.State.Idle) ListeningBar(voice, ::speak) else Bar(
                 query, onQuery = { query = it }, agent = prefs.agent,
@@ -357,10 +392,12 @@ class HomeActivity : KittyActivity() {
 
     /** Kopf im Termux-Reiter: liest ~/.shortcuts beim Öffnen neu, zeigt, was fehlt. */
     @Composable
-    private fun TermuxTabHeader(onRefreshed: () -> Unit) {
+    private fun TermuxTabHeader(active: Boolean, onRefreshed: () -> Unit) {
         var status by remember { mutableStateOf<String?>("reading ~/.shortcuts …") }
         var tick by remember { mutableIntStateOf(0) }
-        LaunchedEffect(tick) {
+        // Der Reiter ist schon vor dem Hinwischen aufgebaut; Termux erst anwerfen, wenn man ihn wirklich sieht
+        LaunchedEffect(tick, active) {
+            if (!active) return@LaunchedEffect
             val problem = app.termux.problem()
             status = problem ?: withContext(Dispatchers.IO) { app.apps.refreshTermuxShortcuts() }
             if (problem == null) onRefreshed()
@@ -421,46 +458,61 @@ class HomeActivity : KittyActivity() {
         }
     }
 
+    /** Reiter zum Antippen, darunter die Listen zum Hin- und Herwischen. */
     @Composable
     private fun Drawer(
-        items: List<LaunchItem>, tab: Tab, setTab: (Tab) -> Unit, icons: Boolean,
-        open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, modifier: Modifier,
-        onTermuxRefreshed: () -> Unit = {},
+        items: List<LaunchItem>, tabs: List<Tab>, pager: PagerState, sheet: Sheet, icons: Boolean,
+        open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, modifier: Modifier, onTermuxRefreshed: () -> Unit,
     ) {
-        val prefs = app.prefs
-        val shown = items.filter {
-            when (tab) {
-                Tab.Android -> it is LaunchItem.AndroidApp || it is LaunchItem.Settings || it is LaunchItem.Files
-                Tab.Linux -> it is LaunchItem.LinuxApp || it is LaunchItem.Terminal
-                Tab.Termux -> it is LaunchItem.TermuxApp || it is LaunchItem.TermuxShortcut
-            }
-        }
-        val groups = shown.groupBy { prefs.groupOf(it) }.toSortedMap(compareBy { it.ordinal })
+        val scope = rememberCoroutineScope()
         Column(modifier) {
             Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                // Termux-Reiter nur, wenn Termux installiert ist
-                for (t in Tab.entries.filter { it != Tab.Termux || app.termux.installed }) {
-                    val active = t == tab
+                tabs.forEachIndexed { i, t ->
+                    val active = i == pager.currentPage
                     Text(t.label, color = if (active) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 15.sp,
                         modifier = (if (active) Modifier.focusRequester(drawerFocus) else Modifier).background(if (active) Palette.pink else Palette.surface, RoundedCornerShape(8.dp))
-                            .clickable { setTab(t) }.padding(horizontal = 14.dp, vertical = 8.dp))
+                            .clickable { scope.launch { pager.animateScrollToPage(i) } }.padding(horizontal = 14.dp, vertical = 8.dp))
                 }
             }
-            if (tab == Tab.Termux) {
-                TermuxTabHeader(onRefreshed = onTermuxRefreshed)
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxWidth().nestedScroll(sheet.nested), beyondViewportPageCount = 1, pageSpacing = 16.dp, key = { tabs[it].name }) { i ->
+                DrawerTab(items, tabs[i], active = sheet.open && pager.settledPage == i, icons, open, menu, onTermuxRefreshed)
             }
+        }
+    }
+
+    @Composable
+    private fun DrawerTab(
+        items: List<LaunchItem>, tab: Tab, active: Boolean, icons: Boolean,
+        open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, onTermuxRefreshed: () -> Unit,
+    ) {
+        val prefs = app.prefs
+        // Nur neu sortieren, wenn sich Apps oder Gruppen ändern
+        val groups by remember(items, tab) {
+            derivedStateOf {
+                items.filter {
+                    when (tab) {
+                        Tab.Android -> it is LaunchItem.AndroidApp || it is LaunchItem.Settings || it is LaunchItem.Files
+                        Tab.Linux -> it is LaunchItem.LinuxApp || it is LaunchItem.Terminal
+                        Tab.Termux -> it is LaunchItem.TermuxApp || it is LaunchItem.TermuxShortcut
+                    }
+                }.groupBy { prefs.groupOf(it) }.toSortedMap(compareBy { it.ordinal }).map { (g, l) ->
+                    val sorted = l.sortedBy { it.label.lowercase() }
+                    Triple(g, sorted, sorted.chunked(4))
+                }
+            }
+        }
+        Column(Modifier.fillMaxSize()) {
+            if (tab == Tab.Termux) TermuxTabHeader(active, onRefreshed = onTermuxRefreshed)
             if (tab == Tab.Linux && !app.proot.installed) {
                 Text("Linux is not set up yet.", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
                 OutlineButton("set up") { open(LaunchItem.Terminal) }
                 return@Column
             }
-            // Eigener Scroll-Zustand pro Reiter, sonst landet man nach dem Wechsel mitten in der Liste
-            val listState = key(tab) { androidx.compose.foundation.lazy.rememberLazyListState() }
-            LazyColumn(Modifier.fillMaxSize(), state = listState) {
-                for ((group, list) in groups) {
+            LazyColumn(Modifier.fillMaxSize()) {
+                for ((group, list, rows) in groups) {
                     val key = "${tab.name}:${group.name}"
                     val closed = key in prefs.collapsed
-                    item(key = "h:$key") {
+                    item(key = "h:$key", contentType = "h") {
                         Row(Modifier.fillMaxWidth().clickable { prefs.toggleCollapsed(key) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(if (closed) "▸ " else "▾ ", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp)
                             Text(group.label.lowercase(), color = Palette.lilac, fontFamily = Mono, fontSize = 13.sp)
@@ -468,12 +520,8 @@ class HomeActivity : KittyActivity() {
                         }
                     }
                     if (!closed) {
-                        val sorted = list.sortedBy { it.label.lowercase() }
-                        if (icons) {
-                            items(sorted.chunked(4), key = { row -> "r:" + row.first().key }) { row -> IconRow(row, open, menu) }
-                        } else {
-                            items(sorted, key = { it.key }) { TextRow(it, false, open, menu, mark = false) }
-                        }
+                        if (icons) items(rows, key = { row -> "r:" + row.first().key }, contentType = { "r" }) { row -> IconRow(row, open, menu) }
+                        else items(list, key = { it.key }, contentType = { "t" }) { TextRow(it, false, open, menu, mark = false) }
                     }
                 }
             }

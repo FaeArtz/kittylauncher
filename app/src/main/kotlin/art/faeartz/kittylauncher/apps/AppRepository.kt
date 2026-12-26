@@ -113,6 +113,7 @@ class AppRepository(private val context: Context) {
                 LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationIcon(art.faeartz.kittylauncher.termux.Termux.PACKAGE).toBitmap(iconPx, iconPx)
             }
         }.getOrNull() ?: return null
+        bmp.prepareToDraw() // gleich auf die Grafikkarte, nicht erst beim ersten Zeichnen
         return bmp.asImageBitmap().also { icons.put(item.key, it) }
     }
 
@@ -137,6 +138,14 @@ class AppRepository(private val context: Context) {
             BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
         }
 
+    /**
+     * Die App steht sofort in voller Größe da, statt über den Launcher zu gleiten. Eigene Übergänge ("keiner")
+     * ignoriert Android beim Wechsel zu einer anderen App, einen ab voller Größe wachsenden nicht.
+     */
+    private fun direct(from: Context) = (from as? android.app.Activity)?.window?.decorView?.takeIf { it.width > 0 }?.let {
+        android.app.ActivityOptions.makeScaleUpAnimation(it, 0, 0, it.width, it.height).toBundle()
+    }
+
     fun launch(from: Context, item: LaunchItem) {
         when (item) {
             is LaunchItem.AndroidApp -> runCatching {
@@ -144,12 +153,13 @@ class AppRepository(private val context: Context) {
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         .setComponent(ComponentName(item.packageName, item.activity))
                         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED),
+                    direct(from),
                 )
             }
             is LaunchItem.LinuxApp -> launchLinux(from, item.entry)
-            LaunchItem.Terminal -> from.startActivity(TerminalActivity.intent(from))
-            LaunchItem.Files -> from.startActivity(Intent(from, art.faeartz.kittylauncher.files.FilesActivity::class.java))
-            LaunchItem.Settings -> from.startActivity(Intent(from, SettingsActivity::class.java))
+            LaunchItem.Terminal -> from.startActivity(TerminalActivity.intent(from), direct(from))
+            LaunchItem.Files -> from.startActivity(Intent(from, art.faeartz.kittylauncher.files.FilesActivity::class.java), direct(from))
+            LaunchItem.Settings -> from.startActivity(Intent(from, SettingsActivity::class.java), direct(from))
             LaunchItem.TermuxApp -> app.termux.openSession(from, null, "termux")?.let(::toast)
             is LaunchItem.TermuxShortcut -> app.termux.runShortcut(from, item.shortcut)?.let(::toast)
         }

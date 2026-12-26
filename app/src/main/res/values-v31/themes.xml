@@ -1,0 +1,10 @@
+<resources>
+    <style name="Theme.Kitty" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#FF060409</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowShowWallpaper">false</item>
+        <!-- Sonst startet Android mit einem weißen Bild, wenn das Handy im hellen Modus ist -->
+        <item name="android:windowSplashScreenBackground">#FF060409</item>
+    </style>
+</resources>

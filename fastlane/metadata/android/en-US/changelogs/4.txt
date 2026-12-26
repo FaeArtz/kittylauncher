@@ -1,10 +1,11 @@
+- The app list follows your finger, swipe between android and linux
+- Apps open right away
 - Themes, also from your wallpaper
-- Microphone in the bar, offline if you want
-- 17 new widgets and a cover for the song that's playing
-- Widgets can show images, shaders, 3D and web pages
+- Microphone, also offline
+- 17 new widgets and a song cover, now with images, shaders and 3D
 - Agents can use the screen, only in apps you pick (off by default)
 - Keyboard and gamepad shortcuts
 - Fixed: reminders for new cats never came
 - Nerd Font icons in the terminal
-- Pinch and other gestures in Linux windows
-- Layout and widget for the cover screen of flip phones
+- Pinch in Linux windows
+- Cover screen of flip phones
