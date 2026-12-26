@@ -42,7 +42,8 @@ them pixel by pixel. If two people feed the same cats, both phones can share the
 Arch Linux ARM runs in proot, so no root and no unlocked bootloader. The setup asks who you want to be (root or your own
 user) and which packages you want, nothing is preselected. There is a terminal with Nerd Font icons, and every Linux
 window gets its own card in Android's recent apps. One finger is the mouse, two or more reach the app as fingers, so you
-can pinch. On phones with an Adreno chip there is an experimental switch for running 3D on it.
+can pinch.
+There is also an experimental switch for running 3D on the [graphics chip](#which-graphics-chips).
 
 Inside Linux, the `purr` command talks to the phone: battery, notifications, clipboard, files, location, calendar and more.
 With `purr screen` an agent can read the screen, tap and type, either only in apps you pick or in all of them. A
@@ -62,6 +63,24 @@ The song that's playing with its cover, calendar, a sticky note, battery, clock,
 updates are built in. To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
 [widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
 from Omalauncher, and can draw images, shaders and 3D scenes. Before you add one, you see which commands it runs and which servers it talks to.
+
+## Which graphics chips
+
+The switch "use the graphics chip" in the settings is off by default. It is only for Adreno chips, the ones in phones
+with a Snapdragon processor. You find yours by searching your phone's name together with "GPU".
+
+| Chip | Recommended? |
+|---|---|
+| Adreno 740 | Yes. Tested on a Galaxy Z Flip5, about 15 times faster than the CPU in our shader test |
+| Other Adreno 730 to 750 | Probably fine, the driver knows them, but nobody has tested them with kittylauncher yet |
+| Adreno 6xx, 702 to 725, 753 and 8xx | Try it if you like. Many models are known to the driver, all untested here. Small ones like 610 or 702 are slow, don't expect much |
+| Adreno 5xx and older | No, the driver doesn't support them |
+| Mali, Immortalis, Xclipse, PowerVR | No. These are in most Exynos, Tensor, Kirin and MediaTek phones, and the switch isn't shown there |
+
+The switch only stays on if the driver finds your chip. It doesn't overclock anything or change limits, the phone's own
+heat protection keeps working. But 3D makes a phone warm and drains the battery, like a game does. If it gets too hot, or
+windows stay black, flicker or crash, turn the switch off and reopen your Linux apps. If the whole phone freezes or
+restarts, leave it off. Like everything here it comes without warranty.
 
 ## What Linux and agents can touch
 
