@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.Color
 import art.faeartz.kittylauncher.ui.KittyUi
 import art.faeartz.kittylauncher.ui.Themes
 import art.faeartz.kittylauncher.voice.Voice
+import art.faeartz.kittylauncher.screen.ScreenService
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -242,7 +243,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         art.faeartz.kittylauncher.purr.Area.SENSORS -> android.Manifest.permission.ACTIVITY_RECOGNITION
         art.faeartz.kittylauncher.purr.Area.CALENDAR -> android.Manifest.permission.READ_CALENDAR
         art.faeartz.kittylauncher.purr.Area.CONTACTS -> android.Manifest.permission.READ_CONTACTS
-        art.faeartz.kittylauncher.purr.Area.FILES -> null
+        art.faeartz.kittylauncher.purr.Area.FILES, art.faeartz.kittylauncher.purr.Area.SCREEN -> null
     }
 
     /** purr: was Linux und Agents vom Handy dürfen. Alles aus, bis man es einschaltet. */
@@ -259,9 +260,61 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 on && !granted -> " · android permission missing: switch off and on again"
                 else -> ""
             }
+            if (a == art.faeartz.kittylauncher.purr.Area.SCREEN) { ScreenControl(app, hint, on); continue }
             Toggle(a.label, hint, on) { want ->
                 if (want && !granted && perm != null) { purrPending = a; askPurr.launch(perm) }
                 else pp.setArea(a, want)
+            }
+        }
+    }
+
+    /** Bildschirm für Agents: Schalter, Androids Bedienungshilfe, dann welche Apps. */
+    @Composable private fun ScreenControl(app: KittyApp, about: String, on: Boolean) {
+        val sp = app.screenPrefs
+        @Suppress("UNUSED_EXPRESSION") purrTick
+        Toggle("screen", about, on) { want ->
+            if (want) { app.purrPrefs.setArea(art.faeartz.kittylauncher.purr.Area.SCREEN, true); ScreenService.setAvailable(this, true) }
+            else ScreenService.turnOff(app)
+            purrTick++
+        }
+        if (!on) return
+        Column(Modifier.padding(start = 22.dp)) {
+            Text("every program in your linux can use this, not just agents. it reads, taps and types in the apps below. " +
+                "a bar at the top shows when that happens, tap it to stop. passwords, android's settings and permission dialogs are always off limits.",
+                color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            var running by remember { mutableStateOf(ScreenService.instance != null) }
+            LaunchedEffect(purrTick) { repeat(10) { running = ScreenService.instance != null; kotlinx.coroutines.delay(300) } }
+            if (running) Status(true, "on in android", "")
+            else {
+                Text("one more step: switch on \"kittylauncher screen control\" in android's accessibility settings.", color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+                Link("open accessibility settings") { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                if (android.os.Build.VERSION.SDK_INT >= 33) {
+                    Text("if android calls it a restricted setting: app info → ⋮ → allow restricted settings.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                    Link("open app info") { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
+                }
+            }
+            Choice("only apps i pick", "everything else stays invisible, also in screenshots", !sp.allApps) { sp.chooseAll(false) }
+            Choice("all apps", "also chats, mail and banking. a website or message can try to trick an agent into things you don't want", sp.allApps) { sp.chooseAll(true) }
+            if (!sp.allApps) AppPicker(app)
+        }
+    }
+
+    @Composable private fun AppPicker(app: KittyApp) {
+        val sp = app.screenPrefs
+        var open by remember { mutableStateOf(false) }
+        var list by remember { mutableStateOf(emptyList<LaunchItem.AndroidApp>()) }
+        LaunchedEffect(Unit) {
+            list = withContext(Dispatchers.IO) { app.apps.items() }.filterIsInstance<LaunchItem.AndroidApp>().distinctBy { it.packageName }
+                .filter { !sp.rules.blocked(it.packageName) }.sortedBy { it.label.lowercase() }
+        }
+        val chosen = list.filter { it.packageName in sp.picked }
+        Text(if (chosen.isEmpty()) "no app picked yet" else chosen.joinToString(", ") { it.label }, color = Palette.lilac, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
+        Link(if (open) "close the list" else "pick apps") { open = !open }
+        if (open) for (i in list) {
+            val yes = i.packageName in sp.picked
+            Row(Modifier.fillMaxWidth().clickable { sp.toggle(i.packageName) }.padding(vertical = 6.dp)) {
+                Text(if (yes) "[x] " else "[ ] ", color = if (yes) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
+                Text(i.label, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp)
             }
         }
     }

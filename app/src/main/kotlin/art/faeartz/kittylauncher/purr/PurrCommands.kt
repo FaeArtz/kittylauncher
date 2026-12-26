@@ -79,6 +79,7 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
             "environment" -> environment()
             "calendar" -> calendar(args)
             "contacts" -> contacts(args)
+            "screen" -> app.screen.run(args, outDir)
             else -> Reply.Usage("unknown command '$cmd'")
         }
     }

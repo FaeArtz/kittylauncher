@@ -50,6 +50,9 @@ case "$cmd" in
   pick)
     dest=${1:-$HOME/Downloads}
     wait=900 ;;
+  screen)
+    args=("$@")
+    if [ "${1-}" = shot ]; then dest=${2:-./screen.png}; args=(shot); fi ;;
   clipboard)
     if [ "${1-}" = set ] && [ $# -eq 1 ] && [ ! -t 0 ]; then args=(set "$(cat)"); else args=("$@"); fi ;;
   *)
@@ -100,6 +103,7 @@ case "$cmd" in
   get) deliver "$dest" ;;
   # pick: the destination is always a folder (default ~/Downloads)
   pick) deliver "$dest" dir ;;
+  screen) if [ "${args[0]-}" = shot ]; then deliver "$dest"; else printf '%s\n' "$body"; fi ;;
   *) [ -n "$body" ] && printf '%s\n' "$body" ;;
 esac
 exit 0

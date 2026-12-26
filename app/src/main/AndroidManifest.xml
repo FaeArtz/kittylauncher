@@ -141,6 +141,18 @@
             android:grantUriPermissions="true">
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/purr_paths" />
         </provider>
+        <!-- purr screen: gibt es erst, wenn der Mensch den Bereich einschaltet (ScreenService.setAvailable) -->
+        <service
+            android:name=".screen.ScreenService"
+            android:enabled="false"
+            android:exported="true"
+            android:label="kittylauncher screen control"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/screen_service" />
+        </service>
         <activity
             android:name=".cats.CatsActivity"
             android:exported="false"
