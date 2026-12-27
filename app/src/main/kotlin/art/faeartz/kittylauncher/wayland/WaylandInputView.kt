@@ -89,7 +89,7 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         // Kein Passwortfeld (sonst sperren Tastaturen Emoji), aber ohne Vorschläge und Autokorrektur
         outAttrs.inputType = art.faeartz.kittylauncher.ui.KeyboardType.raw(context)
-        outAttrs.imeOptions = RawInput.OPTIONS
+        outAttrs.imeOptions = RawInput.options(context)
         draft.reset()
         return RawInput(this, draft, ::key)
     }

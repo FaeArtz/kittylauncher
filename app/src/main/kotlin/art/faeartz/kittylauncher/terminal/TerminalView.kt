@@ -530,7 +530,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         // Kein Passwortfeld: sonst sperren Tastaturen (z. B. Samsung) die Emoji. Ohne Vorschläge; falls die
         // Tastatur trotzdem komponiert, geht nur der Unterschied raus.
         outAttrs.inputType = art.faeartz.kittylauncher.ui.KeyboardType.raw(context)
-        outAttrs.imeOptions = art.faeartz.kittylauncher.wayland.RawInput.OPTIONS or EditorInfo.IME_ACTION_NONE
+        outAttrs.imeOptions = art.faeartz.kittylauncher.wayland.RawInput.options(context) or EditorInfo.IME_ACTION_NONE
         draft.reset()
         return art.faeartz.kittylauncher.wayland.RawInput(this, draft) { e -> if (e.action == KeyEvent.ACTION_DOWN) onKeyDown(e.keyCode, e) }
     }

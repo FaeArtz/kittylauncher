@@ -82,7 +82,14 @@ class RawInput(view: View, private val draft: Draft, private val key: (KeyEvent)
     override fun sendKeyEvent(event: KeyEvent): Boolean { draft.reset(); key(event); return true }
 
     companion object {
-        /** Die Tastatur soll Befehle und Passwörter aus Linux nicht in ihr Wörterbuch aufnehmen. */
-        const val OPTIONS = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+        /**
+         * [private]: die Tastatur soll nichts aus Linux in ihr Wörterbuch aufnehmen. Gboard sperrt dann auch sein Mikrofon,
+         * darum nur auf Wunsch.
+         */
+        fun options(private: Boolean): Int = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI or
+            if (private) EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING else 0
+
+        fun options(context: android.content.Context): Int =
+            options((context.applicationContext as? art.faeartz.kittylauncher.KittyApp)?.prefs?.privateKeyboard == true)
     }
 }

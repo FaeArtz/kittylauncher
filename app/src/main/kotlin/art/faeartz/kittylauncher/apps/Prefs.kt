@@ -81,6 +81,9 @@ class Prefs(context: Context) {
     /** Tastatur- und Gamepad-Kürzel. */
     var shortcuts by mutableStateOf(sp.getBoolean("shortcuts", true)); private set
     fun chooseShortcuts(on: Boolean) { shortcuts = on; sp.edit().putBoolean("shortcuts", on).apply() }
+    /** Bildschirmtastatur lernt nichts aus Terminal und Linux-Fenstern (wayland/RawInput.kt). */
+    var privateKeyboard by mutableStateOf(sp.getBoolean("privateKeyboard", false)); private set
+    fun choosePrivateKeyboard(on: Boolean) { privateKeyboard = on; sp.edit().putBoolean("privateKeyboard", on).apply() }
     /** Mikrofon in der Leiste: Erkennung des Handys oder Whisper ohne Netz. */
     var voiceEngine by mutableStateOf(sp.getString("voiceEngine", "phone")!!); private set
     var voiceModel by mutableStateOf(sp.getString("voiceModel", null)); private set

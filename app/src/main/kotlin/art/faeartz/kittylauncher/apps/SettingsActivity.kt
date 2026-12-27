@@ -208,6 +208,8 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                     startActivity(Intent(this@SettingsActivity, art.faeartz.kittylauncher.HomeActivity::class.java)
                         .putExtra(SHORTCUT, art.faeartz.kittylauncher.keys.ShortcutAction.Help.name).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
                 }
+                Section("on-screen keyboard")
+                Toggle("private in linux", "asks your keyboard not to learn words from the terminal and linux windows. gboard then also turns off its microphone there", p.privateKeyboard) { p.choosePrivateKeyboard(it) }
                 Section("keyboard layout in linux windows")
                 for ((id, label) in listOf("de" to "german", "us" to "english (us)")) {
                     Choice(label, null, p.layout == id) {
