@@ -20,6 +20,9 @@ object Native {
     @JvmStatic external fun termWrite(handle: Long, data: ByteArray): Boolean
     @JvmStatic external fun termResize(handle: Long, rows: Int, cols: Int)
     @JvmStatic external fun termScroll(handle: Long, lines: Int)
+    /** Markieren mit dem Finger, Schritte in [art.faeartz.kittylauncher.terminal.Select]. */
+    @JvmStatic external fun termSelect(handle: Long, step: Int, row: Int, col: Int)
+    @JvmStatic external fun termSelected(handle: Long): String?
     @JvmStatic external fun termGeneration(handle: Long): Long
     @JvmStatic external fun termProgram(handle: Long): String?
     @JvmStatic external fun termSnapshot(handle: Long): IntArray?

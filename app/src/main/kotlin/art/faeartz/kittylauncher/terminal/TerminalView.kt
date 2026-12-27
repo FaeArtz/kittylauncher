@@ -168,6 +168,8 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     }
 
     init {
+        // Sonst legt Android nach einer echten Taste einen grauen Schleier über das ganze Terminal
+        defaultFocusHighlightEnabled = false
         isFocusable = true
         isFocusableInTouchMode = true
         setBackgroundColor(background)
@@ -203,6 +205,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
                 lastGeneration = g
                 snapshot = s.snapshot()
                 invalidate()
+                followSelection()
                 snapshot?.exitCode?.takeIf { it >= 0 && !reportedExit }?.let { reportedExit = true; onExit(it) }
             }
             lookAtProgram(s, now)
@@ -238,11 +241,12 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         for (r in 0 until rows) {
             val y = top + r * cellH
             // Hintergrund in Läufen gleicher Farbe
+            fun back(col: Int) = if (snap.flags(r, col) and Snapshot.F_SELECTED != 0) theme.accentDeep else snap.bg(r, col)
             var c = 0
             while (c < cols) {
-                val bg = snap.bg(r, c)
+                val bg = back(c)
                 var end = c + 1
-                while (end < cols && snap.bg(r, end) == bg) end++
+                while (end < cols && back(end) == bg) end++
                 if (bg != theme.background) {
                     bgPaint.color = bg or OPAQUE
                     canvas.drawRect(left + c * cellW, y, left + end * cellW, y + cellH, bgPaint)
@@ -320,6 +324,132 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
             canvas.drawRect(x, y, x + cellW, y + cellH, bgPaint)
             bgPaint.style = Paint.Style.FILL
         }
+        if (selecting && snap.hasSelection) for (end in listOf(false, true)) {
+            val (x, y) = handle(snap, end)
+            if (y < top || y > height) continue
+            bgPaint.color = theme.second or OPAQUE
+            // Tropfen wie in Android: die Spitze zeigt auf die Ecke der Markierung
+            val rad = HANDLE_DP * density / 2
+            val cx = if (end) x + rad else x - rad
+            canvas.drawCircle(cx, y + rad, rad, bgPaint)
+            canvas.drawRect(minOf(x, cx), y, maxOf(x, cx), y + rad, bgPaint)
+        }
+    }
+
+    // ---- Markieren: lange drücken nimmt ein Wort, die Griffe erweitern ----
+
+    private val density = resources.displayMetrics.density
+    /** Eine Markierung mit Griffen und Menü ist offen. */
+    private var selecting = false
+    /** Der Finger zieht gerade daran. */
+    private var dragging = false
+    private var menu: android.view.ActionMode? = null
+    private var fingerX = 0f
+    private var fingerY = 0f
+
+    /** Ecke der Markierung, an der ein Griff hängt. */
+    private fun handle(s: Snapshot, end: Boolean): Pair<Float, Float> =
+        if (end) paddingLeft + (s.selEndCol + 1) * cellW to paddingTop + (s.selEndRow + 1) * cellH
+        else paddingLeft + s.selStartCol * cellW to paddingTop + (s.selStartRow + 1) * cellH
+
+    private fun rowAt(y: Float) = kotlin.math.floor((y - paddingTop) / cellH).toInt().coerceIn(0, rows() - 1)
+    private fun colAt(x: Float) = kotlin.math.floor((x - paddingLeft) / cellW).toInt().coerceIn(0, cols() - 1)
+
+    /** Griff unter dem Finger: null = keiner, sonst ob es der hintere ist. */
+    private fun grabbed(x: Float, y: Float): Boolean? {
+        val s = snapshot?.takeIf { selecting && it.hasSelection } ?: return null
+        val reach = 26 * density
+        fun far(end: Boolean) = handle(s, end).let { (hx, hy) ->
+            val r = HANDLE_DP * density / 2
+            kotlin.math.hypot(x - (if (end) hx + r else hx - r), y - (hy + r))
+        }
+        return listOf(true, false).minBy(::far).takeIf { far(it) < reach }
+    }
+
+    private val hold = Runnable {
+        if (scrolling || pinched) return@Runnable
+        performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
+        session?.select(Select.Word, rowAt(fingerY), colAt(fingerX))
+        selecting = true
+        dragging = true
+        menu?.finish()
+    }
+
+    /** Am Rand weiterrollen, solange der Finger dort bleibt. */
+    private val edge = object : Runnable {
+        override fun run() {
+            if (!dragging) return
+            val up = fingerY < paddingTop + cellH
+            val down = fingerY > height - paddingBottom - cellH
+            if (up || down) {
+                session?.scroll(if (up) 1 else -1)
+                pull()
+                postDelayed(this, 60)
+            }
+        }
+    }
+
+    // Der Finger verdeckt den Griff: gemeint ist die Zeile darüber
+    private var lift = 0f
+    private fun pull() { session?.select(Select.To, rowAt(fingerY - lift), colAt(fingerX)) }
+
+    private fun endDrag() {
+        removeCallbacks(hold)
+        removeCallbacks(edge)
+        if (!dragging) return
+        dragging = false
+        if (selecting) showMenu()
+    }
+
+    /** Nach neuer Ausgabe, Tippen oder Drehen kann die Markierung weg sein. */
+    private fun followSelection() {
+        if (!selecting) return
+        // Gleich nach dem Drücken ist das neue Bild noch nicht da
+        if (snapshot?.hasSelection == true) menu?.invalidateContentRect() else if (!dragging) stopSelecting()
+    }
+
+    private fun stopSelecting() {
+        if (!selecting) return
+        selecting = false
+        dragging = false
+        session?.select(Select.Clear)
+        menu?.finish()
+        menu = null
+        invalidate()
+    }
+
+    private fun showMenu() {
+        menu?.finish()
+        menu = startActionMode(object : android.view.ActionMode.Callback2() {
+            override fun onCreateActionMode(mode: android.view.ActionMode, m: android.view.Menu): Boolean {
+                m.add(0, 1, 0, "copy")
+                m.add(0, 2, 1, "select all")
+                m.add(0, 3, 2, "paste")
+                return true
+            }
+            override fun onPrepareActionMode(mode: android.view.ActionMode, m: android.view.Menu) = false
+            override fun onActionItemClicked(mode: android.view.ActionMode, item: android.view.MenuItem): Boolean {
+                val clips = context.getSystemService(android.content.ClipboardManager::class.java)
+                when (item.itemId) {
+                    1 -> session?.selected()?.let { clips?.setPrimaryClip(android.content.ClipData.newPlainText("terminal", it)) }
+                    2 -> { session?.select(Select.All); return true }
+                    3 -> clips?.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()?.let(::paste)
+                }
+                stopSelecting()
+                return true
+            }
+            override fun onDestroyActionMode(mode: android.view.ActionMode) { if (menu === mode) menu = null }
+            override fun onGetContentRect(mode: android.view.ActionMode, view: View, out: android.graphics.Rect) {
+                val s = snapshot?.takeIf { it.hasSelection } ?: return super.onGetContentRect(mode, view, out)
+                val one = s.selStartRow == s.selEndRow
+                out.set(
+                    if (one) (paddingLeft + s.selStartCol * cellW).toInt() else 0,
+                    (paddingTop + s.selStartRow * cellH).toInt().coerceIn(0, height),
+                    if (one) (paddingLeft + (s.selEndCol + 1) * cellW).toInt() else width,
+                    (paddingTop + (s.selEndRow + 1) * cellH + HANDLE_DP * density).toInt().coerceIn(0, height),
+                )
+            }
+        }, android.view.ActionMode.TYPE_FLOATING)
     }
 
     // ---- Eingabe ----
@@ -339,11 +469,13 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     }
 
     fun sendText(text: String) {
+        stopSelecting()
         session?.write(Keys.text(text, mods()))
         consumeMods()
     }
 
     fun sendKey(key: Key, event: KeyEvent? = null) {
+        stopSelecting()
         session?.write(Keys.key(key, mods(event), snapshot?.appCursor == true))
         consumeMods()
     }
@@ -352,6 +484,12 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         val t = text.replace("\r\n", "\r").replace('\n', '\r')
         val bytes = if (snapshot?.bracketedPaste == true) "\u001b[200~$t\u001b[201~" else t
         session?.write(bytes.toByteArray())
+    }
+
+    fun toggleKeyboard() {
+        val open = rootWindowInsets?.let { androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(it, this) }
+            ?.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime()) == true
+        if (open) context.getSystemService(InputMethodManager::class.java)?.hideSoftInputFromWindow(windowToken, 0) else showKeyboard()
     }
 
     fun showKeyboard() {
@@ -437,6 +575,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
             KeyEvent.KEYCODE_PAGE_UP -> Key.PageUp
             KeyEvent.KEYCODE_PAGE_DOWN -> Key.PageDown
             KeyEvent.KEYCODE_INSERT -> Key.Insert
+            in KeyEvent.KEYCODE_F1..KeyEvent.KEYCODE_F12 -> Key.entries[Key.F1.ordinal + keyCode - KeyEvent.KEYCODE_F1]
             else -> null
         }
         if (key != null) {
@@ -454,7 +593,29 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         return super.onKeyDown(keyCode, event)
     }
 
-    // ---- Touch: Tippen = Tastatur, Ziehen = Scrollback, zwei Finger = Schriftgröße ----
+    /** Rollt um [lines] Zeilen zurück (positiv) oder vor: im Programm, wenn es das will, sonst im Verlauf. */
+    private fun roll(lines: Int, x: Float, y: Float) {
+        val s = snapshot ?: return
+        when {
+            s.mouse -> repeat(abs(lines)) { report(if (lines > 0) Keys.WHEEL_UP else Keys.WHEEL_DOWN, x, y, true) }
+            s.scrollsByArrows -> repeat(abs(lines)) { session?.write(Keys.key(if (lines > 0) Key.Up else Key.Down, appCursor = s.appCursor)) }
+            else -> session?.scroll(lines)
+        }
+    }
+
+    private fun report(button: Int, x: Float, y: Float, pressed: Boolean) {
+        Keys.mouse(button, rowAt(y), colAt(x), pressed, snapshot?.sgrMouse == true)?.let { session?.write(it) }
+    }
+
+    /** Mausrad und Touchpad. */
+    override fun onGenericMotionEvent(e: MotionEvent): Boolean {
+        if (e.actionMasked != MotionEvent.ACTION_SCROLL) return super.onGenericMotionEvent(e)
+        val v = e.getAxisValue(MotionEvent.AXIS_VSCROLL)
+        if (v != 0f) roll(if (v > 0) max(1, (v * 3).toInt()) else minOf(-1, (v * 3).toInt()), e.x, e.y)
+        return true
+    }
+
+    // ---- Touch: Tippen = Tastatur (in htop & Co. ein Klick), Ziehen = Rollen, lange drücken = Markieren, zwei Finger = Schriftgröße ----
 
     private var pinched = false
     private var pinchSize = 0f
@@ -471,27 +632,57 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     private var downY = 0f
     private var lastY = 0f
     private var scrolling = false
+    private val slop = android.view.ViewConfiguration.get(context).scaledTouchSlop.toFloat()
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         pinch.onTouchEvent(e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) pinched = false
-        if (e.pointerCount > 1) pinched = true
+        if (e.pointerCount > 1 && !dragging) { pinched = true; removeCallbacks(hold) }
         // Bis alle Finger oben sind, sonst scrollt der übrig gebliebene oder öffnet die Tastatur
         if (pinched) return true
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downY = e.y; lastY = e.y; scrolling = false }
+            MotionEvent.ACTION_DOWN -> {
+                downY = e.y; lastY = e.y; scrolling = false
+                fingerX = e.x; fingerY = e.y; lift = 0f
+                val end = grabbed(e.x, e.y)
+                if (end != null) {
+                    session?.select(if (end) Select.GrabEnd else Select.GrabStart)
+                    lift = e.y - (handle(snapshot!!, end).second - cellH / 2)
+                    dragging = true
+                    menu?.hide(android.view.ActionMode.DEFAULT_HIDE_DURATION.toLong())
+                } else postDelayed(hold, android.view.ViewConfiguration.getLongPressTimeout().toLong())
+            }
             MotionEvent.ACTION_MOVE -> {
-                if (!scrolling && abs(e.y - downY) > cellH / 2) scrolling = true
+                if (dragging) {
+                    val moved = rowAt(e.y - lift) != rowAt(fingerY - lift) || colAt(e.x) != colAt(fingerX)
+                    fingerX = e.x; fingerY = e.y
+                    if (moved) pull()
+                    removeCallbacks(edge)
+                    postDelayed(edge, 60)
+                    return true
+                }
+                if (!scrolling && kotlin.math.hypot(e.x - fingerX, e.y - downY) > max(slop, cellH / 2)) { scrolling = true; removeCallbacks(hold) }
                 if (scrolling) {
                     val lines = ((e.y - lastY) / cellH).toInt()
                     if (lines != 0) {
-                        session?.scroll(lines)
+                        roll(lines, e.x, e.y)
                         lastY += lines * cellH
                     }
                 }
             }
-            MotionEvent.ACTION_UP -> if (!scrolling) { performClick(); showKeyboard() }
+            MotionEvent.ACTION_UP -> {
+                val held = dragging
+                endDrag()
+                when {
+                    held || scrolling -> {}
+                    selecting -> stopSelecting()
+                    // Ein Klick für das Programm; die Tastatur kommt dort nur über ihre Taste, sonst spränge sie jedes Mal auf
+                    snapshot?.mouse == true -> { performClick(); requestFocus(); report(0, e.x, e.y, true); report(0, e.x, e.y, false) }
+                    else -> { performClick(); showKeyboard() }
+                }
+            }
+            MotionEvent.ACTION_CANCEL -> endDrag()
         }
         return true
     }
@@ -501,5 +692,6 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     companion object {
         private const val OPAQUE = 0xff000000.toInt()
         private const val LOOK_MS = 400L
+        private const val HANDLE_DP = 18f
     }
 }

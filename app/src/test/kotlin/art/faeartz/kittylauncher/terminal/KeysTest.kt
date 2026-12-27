@@ -31,6 +31,24 @@ class KeysTest {
         assertEquals("\u001b[1;2D", s(Keys.key(Key.Left, Mods(shift = true))))
     }
 
+    @Test fun funktionstasten() {
+        assertEquals("\u001bOP", s(Keys.key(Key.F1)))
+        assertEquals("\u001bOS", s(Keys.key(Key.F4)))
+        assertEquals("\u001b[15~", s(Keys.key(Key.F5)))
+        assertEquals("\u001b[21~", s(Keys.key(Key.F10)))
+        assertEquals("\u001b[24~", s(Keys.key(Key.F12)))
+        assertEquals("\u001b[1;2P", s(Keys.key(Key.F1, Mods(shift = true))))
+        assertEquals("\u001b[17;5~", s(Keys.key(Key.F6, Mods(ctrl = true))))
+    }
+
+    @Test fun maus() {
+        assertEquals("\u001b[<0;5;3M", s(Keys.mouse(0, 2, 4, pressed = true, sgr = true)!!))
+        assertEquals("\u001b[<0;5;3m", s(Keys.mouse(0, 2, 4, pressed = false, sgr = true)!!))
+        assertEquals("\u001b[M %#", s(Keys.mouse(0, 2, 4, pressed = true, sgr = false)!!))
+        assertEquals("\u001b[M#%#", s(Keys.mouse(0, 2, 4, pressed = false, sgr = false)!!))
+        assertEquals(null, Keys.mouse(0, 300, 4, pressed = true, sgr = false))
+    }
+
     @Test fun sondertasten() {
         assertEquals("\r", s(Keys.key(Key.Enter)))
         assertEquals("\u007f", s(Keys.key(Key.Backspace)))

@@ -115,6 +115,7 @@
         <activity
             android:name=".terminal.TerminalActivity"
             android:documentLaunchMode="intoExisting"
+            android:autoRemoveFromRecents="true"
             android:exported="false"
             android:label="Terminal"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation"

@@ -34,6 +34,7 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
     private val longPress = ViewConfiguration.getLongPressTimeout().toLong()
 
     init {
+        defaultFocusHighlightEnabled = false // sonst grauer Schleier über dem Fenster nach einer echten Taste
         isFocusable = true
         isFocusableInTouchMode = true
     }

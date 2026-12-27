@@ -10,6 +10,8 @@ use std::thread;
 
 use alacritty_terminal::event::{Event, EventListener};
 use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
 use alacritty_terminal::term::cell::Flags;
 use alacritty_terminal::term::test::TermSize;
 use alacritty_terminal::term::{Config, Term, TermMode};
@@ -63,14 +65,35 @@ pub const F_UNDERLINE: i32 = 4;
 pub const F_STRIKE: i32 = 8;
 pub const F_WIDE: i32 = 16;
 pub const F_SPACER: i32 = 32;
+pub const F_SELECTED: i32 = 64;
 
 // Modus-Bits im Kopf, die die Tastatur braucht.
 pub const M_APP_CURSOR: i32 = 1;
 pub const M_BRACKETED_PASTE: i32 = 2;
 pub const M_ALT_SCREEN: i32 = 4;
+/// Das Programm will Mausklicks sehen (htop, btop, vim).
+pub const M_MOUSE: i32 = 8;
+/// … und zwar in der neuen Schreibweise (1006), sonst in der alten.
+pub const M_SGR_MOUSE: i32 = 16;
+/// Im Vollbild wird aus dem Mausrad Pfeil hoch/runter (less, man).
+pub const M_ALT_SCROLL: i32 = 32;
+
+/// Wortgrenzen beim Markieren: wie bei alacritty, aber ohne ":", damit ein langer Druck ganze Adressen nimmt.
+const WORD_ENDS: &str = ",│`|\"' ()[]{}<>\t";
+
+/// Schritte beim Markieren mit dem Finger, siehe [Session::select].
+pub const SELECT_CLEAR: i32 = 0;
+pub const SELECT_WORD: i32 = 1;
+pub const SELECT_GRAB_START: i32 = 2;
+pub const SELECT_GRAB_END: i32 = 3;
+pub const SELECT_TO: i32 = 4;
+pub const SELECT_ALL: i32 = 5;
+
+/// Kein Anfang, kein Ende: es ist nichts markiert.
+pub const NO_SELECTION: i32 = i32::MIN;
 
 /// Länge des Kopfs von [Session::snapshot].
-pub const HEADER: usize = 8;
+pub const HEADER: usize = 12;
 
 #[derive(Clone)]
 struct Listener {
@@ -93,6 +116,8 @@ pub struct Session {
     generation: Arc<AtomicU64>,
     /// -1 solange es läuft, sonst Exit-Code.
     exit: Arc<Mutex<Option<i32>>>,
+    /// Was beim Ziehen markiert bleibt: das Wort vom langen Druck, oder die Ecke gegenüber dem Griff.
+    anchor: Mutex<Option<(Point, Point)>>,
 }
 
 fn rgb(c: Rgb) -> u32 {
@@ -157,7 +182,14 @@ impl Session {
         let master = Arc::new(Mutex::new(File::from(child.master)));
         let listener = Listener { writer: master.clone() };
         let size = TermSize::new(cols as usize, rows as usize);
-        let term = Arc::new(Mutex::new(Term::new(Config::default(), &size, listener)));
+        let term = Arc::new(Mutex::new(Term::new(
+            Config {
+                semantic_escape_chars: WORD_ENDS.to_owned(),
+                ..Config::default()
+            },
+            &size,
+            listener,
+        )));
         let generation = Arc::new(AtomicU64::new(1));
         let exit = Arc::new(Mutex::new(None));
 
@@ -188,7 +220,60 @@ impl Session {
             term,
             generation,
             exit,
+            anchor: Mutex::new(None),
         })
+    }
+
+    /// Markiert mit dem Finger; `row`/`col` zählen im sichtbaren Ausschnitt.
+    /// WORD nimmt das Wort dort, GRAB_* fasst einen Griff an, TO zieht bis dorthin.
+    pub fn select(&self, step: i32, row: i32, col: i32) {
+        let mut term = self.term.lock().unwrap();
+        let mut anchor = self.anchor.lock().unwrap();
+        let rows = term.screen_lines() as i32;
+        let offset = term.grid().display_offset() as i32;
+        let at = Point::new(
+            Line(row.clamp(0, rows - 1) - offset),
+            Column(col.clamp(0, term.columns() as i32 - 1) as usize),
+        );
+        let range = term.selection.as_ref().and_then(|s| s.to_range(&term));
+        let simple = |from: Point, to: Point| {
+            let mut s = Selection::new(SelectionType::Simple, from, Side::Left);
+            s.update(to, Side::Right);
+            Some(s)
+        };
+        match step {
+            SELECT_WORD => {
+                term.selection = Some(Selection::new(SelectionType::Semantic, at, Side::Left));
+                let word = term.selection.as_ref().and_then(|s| s.to_range(&term));
+                *anchor = word.map(|w| (w.start, w.end));
+            }
+            SELECT_GRAB_START => *anchor = range.map(|r| (r.end, r.end)),
+            SELECT_GRAB_END => *anchor = range.map(|r| (r.start, r.start)),
+            SELECT_TO => {
+                if let Some((start, end)) = *anchor {
+                    term.selection = simple(start.min(at), end.max(at));
+                }
+            }
+            SELECT_ALL => {
+                let top = Point::new(term.topmost_line(), Column(0));
+                let end = Point::new(term.bottommost_line(), term.last_column());
+                term.selection = simple(top, end);
+            }
+            _ => {
+                term.selection = None;
+                *anchor = None;
+            }
+        }
+        drop(term);
+        self.generation.fetch_add(1, Ordering::Release);
+    }
+
+    pub fn selected_text(&self) -> Option<String> {
+        self.term
+            .lock()
+            .unwrap()
+            .selection_to_string()
+            .filter(|t| !t.is_empty())
     }
 
     pub fn write(&self, bytes: &[u8]) -> std::io::Result<()> {
@@ -233,7 +318,8 @@ impl Session {
         }
     }
 
-    /// Kopf: generation (low 31 bit), rows, cols, cursor_row (-1 = versteckt), cursor_col, mode, exit (-1 läuft), scrolled.
+    /// Kopf: generation (low 31 bit), rows, cols, cursor_row (-1 = versteckt), cursor_col, mode, exit (-1 läuft), scrolled,
+    /// Markierung von Zeile/Spalte bis Zeile/Spalte einschließlich ([NO_SELECTION] = keine; Zeilen auch außerhalb des Bilds).
     /// Danach pro Zelle 4 Ints: Codepoint, Vordergrund-RGB, Hintergrund-RGB, Flags.
     pub fn snapshot(&self) -> Vec<i32> {
         let generation = self.generation();
@@ -255,6 +341,25 @@ impl Session {
         if mode.contains(TermMode::ALT_SCREEN) {
             m |= M_ALT_SCREEN;
         }
+        if mode.intersects(TermMode::MOUSE_MODE) {
+            m |= M_MOUSE;
+        }
+        if mode.contains(TermMode::SGR_MOUSE) {
+            m |= M_SGR_MOUSE;
+        }
+        if mode.contains(TermMode::ALTERNATE_SCROLL) {
+            m |= M_ALT_SCROLL;
+        }
+        let selection = content.selection;
+        let ends = match selection {
+            Some(r) => [
+                r.start.line.0 + offset,
+                r.start.column.0 as i32,
+                r.end.line.0 + offset,
+                r.end.column.0 as i32,
+            ],
+            None => [NO_SELECTION; 4],
+        };
         let cursor = content.cursor;
         let cursor_row = cursor.point.line.0 + offset;
         let hidden = cursor.shape == CursorShape::Hidden || !(0..rows as i32).contains(&cursor_row);
@@ -267,6 +372,10 @@ impl Session {
             m,
             exit,
             offset,
+            ends[0],
+            ends[1],
+            ends[2],
+            ends[3],
         ]);
         let colors = content.colors;
         for item in content.display_iter {
@@ -309,6 +418,9 @@ impl Session {
                 .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
             {
                 f |= F_SPACER;
+            }
+            if selection.is_some_and(|r| r.contains(item.point)) {
+                f |= F_SELECTED;
             }
             let at = HEADER + (row as usize * cols + col) * 4;
             out[at..at + 4].copy_from_slice(&[cell.c as i32, fg as i32, bg as i32, f]);
@@ -411,6 +523,42 @@ mod tests {
         assert_eq!(snap[5] & M_APP_CURSOR, M_APP_CURSOR);
         s.write(b"\n").unwrap();
         until_exit(&s);
+    }
+
+    #[test]
+    fn markieren_wort_griffe_und_alles() {
+        let s = start(r"printf 'cat https://a.b/c d\nmiau 1234\n'; read x");
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(s.snapshot()[8], NO_SELECTION);
+        s.select(SELECT_WORD, 0, 8);
+        assert_eq!(s.selected_text().as_deref(), Some("https://a.b/c"));
+        let snap = s.snapshot();
+        assert_eq!(&snap[8..12], &[0, 4, 0, 16]);
+        assert_eq!(cell(&snap, 0, 4)[3] & F_SELECTED, F_SELECTED);
+        assert_eq!(cell(&snap, 0, 3)[3] & F_SELECTED, 0);
+        // ohne loszulassen nach unten: das Wort bleibt dabei
+        s.select(SELECT_TO, 1, 3);
+        assert_eq!(s.selected_text().as_deref(), Some("https://a.b/c d\nmiau"));
+        // Griffe lassen sich übereinander hinweg ziehen
+        s.select(SELECT_GRAB_END, 0, 0);
+        s.select(SELECT_TO, 0, 0);
+        assert_eq!(s.selected_text().as_deref(), Some("cat h"));
+        s.select(SELECT_ALL, 0, 0);
+        assert!(s.selected_text().unwrap().starts_with("cat https://a.b/c d\nmiau 1234"));
+        s.select(SELECT_CLEAR, 0, 0);
+        assert_eq!(s.selected_text(), None);
+        s.write(b"\n").unwrap();
+    }
+
+    #[test]
+    fn mausmodi() {
+        let s = start(r"printf '\033[?1000h\033[?1006h'; read x; printf '\033[?1000l'; read x");
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(s.snapshot()[5] & (M_MOUSE | M_SGR_MOUSE), M_MOUSE | M_SGR_MOUSE);
+        s.write(b"\n").unwrap();
+        thread::sleep(Duration::from_millis(100));
+        assert_eq!(s.snapshot()[5] & M_MOUSE, 0);
+        s.write(b"\n").unwrap();
     }
 
     #[test]

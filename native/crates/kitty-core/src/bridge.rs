@@ -140,6 +140,33 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termScroll<'l>(
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termSelect<'l>(
+    _e: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+    step: jint,
+    row: jint,
+    col: jint,
+) {
+    if let Some(s) = unsafe { session(h) } {
+        s.select(step, row, col);
+    }
+}
+
+/// null, wenn nichts markiert ist.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termSelected<'l>(
+    mut env: JNIEnv<'l>,
+    _c: JClass<'l>,
+    h: jlong,
+) -> jstring {
+    match unsafe { session(h) }.and_then(|s| s.selected_text()) {
+        Some(text) => jstr(&mut env, &text),
+        None => std::ptr::null_mut(),
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_art_faeartz_kittylauncher_Native_termPalette<'l>(
     env: JNIEnv<'l>,
     _c: JClass<'l>,
@@ -221,11 +248,13 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_verifyImage<'l>(
                 .and_then(|v| v.z())
                 .unwrap_or(false)
         };
-        std::fs::read(&sig).map_err(|e| format!("signature: {e}")).and_then(|sig| {
-            let file = std::fs::File::open(&image).map_err(|e| format!("Image: {e}"))?;
-            let counted = crate::verify::Counted::new(std::io::BufReader::with_capacity(1 << 20, file), cb);
-            crate::verify::verify_image(&sig, counted)
-        })
+        std::fs::read(&sig)
+            .map_err(|e| format!("signature: {e}"))
+            .and_then(|sig| {
+                let file = std::fs::File::open(&image).map_err(|e| format!("Image: {e}"))?;
+                let counted = crate::verify::Counted::new(std::io::BufReader::with_capacity(1 << 20, file), cb);
+                crate::verify::verify_image(&sig, counted)
+            })
     };
     match result {
         Ok(()) => std::ptr::null_mut(),
@@ -270,5 +299,7 @@ pub extern "system" fn Java_art_faeartz_kittylauncher_Native_owlPaint<'l>(
 ) -> jni::sys::jbyteArray {
     let out = std::panic::catch_unwind(|| crate::owl::paint(id, canvas as u32, w as f64, h as f64, time, seen as u64))
         .unwrap_or_else(|_| [&[0u8; 10][..], b"the widget engine crashed on this widget"].concat());
-    env.byte_array_from_slice(&out).map(|a| a.into_raw()).unwrap_or(std::ptr::null_mut())
+    env.byte_array_from_slice(&out)
+        .map(|a| a.into_raw())
+        .unwrap_or(std::ptr::null_mut())
 }

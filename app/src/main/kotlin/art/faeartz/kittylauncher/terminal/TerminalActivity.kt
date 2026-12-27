@@ -80,6 +80,14 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         super.onDestroy()
     }
 
+    /** Die Shell ist zu Ende. Dann bleibt beim Weggehen keine Karte liegen, hinter der nichts mehr läuft. */
+    private var ended = false
+
+    override fun onStop() {
+        super.onStop()
+        if (ended && !isChangingConfigurations) finishAndRemoveTask()
+    }
+
     private val askNotifications = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
 
     override fun onResume() {
@@ -103,7 +111,7 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     }
 
     @Composable
-    private fun Terminal() = TerminalPane(app, intent.getIntExtra(EXTRA_COLUMNS, 0), Modifier.fillMaxSize(), start = ::startShell)
+    private fun Terminal() = TerminalPane(app, intent.getIntExtra(EXTRA_COLUMNS, 0), Modifier.fillMaxSize(), start = ::startShell, onEnded = { ended = it })
 
     @Composable
     private fun Setup(state: Bootstrap.State, onStart: () -> Unit, onCancel: () -> Unit) {
