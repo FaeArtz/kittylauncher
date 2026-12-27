@@ -207,6 +207,15 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             } else {
                 Section("sound")
                 Toggle("sound from linux apps", "through your phone's speaker or headphones. linux doesn't get the microphone", p.sound) { p.chooseSound(it); app.sound.apply() }
+                Section("in the background")
+                Toggle("stay awake", "linux keeps working while the screen is off, for long agent runs or downloads. uses more battery. also a button in the notification", p.stayAwake) {
+                    p.chooseStayAwake(it); art.faeartz.kittylauncher.wayland.LinuxService.refresh(app)
+                }
+                Section("windows")
+                for (l in art.faeartz.kittylauncher.linux.GuestLook.entries) Choice(l.label, l.about, p.linuxLook == l) {
+                    p.chooseLinuxLook(l); app.scope.launch(Dispatchers.IO) { app.dressLinux() }
+                }
+                Text("restart open linux apps after changing it. your own gtk.css stays as it is", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                 if (gpuPossible(app)) { Section("graphics"); GpuSection(app) }
                 Section("packages")
                 LinuxPackages(app)

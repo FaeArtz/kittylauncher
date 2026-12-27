@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import art.faeartz.kittylauncher.Native
 import art.faeartz.kittylauncher.apps.Prefs
+import kotlinx.coroutines.launch
 
 /** Setzt das gewählte Theme überall: [Palette] (Launcher, Widgets) und Terminal im Rust-Kern. */
 class ThemeControl(private val context: Context, private val prefs: Prefs) {
@@ -53,5 +54,6 @@ class ThemeControl(private val context: Context, private val prefs: Prefs) {
             else -> Themes.byId(prefs.theme)
         } ?: Themes.finnTerm)
         art.faeartz.kittylauncher.cover.CoverWidget.refresh(context)
+        (context as? art.faeartz.kittylauncher.KittyApp)?.let { it.scope.launch(kotlinx.coroutines.Dispatchers.IO) { it.dressLinux() } }
     }
 }

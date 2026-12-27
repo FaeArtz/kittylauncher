@@ -3,7 +3,10 @@
 # through glycin, which starts its loaders with bwrap: without this every GTK program crashes
 # as soon as it needs an SVG icon. Sandbox options are dropped, environment and folders stay, the program runs directly.
 # bwrap(1) says how many arguments each option takes, an unknown one with an argument would shift the program.
+die=
 while [ $# -gt 0 ]; do case "$1" in
+ # Without this the image loaders stay behind when their program is gone
+ --die-with-parent) die=1; shift;;
  --setenv) export "$2=$3"; shift 3;;
  --unsetenv) unset "$2"; shift 2;;
  --chdir) cd "$2" || exit 1; shift 2;;
@@ -15,4 +18,5 @@ while [ $# -gt 0 ]; do case "$1" in
  --*) shift;;
  *) break;;
 esac; done
+[ -n "$die" ] && [ -x /usr/bin/setpriv ] && exec /usr/bin/setpriv --pdeathsig KILL -- "$@"
 exec "$@"

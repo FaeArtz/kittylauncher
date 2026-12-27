@@ -6,6 +6,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Linux bei ausgeschaltetem Bildschirm weiterarbeiten lassen: beim Einrichten, sonst nur auf Wunsch -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- haptic() in Widgets -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Startseite nach unten wischen: Benachrichtigungen aufklappen -->
@@ -131,7 +133,7 @@
             android:autoRemoveFromRecents="true"
             android:resizeableActivity="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|density|keyboard|keyboardHidden|navigation|uiMode"
-            android:windowSoftInputMode="adjustResize"
+            android:windowSoftInputMode="stateAlwaysHidden|adjustResize"
             android:theme="@style/Theme.Kitty" />
 
         <service

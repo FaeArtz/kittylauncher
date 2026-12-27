@@ -68,7 +68,7 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             Box(Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().imePadding()) {
                 when (val s = state) {
                     Bootstrap.State.Done -> Terminal()
-                    else -> Setup(s, onStart = { app.scope.launch { app.bootstrap.install() } }, onCancel = app.bootstrap::cancel)
+                    else -> Setup(s, onStart = ::startSetup, onCancel = app.bootstrap::cancel)
                 }
             }
         }
@@ -97,6 +97,12 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
+    }
+
+    private fun startSetup() {
+        app.scope.launch { app.bootstrap.install() }
+        // Lädt und entpackt eine Weile: ohne den Service räumt Android die App dabei im Hintergrund weg
+        art.faeartz.kittylauncher.wayland.LinuxService.start(this)
     }
 
     private fun startShell(view: TerminalView) {

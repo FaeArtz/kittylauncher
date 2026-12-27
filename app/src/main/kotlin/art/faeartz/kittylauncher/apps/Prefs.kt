@@ -93,6 +93,12 @@ class Prefs(context: Context) {
     /** Linux-Fenster auf dem Grafikchip rechnen (nur Adreno, siehe linux/Gpu.kt). */
     var gpu by mutableStateOf(sp.getBoolean("gpu", false)); private set
     fun chooseGpu(on: Boolean) { gpu = on; sp.edit().putBoolean("gpu", on).apply() }
+    /** Aussehen der Linux-Fenster. */
+    var linuxLook by mutableStateOf(art.faeartz.kittylauncher.linux.GuestLook.byId(sp.getString("linuxLook", null))); private set
+    fun chooseLinuxLook(l: art.faeartz.kittylauncher.linux.GuestLook) { linuxLook = l; sp.edit().putString("linuxLook", l.id).apply() }
+    /** Handy wach halten, solange Linux läuft, auch bei ausgeschaltetem Bildschirm (wayland/LinuxService.kt). */
+    var stayAwake by mutableStateOf(sp.getBoolean("stayAwake", false)); private set
+    fun chooseStayAwake(on: Boolean) { stayAwake = on; sp.edit().putBoolean("stayAwake", on).apply() }
     /** Ton aus Linux auf dem Handy (sound/LinuxSound.kt). */
     var sound by mutableStateOf(sp.getBoolean("sound", true)); private set
     fun chooseSound(on: Boolean) { sound = on; sp.edit().putBoolean("sound", on).apply() }

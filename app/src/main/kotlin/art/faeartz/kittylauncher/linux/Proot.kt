@@ -18,6 +18,8 @@ class Proot(
     private val afterPrepare: (Proot) -> Unit = {},
     /** Linux-Fenster auf dem Grafikchip rechnen ([Gpu]). */
     private val gpu: () -> Boolean = { false },
+    /** Aussehen der Linux-Fenster ([GuestLook]). */
+    private val look: () -> GuestLook = { GuestLook.PLAIN },
 ) {
     val rootfs = File(filesDir, "arch")
     val tmpDir = File(filesDir, "tmp")
@@ -201,7 +203,7 @@ class Proot(
         // Agents und Node-Tools wollen sich selbst aktualisieren; unter proot geht das schief, pacman/npm machen das
         "DISABLE_AUTOUPDATER=1",
         "OPENCODE_DISABLE_AUTOUPDATE=1",
-    ) + if (gpu()) Gpu.ENV.map { (k, v) -> "$k=$v" } else emptyList()
+    ) + ((if (gpu()) Gpu.ENV else emptyMap()) + look().env()).map { (k, v) -> "$k=$v" }
 
     /** Umgebung für proot selbst (Host-Seite). */
     fun hostEnv(): Map<String, String> = buildMap {
@@ -258,7 +260,7 @@ class Proot(
         /** Bleibt bei `su -l` stehen: ohne sie finden Apps den Compositor nicht. */
         const val KEEP_ENV = "LANG,TZ,COLORTERM,XDG_RUNTIME_DIR,WAYLAND_DISPLAY,XDG_SESSION_TYPE,GDK_BACKEND,QT_QPA_PLATFORM," +
             "SDL_VIDEODRIVER,MOZ_ENABLE_WAYLAND,ELECTRON_OZONE_PLATFORM_HINT,LIBGL_ALWAYS_SOFTWARE,PULSE_SERVER,DISABLE_AUTOUPDATER,OPENCODE_DISABLE_AUTOUPDATE," +
-            "VK_DRIVER_FILES,MESA_LOADER_DRIVER_OVERRIDE,MESA_VK_WSI_DEBUG"
+            "VK_DRIVER_FILES,MESA_LOADER_DRIVER_OVERRIDE,MESA_VK_WSI_DEBUG,ADW_DEBUG_COLOR_SCHEME,QT_QPA_PLATFORMTHEME"
 
         fun shellQuote(s: String): String = "'" + s.replace("'", "'\\''") + "'"
     }

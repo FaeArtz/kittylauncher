@@ -23,14 +23,20 @@ class KittyApp : Application() {
                 handy.applyLinks()
                 // Nach einem App-Update kann ein neuer Treiber beiliegen
                 if (prefs.gpu) installGpu(it.rootfs)
+                dressLinux()
             },
             gpu = { prefs.gpu },
+            look = { prefs.linuxLook },
         )
     }
     /** Nicht jede Fassung bringt den Treiber mit (F-Droid). */
     val gpuVersion: String? by lazy { runCatching { assets.open("gpu/version").bufferedReader().use { it.readText() } }.getOrNull() }
     fun installGpu(rootfs: File) {
         art.faeartz.kittylauncher.linux.Gpu.install(rootfs, gpuVersion ?: return) { assets.open("gpu/$it") }
+    }
+    /** Farben der Linux-Fenster an Theme und Einstellung anpassen; offene Programme übernehmen sie beim nächsten Start. */
+    @Synchronized fun dressLinux() {
+        if (proot.installed) runCatching { prefs.linuxLook.apply(proot.rootfs, proot.home, art.faeartz.kittylauncher.ui.Palette.theme) }
     }
     val bootstrap by lazy { Bootstrap(proot, cacheDir) }
     /** Die Paketauswahl (assets/packages.json, scripts/package-sizes.py). */
