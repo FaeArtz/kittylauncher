@@ -77,7 +77,7 @@ fun PetTile(app: KittyApp, p: Placement, visible: Boolean, onHold: () -> Unit) {
                 val r = host.step((now - last) / 1e9f)
                 last = now
                 if (r and 4 != 0) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                kotlinx.coroutines.withTimeoutOrNull(art.faeartz.kittylauncher.owl.untilTick((r ushr 8).toLong())) { wake.receive() }
+                kotlinx.coroutines.withTimeoutOrNull(art.faeartz.kittylauncher.owl.untilTick(art.faeartz.kittylauncher.owl.Calm.pause((r ushr 8).toLong()))) { wake.receive() }
             }
         } finally {
             host.command("bye")

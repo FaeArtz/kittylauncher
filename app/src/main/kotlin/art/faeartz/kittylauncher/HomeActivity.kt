@@ -160,8 +160,14 @@ class HomeActivity : KittyActivity() {
         super.onStop()
     }
 
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        art.faeartz.kittylauncher.owl.Calm.touch()
+    }
+
     override fun onStart() {
         super.onStart()
+        art.faeartz.kittylauncher.owl.Calm.touch()
         app.androidWidgets.listen(true)
     }
 

@@ -100,6 +100,14 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
     }
 }
 
+internal object Calm {
+    private const val AFTER_MS = 20_000L
+    @Volatile private var touched = 0L
+    fun touch(now: Long = android.os.SystemClock.uptimeMillis()) { touched = now }
+    /** Fasst die Startseite eine Weile niemand an, reicht die halbe Zahl an Bildern. */
+    fun pause(ms: Long, now: Long = android.os.SystemClock.uptimeMillis()): Long = if (now - touched > AFTER_MS) ms * 2 else ms
+}
+
 /**
  * Wartezeit bis zum nächsten Bild auf einem gemeinsamen Raster: was sich gleichzeitig bewegt (Regen und Tier), fällt so in
  * dasselbe Bild, statt das Handy zweimal zu wecken.
@@ -140,7 +148,7 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
     LaunchedEffect(visible, animated, host) {
         if (!visible || !animated) return@LaunchedEffect
         while (isActive) {
-            delay(untilTick(1000L / host.fps))
+            delay(untilTick(Calm.pause(1000L / host.fps)))
             if (host.framed) host.frame()
             frame.longValue++
         }
