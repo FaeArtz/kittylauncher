@@ -49,7 +49,7 @@ class ScreenCommands(private val app: KittyApp) {
 
     private fun apps(): Reply {
         val rules = prefs.rules
-        val all = app.apps.lastItems.ifEmpty { app.apps.items() }.filterIsInstance<art.faeartz.kittylauncher.apps.LaunchItem.AndroidApp>()
+        val all = app.apps.lastItems.ifEmpty { app.apps.items() }.filterIsInstance<art.faeartz.kittylauncher.apps.LaunchItem.AndroidApp>().filter { it.user == 0L }
             .distinctBy { it.packageName }.filter { rules.allowed(it.packageName) }
         return Reply.Ok(Json.enc(all.map { mapOf("name" to it.label, "package" to it.packageName) }),
             note = if (all.isEmpty()) "no app is allowed yet: kittylauncher → settings → purr → screen" else "")
@@ -80,7 +80,7 @@ class ScreenCommands(private val app: KittyApp) {
 
     private suspend fun open(s: ScreenService, args: List<String>): Reply {
         val want = args.joinToString(" ").trim().ifEmpty { return Reply.Usage("usage: purr screen open <app or package>") }
-        val all = app.apps.lastItems.ifEmpty { app.apps.items() }.filterIsInstance<art.faeartz.kittylauncher.apps.LaunchItem.AndroidApp>()
+        val all = app.apps.lastItems.ifEmpty { app.apps.items() }.filterIsInstance<art.faeartz.kittylauncher.apps.LaunchItem.AndroidApp>().filter { it.user == 0L }
         val item = all.firstOrNull { it.packageName == want } ?: all.firstOrNull { it.label.equals(want, true) } ?: return Reply.None("no app called '$want'")
         if (!prefs.rules.allowed(item.packageName)) return notAllowed(item.label)
         val intent = app.packageManager.getLaunchIntentForPackage(item.packageName) ?: return Reply.None("${item.label} can't be opened")

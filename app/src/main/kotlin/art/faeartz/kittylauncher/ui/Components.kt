@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -17,6 +18,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,9 +30,20 @@ import kotlinx.coroutines.withContext
 
 val Mono = FontFamily.Monospace
 
-/** Icon einer App, im Hintergrund geladen; bis dahin (oder ohne Icon) der erste Buchstabe. */
+/** Icon einer App, mit Punkt, wenn sie eine Benachrichtigung hat und das eingeschaltet ist. */
 @Composable
 fun AppIcon(item: LaunchItem, repo: AppRepository, size: Dp = 44.dp) {
+    if (!art.faeartz.kittylauncher.apps.Dots.on(item)) { PlainAppIcon(item, repo, size); return }
+    Box(Modifier.semantics { contentDescription = "new notification" }) {
+        PlainAppIcon(item, repo, size)
+        // Rand in Hintergrundfarbe, damit er sich von jedem Icon abhebt
+        Box(Modifier.align(Alignment.TopEnd).offset(x = size / 14, y = -size / 14).size(size / 3.6f).background(Palette.background, CircleShape).padding(size / 26).background(Palette.pink, CircleShape))
+    }
+}
+
+/** Im Hintergrund geladen; bis dahin (oder ohne Icon) der erste Buchstabe. */
+@Composable
+private fun PlainAppIcon(item: LaunchItem, repo: AppRepository, size: Dp) {
     if (Style.monoIcons) { MonoAppIcon(item, repo, size); return }
     // Schon geladen: ohne Umweg über einen Hintergrund-Thread, das zählt beim Scrollen
     val set = Style.iconSet

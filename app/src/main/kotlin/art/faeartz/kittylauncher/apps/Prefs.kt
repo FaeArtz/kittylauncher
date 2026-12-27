@@ -93,6 +93,9 @@ class Prefs(context: Context) {
     /** Linux-Fenster auf dem Grafikchip rechnen (nur Adreno, siehe linux/Gpu.kt). */
     var gpu by mutableStateOf(sp.getBoolean("gpu", false)); private set
     fun chooseGpu(on: Boolean) { gpu = on; sp.edit().putBoolean("gpu", on).apply() }
+    /** Punkt am Icon bei neuen Benachrichtigungen ([Dots]). */
+    var dots by mutableStateOf(sp.getBoolean("dots", false)); private set
+    fun chooseDots(on: Boolean) { dots = on; sp.edit().putBoolean("dots", on).apply() }
     /** Aussehen der Linux-Fenster. */
     var linuxLook by mutableStateOf(art.faeartz.kittylauncher.linux.GuestLook.byId(sp.getString("linuxLook", null))); private set
     fun chooseLinuxLook(l: art.faeartz.kittylauncher.linux.GuestLook) { linuxLook = l; sp.edit().putString("linuxLook", l.id).apply() }

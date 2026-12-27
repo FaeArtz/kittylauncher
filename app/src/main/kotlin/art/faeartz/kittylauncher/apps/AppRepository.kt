@@ -3,6 +3,7 @@ package art.faeartz.kittylauncher.apps
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.LauncherApps
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
@@ -11,6 +12,9 @@ import android.graphics.Paint
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.os.Build
+import android.os.Process
+import android.os.UserHandle
+import android.os.UserManager
 import android.util.Log
 import android.util.LruCache
 import androidx.compose.ui.graphics.ImageBitmap
@@ -82,6 +86,40 @@ class AppRepository(private val context: Context) {
                 it.loadLabel(pm).toString(), it.activityInfo.packageName, it.activityInfo.name,
                 AndroidGroups.of(it.activityInfo.packageName, it.activityInfo.applicationInfo.category, roles[it.activityInfo.packageName]),
             )
+        } + profileApps()
+    }
+
+    private val launcher get() = context.getSystemService(LauncherApps::class.java)
+    private val users get() = context.getSystemService(UserManager::class.java)
+
+    /** Nummer eines Profils, 0 für das eigene. */
+    fun userId(u: UserHandle): Long = if (u == Process.myUserHandle()) 0 else users.getSerialNumberForUser(u)
+    private fun handle(item: LaunchItem.AndroidApp): UserHandle = if (item.user == 0L) Process.myUserHandle() else users.getUserForSerialNumber(item.user) ?: Process.myUserHandle()
+
+    /** Apps aus dem Arbeitsprofil und anderen Profilen, die Android dem Launcher zeigt. */
+    private fun profileApps(): List<LaunchItem.AndroidApp> = runCatching {
+        launcher.profiles.filter { it != Process.myUserHandle() }.flatMap { u ->
+            val type = if (Build.VERSION.SDK_INT >= 35) runCatching { launcher.getLauncherUserInfo(u)?.userType }.getOrNull() else UserManager.USER_TYPE_PROFILE_MANAGED
+            val name = if (type == UserManager.USER_TYPE_PROFILE_MANAGED) "work" else "second"
+            launcher.getActivityList(null, u).map {
+                val pkg = it.componentName.packageName
+                LaunchItem.AndroidApp(it.label.toString(), pkg, it.componentName.className, AndroidGroups.of(pkg, it.applicationInfo.category, null), userId(u), name)
+            }
+        }
+    }.getOrDefault(emptyList())
+
+    private fun activity(item: LaunchItem.AndroidApp) = launcher.resolveActivity(Intent().setComponent(ComponentName(item.packageName, item.activity)), handle(item))
+
+    fun showInfo(from: Context, item: LaunchItem.AndroidApp) {
+        if (item.user != 0L) runCatching { launcher.startAppDetailsActivity(ComponentName(item.packageName, item.activity), handle(item), null, null) }
+        else from.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }
+
+    /** Android fragt selbst noch einmal nach. */
+    fun uninstall(from: Context, item: LaunchItem.AndroidApp) {
+        runCatching {
+            from.startActivity(Intent(Intent.ACTION_DELETE, android.net.Uri.parse("package:${item.packageName}"))
+                .putExtra(Intent.EXTRA_USER, handle(item)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         }
     }
 
@@ -95,7 +133,7 @@ class AppRepository(private val context: Context) {
 
     /** Mitgelieferte Apps lassen sich nicht deinstallieren. */
     fun removable(item: LaunchItem.AndroidApp): Boolean = runCatching {
-        pm.getApplicationInfo(item.packageName, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+        (if (item.user == 0L) pm.getApplicationInfo(item.packageName, 0) else activity(item)!!.applicationInfo).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
     }.getOrDefault(false)
 
     /** .desktop aus dem System und aus ~/.local; die Nutzerdatei gewinnt bei gleicher ID. */
@@ -154,7 +192,7 @@ class AppRepository(private val context: Context) {
     /** Das Icon, das die App selbst mitbringt. */
     private fun plainIcon(item: LaunchItem): Bitmap? = runCatching {
         when (item) {
-            is LaunchItem.AndroidApp -> pm.getActivityIcon(ComponentName(item.packageName, item.activity)).toBitmap(iconPx, iconPx)
+            is LaunchItem.AndroidApp -> if (item.user != 0L) activity(item)!!.getBadgedIcon(0).toBitmap(iconPx, iconPx) else pm.getActivityIcon(ComponentName(item.packageName, item.activity)).toBitmap(iconPx, iconPx)
             is LaunchItem.LinuxApp -> item.entry.icon?.let { LinuxIcons.find(app.proot.rootfs, it) }?.let(::decode)
             LaunchItem.Terminal, LaunchItem.Files, LaunchItem.Settings -> pm.getApplicationIcon(context.packageName).toBitmap(iconPx, iconPx)
             LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationIcon(art.faeartz.kittylauncher.termux.Termux.PACKAGE).toBitmap(iconPx, iconPx)
@@ -180,7 +218,7 @@ class AppRepository(private val context: Context) {
      */
     private fun ownIcon(item: LaunchItem): Drawable? {
         val (info, id) = when (item) {
-            is LaunchItem.AndroidApp -> pm.getActivityInfo(ComponentName(item.packageName, item.activity), 0).let { it.applicationInfo to it.iconResource }
+            is LaunchItem.AndroidApp -> if (item.user != 0L) return activity(item)?.getIcon(0) else pm.getActivityInfo(ComponentName(item.packageName, item.activity), 0).let { it.applicationInfo to it.iconResource }
             is LaunchItem.LinuxApp -> return null
             LaunchItem.Terminal, LaunchItem.Files, LaunchItem.Settings -> context.applicationInfo.let { it to it.icon }
             LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> pm.getApplicationInfo(art.faeartz.kittylauncher.termux.Termux.PACKAGE, 0).let { it to it.icon }
@@ -260,7 +298,11 @@ class AppRepository(private val context: Context) {
 
     fun launch(from: Context, item: LaunchItem) {
         when (item) {
-            is LaunchItem.AndroidApp -> runCatching {
+            is LaunchItem.AndroidApp -> if (item.user != 0L) {
+                // Ist das Arbeitsprofil pausiert, fragt Android selbst, ob es wieder angehen soll
+                runCatching { launcher.startMainActivity(ComponentName(item.packageName, item.activity), handle(item), null, direct(from)) }
+                    .onFailure { toast("${item.label} does not start: ${it.message}") }
+            } else runCatching {
                 from.startActivity(
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
                         .setComponent(ComponentName(item.packageName, item.activity))

@@ -11,8 +11,11 @@ sealed interface LaunchItem {
     /** Zusätzliche Suchbegriffe. */
     val keywords: List<String> get() = emptyList()
 
-    data class AndroidApp(override val label: String, val packageName: String, val activity: String, override val group: Group) : LaunchItem {
-        override val key get() = "a:$packageName/$activity"
+    /** [user] ist 0 für die eigenen Apps, sonst die Nummer des Profils (Arbeit, zweites WhatsApp), das [profile] benennt. */
+    data class AndroidApp(override val label: String, val packageName: String, val activity: String, override val group: Group,
+        val user: Long = 0, val profile: String? = null) : LaunchItem {
+        override val key get() = "a:$packageName/$activity" + if (user == 0L) "" else "@$user"
+        override val keywords get() = listOfNotNull(profile)
     }
 
     data class LinuxApp(val entry: DesktopEntry) : LaunchItem {

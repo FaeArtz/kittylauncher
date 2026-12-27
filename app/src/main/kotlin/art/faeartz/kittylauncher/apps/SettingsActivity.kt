@@ -167,6 +167,16 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 Section("pinned apps")
                 Toggle("names", if (p.showIcons) "under the icons" else "always there while app icons are off", p.favoriteNames) { p.chooseFavoriteNames(it) }
                 Text("long press a pinned app to move it.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                Section("notifications")
+                // Nach dem Umweg über Androids Einstellungen neu nachsehen
+                var allowed by remember { mutableStateOf(art.faeartz.kittylauncher.owl.Media.allowed(this@SettingsActivity)) }
+                androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) { allowed = art.faeartz.kittylauncher.owl.Media.allowed(this@SettingsActivity) }
+                Toggle("dots", "a dot on the icon of apps with new notifications. kittylauncher only looks at which app it is, never at the text", p.dots) {
+                    p.chooseDots(it)
+                    art.faeartz.kittylauncher.owl.MediaAccess.refresh()
+                    if (it && !allowed) art.faeartz.kittylauncher.owl.Media.askAccess(this@SettingsActivity)
+                }
+                if (p.dots && !allowed) Link("allow notification access, the dots need it") { art.faeartz.kittylauncher.owl.Media.askAccess(this@SettingsActivity) }
                 Section("app list")
                 Chips("icons per row", Prefs.COLUMNS.map { it to "$it" }, p.columns) { p.chooseColumns(it) }
                 Section("gestures")

@@ -79,12 +79,13 @@ private fun exactName(a: LaunchItem.LinuxApp, q: String): Boolean {
  */
 fun duplicateHints(items: List<LaunchItem>): Map<LaunchItem, String> {
     val out = HashMap<LaunchItem, String>()
+    for (i in items) if (i is LaunchItem.AndroidApp && i.profile != null) out[i] = i.profile
     for ((_, same) in items.groupBy { it.label.trim().lowercase() }) {
         if (same.size < 2) continue
         for (kind in same.groupBy { it is LaunchItem.LinuxApp }.values) {
             if (kind.size < 2) continue
             for (item in kind) when (item) {
-                is LaunchItem.AndroidApp -> out[item] = item.packageName
+                is LaunchItem.AndroidApp -> if (item.profile == null && kind.count { it is LaunchItem.AndroidApp && it.profile == null } > 1) out[item] = item.packageName
                 is LaunchItem.LinuxApp -> out[item] = item.entry.id
                 else -> {}
             }

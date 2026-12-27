@@ -975,8 +975,8 @@ impl Pet {
         let still = self.pose.lie > 0.97;
         let pause = match self.act {
             Act::Sleep | Act::Cuddle if still && self.finger.is_none() => if calm { 500 } else { 200 },
-            Act::Idle | Act::Sit | Act::Watch | Act::Yawn | Act::Stretch if calm => 110,
-            _ => 55,
+            Act::Idle | Act::Sit | Act::Watch | Act::Yawn | Act::Stretch if calm => 100,
+            _ => 50,
         };
         (std::mem::take(&mut self.flags), if self.env.saver { (pause * 2).max(150) } else { pause })
     }

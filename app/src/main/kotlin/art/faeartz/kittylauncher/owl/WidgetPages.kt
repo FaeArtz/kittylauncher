@@ -97,6 +97,17 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
     }
 }
 
+/**
+ * Wartezeit bis zum nächsten Bild auf einem gemeinsamen Raster: was sich gleichzeitig bewegt (Regen und Tier), fällt so in
+ * dasselbe Bild, statt das Handy zweimal zu wecken.
+ */
+internal fun untilTick(pause: Long, now: Long = android.os.SystemClock.uptimeMillis()): Long {
+    val p = pause.coerceAtLeast(1)
+    val left = p - now % p
+    // Knapp vor dem Strich lohnt ein Bild nicht mehr, das nächste kommt sonst fast sofort
+    return if (left < p / 4) left + p else left
+}
+
 @Composable
 private fun Missing(p: Placement, onMenu: () -> Unit) {
     Box(
@@ -126,8 +137,7 @@ private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, 
     LaunchedEffect(visible, animated, host) {
         if (!visible || !animated) return@LaunchedEffect
         while (isActive) {
-            val pause = 1000L / host.fps
-            delay(pause)
+            delay(untilTick(1000L / host.fps))
             if (host.framed) host.frame()
             frame.longValue++
         }

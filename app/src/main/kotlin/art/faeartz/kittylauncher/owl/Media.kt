@@ -12,15 +12,42 @@ import android.os.Build
 import android.os.SystemClock
 import android.provider.Settings
 import android.service.notification.NotificationListenerService
+import android.service.notification.StatusBarNotification
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import art.faeartz.kittylauncher.apps.Dots
 import org.json.JSONObject
 
 /**
- * Android zeigt fremde Musik nur Apps mit Benachrichtigungszugriff. Dieser Dienst ist dafür der Ausweis und tut
- * sonst nichts: er liest keine Benachrichtigung.
+ * Android zeigt fremde Musik nur Apps mit Benachrichtigungszugriff. Dieser Dienst ist dafür der Ausweis. Sind die Punkte
+ * an den Icons eingeschaltet, sieht er nach, welche Apps eine Benachrichtigung haben ([Dots]), sonst tut er nichts.
  */
-class MediaAccess : NotificationListenerService()
+class MediaAccess : NotificationListenerService() {
+    private val app get() = application as art.faeartz.kittylauncher.KittyApp
+
+    override fun onListenerConnected() { connected = this; read() }
+    override fun onListenerDisconnected() { connected = null; Dots.clear() }
+    override fun onNotificationPosted(n: StatusBarNotification?) = soon()
+    override fun onNotificationRemoved(n: StatusBarNotification?) = soon()
+    override fun onNotificationRankingUpdate(r: RankingMap?) = soon()
+    override fun onDestroy() { connected = null; main.removeCallbacksAndMessages(null); super.onDestroy() }
+
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** Downloads melden sich mehrmals pro Sekunde, einmal nachsehen reicht. */
+    private fun soon() {
+        if (!app.prefs.dots || main.hasMessages(0)) return
+        main.sendMessageDelayed(android.os.Message.obtain(main, ::read).also { it.what = 0 }, 300)
+    }
+
+    private fun read() { if (app.prefs.dots) Dots.read(this, app.apps::userId) else Dots.clear() }
+
+    companion object {
+        @android.annotation.SuppressLint("StaticFieldLeak") private var connected: MediaAccess? = null
+        /** Nach dem Umschalten in den Einstellungen. */
+        fun refresh() { connected?.read() ?: Dots.clear() }
+    }
+}
 
 /** `android.media`: was auf dem Handy gerade läuft, samt Cover, und die Knöpfe dazu. */
 object Media {

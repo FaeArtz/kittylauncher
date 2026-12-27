@@ -419,13 +419,8 @@ class HomeActivity : KittyActivity() {
             when (action) {
                 "fav" -> prefs.toggleFavorite(item.key)
                 "hide" -> prefs.hideApp(item.key, item.key !in prefs.hiddenApps)
-                // Android fragt selbst noch einmal nach
-                "uninstall" -> if (item is LaunchItem.AndroidApp) runCatching {
-                    startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }
-                "info" -> if (item is LaunchItem.AndroidApp) startActivity(
-                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-                )
+                "uninstall" -> if (item is LaunchItem.AndroidApp) repo.uninstall(this, item)
+                "info" -> if (item is LaunchItem.AndroidApp) repo.showInfo(this, item)
             }
         } }
 

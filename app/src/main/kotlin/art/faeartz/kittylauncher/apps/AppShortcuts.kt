@@ -22,9 +22,10 @@ object AppShortcuts {
         val query = LauncherApps.ShortcutQuery().setActivity(ComponentName(item.packageName, item.activity))
             .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST or LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC)
         val density = context.resources.displayMetrics.densityDpi
+        val user = if (item.user == 0L) Process.myUserHandle() else context.getSystemService(android.os.UserManager::class.java).getUserForSerialNumber(item.user) ?: return emptyList()
         val px = (24 * context.resources.displayMetrics.density).toInt()
         // Feste zuerst, dann die wechselnden, jeweils in der Reihenfolge der App
-        apps.getShortcuts(query, Process.myUserHandle()).orEmpty().filter { it.isEnabled }
+        apps.getShortcuts(query, user).orEmpty().filter { it.isEnabled }
             .sortedWith(compareBy({ !it.isDeclaredInManifest }, { it.rank })).take(MAX).map { s ->
                 Entry(s, (s.shortLabel ?: s.longLabel ?: s.id).toString(),
                     runCatching { apps.getShortcutIconDrawable(s, density)?.toBitmap(px, px)?.asImageBitmap() }.getOrNull())

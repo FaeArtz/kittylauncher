@@ -185,7 +185,7 @@
         <service
             android:name=".owl.MediaAccess"
             android:exported="true"
-            android:label="kittylauncher music widget"
+            android:label="kittylauncher music widget and dots"
             android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
             <intent-filter>
                 <action android:name="android.service.notification.NotificationListenerService" />
