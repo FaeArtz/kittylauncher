@@ -86,7 +86,7 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     Canvas(modifier) {
         if (size.width < 1 || size.height < 1) return@Canvas
         // liest frame: ein Shader mit time zeichnet mit jedem Bild neu
-        ctx.frame.value
+        val tick = ctx.frame.value
         val problem = uniforms(shader, n.props.optJSONObject("uniforms"), ctx.images)
         if (problem != null) {
             if (problem.isNotEmpty()) ctx.problem("shader: $problem")
@@ -104,10 +104,15 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
             val done = u > 1 && c.isHardwareAccelerated && runCatching {
                 val w = kotlin.math.ceil(size.width / u).toInt()
                 val h = kotlin.math.ceil(size.height / u).toInt()
-                val s = small[0]?.takeIf { o -> o.width == w && o.height == h } ?: SmallShader(w, h).also { o -> small[0]?.close(); small[0] = o }
+                val s = small[0]?.takeIf { o -> o.width == w && o.height == h } ?: SmallShader.make(w, h).also { o -> small[0]?.close(); small[0] = o } ?: return@runCatching false
+                s.nudge.longValue
                 val there = s.show(c, w * u.toFloat(), h * u.toFloat())
-                draws(w.toFloat(), h.toFloat())
-                s.order(paint)
+                // Nur neu gezeigt, weil das alte Blatt weg muss: dafür nichts Neues rechnen
+                if (s.ordered != tick || !there) {
+                    s.ordered = tick
+                    draws(w.toFloat(), h.toFloat())
+                    s.order(paint)
+                }
                 there
             }.getOrDefault(false)
             if (!done) { draws(size.width, size.height); c.drawRect(0f, 0f, size.width, size.height, paint) }
