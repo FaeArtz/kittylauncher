@@ -107,6 +107,11 @@ class Widgets(private val app: KittyApp) {
         app.pets.end(p.instance)
         if (AndroidWidgets.of(p.widget)) app.androidWidgets.forget(p.instance)
         store.forget(p.instance)
+        if (lastWithClaude(p.widget, _placements.value.map { it.widget })) app.scope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            // Mit dem letzten Claude-Widget geht auch, was es in ~/.claude/settings.json eingetragen hat
+            val sources = Sources(app, app.proot)
+            if (app.proot.installed && sources.file(CLAUDE_LINK).first.out.isNotBlank()) runCatching { sources.cmd("kitty-claude off", 30.0) }
+        }
     }
 
     private fun take(p: Placement) {
@@ -139,5 +144,13 @@ class Widgets(private val app: KittyApp) {
     private fun update(v: List<Placement>) {
         _placements.value = v
         store.placements = v
+    }
+
+    companion object {
+        /** Widgets, die über assets/guest/kitty-claude erfahren, was Claude Code macht. */
+        val CLAUDE = setOf("asset:claude-potion.owl", "asset:claude-rings.owl", "asset:agent-room.owl")
+        private const val CLAUDE_LINK = "~/.local/state/kittylauncher/claude-link"
+
+        fun lastWithClaude(gone: String, left: List<String>): Boolean = gone in CLAUDE && left.none { it in CLAUDE }
     }
 }

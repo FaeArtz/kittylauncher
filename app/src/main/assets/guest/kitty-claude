@@ -1,0 +1,121 @@
+#!/bin/bash
+# Tells the claude widgets on the kittylauncher home screen how full your Claude limits are and what your agents do.
+#
+#   kitty-claude on      adds a status line command and hooks to ~/.claude/settings.json (a copy is kept next to it)
+#   kitty-claude off     takes them out again and puts your own status line back
+#   kitty-claude line    status line: notes the limits, then shows your own status line
+#   kitty-claude hook X  notes what a session does: work, wait, done or end
+#
+# Only percentages, reset times, folder names and states are written, to ~/.local/state/kittylauncher. Nothing leaves
+# the phone, and no text of yours is stored.
+dir="${XDG_STATE_HOME:-$HOME/.local/state}/kittylauncher"
+own="$dir/claude-own-line"
+
+# line and hook run all the time: only bash itself, starting programs is slow under proot
+put() { # file, text: only when it changed, and never half written
+  [[ -f $1 && $(<"$1") == "$2" ]] && return
+  printf '%s\n' "$2" > "$1.$$" && mv -f "$1.$$" "$1"
+}
+
+case "$1" in
+line)
+  IFS= read -r -d '' in
+  if [[ -d $dir ]]; then
+    out=
+    for w in five_hour seven_day; do
+      re="\"$w\"[[:space:]]*:[[:space:]]*(\{[^{}]*\})"
+      [[ $in =~ $re ]] && out+="${out:+,}\"$w\":${BASH_REMATCH[1]}"
+    done
+    [[ -n $out ]] && put "$dir/claude-limits.json" "{$out}"
+  fi
+  if [[ -s $own ]]; then printf '%s' "$in" | bash -c "$(<"$own")"; fi
+  ;;
+hook)
+  IFS= read -r -d '' in
+  [[ -d $dir ]] || exit 0
+  re='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]+)"'
+  [[ $in =~ $re ]] || exit 0
+  id=${BASH_REMATCH[1]}
+  re='"cwd"[[:space:]]*:[[:space:]]*"([^"\]*)"'
+  name=
+  [[ $in =~ $re ]] && name=${BASH_REMATCH[1]%/} && name=${name##*/}
+  s="$dir/claude-agents"
+  [[ -d $s ]] || mkdir -p "$s"
+  if [[ $2 == end ]]; then rm -f "$s/$id"
+  else
+    printf -v now '%(%s)T' -1
+    # who was there first keeps its place
+    since=$now
+    [[ -f $s/$id ]] && { read -r since _ < "$s/$id"; [[ $since =~ ^[0-9]+$ ]] || since=$now; }
+    put "$s/$id" "$since {\"name\":\"${name:-~}\",\"state\":\"$2\",\"at\":$now,\"since\":$since}"
+  fi
+  all=
+  for f in "$s"/*; do
+    [[ -f $f && ${f##*/} != *.* ]] || continue
+    read -r _ one < "$f" && [[ $one == {*} ]] && all+="${all:+,}$one"
+  done
+  put "$dir/claude-agents.json" "[$all]"
+  exit 0
+  ;;
+on|off)
+  command -v node >/dev/null || { echo "claude code is not installed"; exit 1; }
+  mkdir -p "$dir"
+  exec node - "$1" "$dir" "$own" <<'JS'
+const fs = require('fs'), path = require('path')
+const [what, dir, own] = process.argv.slice(2)
+const base = path.join(process.env.HOME, '.claude')
+const stop = m => { console.log(m); process.exit(1) }
+if (!fs.existsSync(base)) { if (what === 'on') stop('start claude code once first'); process.exit(0) }
+let file = path.join(base, 'settings.json')
+try { file = fs.realpathSync(file) } catch {}
+let old = '', s = {}
+if (fs.existsSync(file)) {
+  old = fs.readFileSync(file, 'utf8')
+  try { s = old.trim() ? JSON.parse(old) : {} } catch { stop('~/.claude/settings.json is not valid json, nothing changed') }
+  if (!s || typeof s !== 'object' || Array.isArray(s)) stop('~/.claude/settings.json is not an object, nothing changed')
+}
+const mine = c => typeof c === 'string' && c.startsWith('kitty-claude ')
+const EVENTS = [
+  ['SessionStart', null, 'done'], ['UserPromptSubmit', null, 'work'], ['PostToolUse', null, 'work'],
+  ['PermissionRequest', null, 'wait'], ['Notification', 'permission_prompt|elicitation_dialog|agent_needs_input', 'wait'],
+  ['Stop', null, 'done'], ['SessionEnd', null, 'end'],
+]
+// take ours out first, so that "on" twice does not add them twice
+for (const e of Object.keys(s.hooks || {})) {
+  if (!Array.isArray(s.hooks[e])) continue
+  const before = s.hooks[e].length
+  s.hooks[e] = s.hooks[e]
+    .map(g => g && Array.isArray(g.hooks) && g.hooks.some(h => h && mine(h.command)) ? { ...g, hooks: g.hooks.filter(h => !(h && mine(h.command))) } : g)
+    .filter((g, i, a) => !(g && Array.isArray(g.hooks) && g.hooks.length === 0))
+  if (before && !s.hooks[e].length) delete s.hooks[e]
+}
+if (s.hooks && !Object.keys(s.hooks).length) delete s.hooks
+if (what === 'on') {
+  if (!(s.statusLine && mine(s.statusLine.command))) {
+    fs.writeFileSync(own, (s.statusLine && s.statusLine.command) || '')
+    s.statusLine = { type: 'command', ...(s.statusLine || {}), command: 'kitty-claude line' }
+  }
+  s.hooks = s.hooks || {}
+  for (const [e, matcher, state] of EVENTS) (s.hooks[e] = s.hooks[e] || []).push({ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command: `kitty-claude hook ${state}`, timeout: 5 }] })
+} else if (s.statusLine && mine(s.statusLine.command)) {
+  let line = ''
+  try { line = fs.readFileSync(own, 'utf8') } catch {}
+  if (line) s.statusLine.command = line; else delete s.statusLine
+}
+const text = JSON.stringify(s, null, 2) + '\n'
+if (text !== old && !(what === 'off' && !old)) {
+  if (old && what === 'on') fs.writeFileSync(path.join(base, 'settings.json.before-kittylauncher'), old, { mode: 0o600 })
+  const mode = old ? fs.statSync(file).mode & 0o777 : 0o600
+  fs.writeFileSync(file + '.kitty', text, { mode }); fs.renameSync(file + '.kitty', file)
+}
+const flag = path.join(dir, 'claude-link')
+if (what === 'on') fs.writeFileSync(flag, 'on\n')
+else {
+  for (const f of ['claude-link', 'claude-own-line', 'claude-limits.json', 'claude-agents.json']) fs.rmSync(path.join(dir, f), { force: true })
+  fs.rmSync(path.join(dir, 'claude-agents'), { recursive: true, force: true })
+}
+console.log(what === 'on' ? 'connected' : 'disconnected')
+JS
+  ;;
+*) sed -n '2,10s/^# \{0,1\}//p' "$0"; exit 2 ;;
+esac

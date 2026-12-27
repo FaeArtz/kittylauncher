@@ -23,6 +23,7 @@ jobs:
           java-version: 21
           cache: gradle
       # The Rust and C parts need the NDK and take long, the unit tests run without them
+      - run: scripts/test-kitty-claude.sh
       - run: ./gradlew testDebugUnitTest lintDebug -x buildNative -x buildProot -x buildSpeech
       - uses: actions/upload-artifact@v4
         if: failure()

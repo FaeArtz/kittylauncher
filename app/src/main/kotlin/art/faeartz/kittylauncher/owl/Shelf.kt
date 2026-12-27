@@ -41,7 +41,8 @@ object Shelf {
     private val BUILT_IN = mapOf(
         "asset:notes.owl" to "daily", "asset:wetter.owl" to "daily", "asset:akku.owl" to "daily",
         "asset:calendar.owl" to "time", "asset:uhr.owl" to "time", "asset:song.owl" to "music & art",
-        "asset:system.owl" to "linux", "asset:updates.owl" to "linux", "asset:2048.owl" to "games",
+        "asset:system.owl" to "linux", "asset:updates.owl" to "linux",
+        "asset:claude-potion.owl" to "linux", "asset:claude-rings.owl" to "linux", "asset:agent-room.owl" to "linux", "asset:2048.owl" to "games",
     )
 
     fun of(local: List<CatalogEntry>, store: List<StoreEntry>, installedSha: (String) -> String?): List<ShelfItem> {

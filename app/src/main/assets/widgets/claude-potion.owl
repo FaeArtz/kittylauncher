@@ -1,0 +1,265 @@
+widget "claude potion" {
+  size: 4x2
+  padding: 0
+  meta { owl: 10; description: "Your Claude limits as mana. The potion empties while you work and refills at the reset"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
+  state said = ""
+  source link = file("~/.local/state/kittylauncher/claude-link") every 3s
+  source raw = file("~/.local/state/kittylauncher/claude-limits.json") every 5s
+  source now = clock every 30s
+
+  // kitty-claude in Arch notes what Claude Code tells its status line. A window whose reset has passed is fresh again
+  let all = raw == null || raw == "" ? null : parseJson(raw)
+  let five = all == null ? null : all.five_hour
+  let seven = all == null ? null : all.seven_day
+  let used = five == null || (five.resets_at ?? 0) < now ? 0 : clamp(round(five.used_percentage ?? 0), 0, 100)
+  let week = seven == null || (seven.resets_at ?? 0) < now ? 0 : clamp(round(seven.used_percentage ?? 0), 0, 100)
+  let soon = five == null ? 0 : max(0, (five.resets_at ?? 0) - now)
+  let later = seven == null ? 0 : max(0, (seven.resets_at ?? 0) - now)
+  let soonText = all == null ? "" : soon == 0 ? "full" : soon < 3600 ? "${ceil(soon / 60)} min" : "${floor(soon / 3600)}h ${pad(floor(soon % 3600 / 60), 2, "0")}"
+  let laterText = all == null ? "" : later == 0 ? "full" : later < 86400 ? "${ceil(later / 3600)} h" : "${round(later / 86400)} d"
+  if link == null || trim(link) != "on" {
+    Column {
+      fill: true
+      padding: 10
+      gap: 5
+      justify: center
+      Text { text: "connect claude code"; color: accent; style: small }
+      Text { text: said != "" ? said : "adds a status line and hooks to ~/.claude/settings.json in arch. your own ones stay, and removing the widget undoes it"; style: label; color: said != "" ? magenta : muted }
+      Button { text: "connect"; onTap: { said = "one moment"; said = run("kitty-claude on"); if said == "connected" { said = "" } refresh() } }
+    }
+  } else {
+  Box {
+    fill: true
+    Shader {
+      fill: true
+      uniforms: { ink: background, deep: blue, water: cyan, leaf: purple, rose: magenta, pale: bright_magenta, white: bright_foreground, gold: bright_yellow, left: [1 - used / 100, 1 - week / 100] }
+      code: """
+uniform float4 ink; uniform float4 deep; uniform float4 water; uniform float4 leaf; uniform float4 rose; uniform float4 pale; uniform float4 white; uniform float4 gold;
+uniform float2 left;
+float bayer(float2 a) { a = floor(a); float2 b = floor(a * 0.5); return fract(a.x * 0.5 + a.y * a.y * 0.75) + 0.25 * fract(b.x * 0.5 + b.y * b.y * 0.75); }
+float rnd(float n) { return fract(sin(n * 91.7) * 4375.85); }
+float oval(float2 q, float2 r) { return (length(q / r) - 1.0) * min(r.x, r.y); }
+float box(float2 q, float2 r) { float2 e = abs(q) - r; return max(e.x, e.y); }
+half4 main(float2 p) {
+  float u = max(1.0, floor(size.y / 112.0 + 0.5));
+  float2 c = floor(p / u) + 0.5;
+  float2 S = floor(size / u);
+  float t = time;
+  float d = bayer(c) - 0.47;
+  float T = S.y - 17.0;
+  float2 F = float2(floor(S.x * 0.215), T - 27.0);
+  float2 V = float2(floor(S.x * 0.40), T);
+  float2 K = float2(floor(S.x * 0.055) + 1.0, T);
+  bool low = left.x < 0.2;
+  float beat = 0.5 + 0.5 * sin(t * (low ? 4.5 : 1.3));
+  float3 mana = low ? mix(rose.rgb, pale.rgb, 0.2) : leaf.rgb;
+  float3 manaHi = low ? pale.rgb : rose.rgb;
+  float flick = 0.85 + 0.10 * sin(t * 9.0) + 0.07 * sin(t * 23.0);
+
+  float row = floor(c.y / 9.0);
+  float2 br = float2(mod(c.x + mod(row, 2.0) * 10.0, 20.0), mod(c.y, 9.0));
+  float base = 0.13 + 0.05 * rnd(floor((c.x + mod(row, 2.0) * 10.0) / 20.0) + row * 13.0);
+  float2 lk = c - (K + float2(0.0, -24.0));
+  float2 lf = c - F;
+  float warm = exp(-dot(lk, lk) / 1300.0) * flick;
+  float cold = exp(-dot(lf, lf) / 1700.0) * (0.25 + 0.75 * left.x) * (0.85 + 0.15 * beat);
+  float3 col = mix(ink.rgb, leaf.rgb, floor((base + cold * 0.16) * 26.0 + d + 0.5) / 26.0);
+  col = mix(col, gold.rgb, floor(warm * 0.24 * 16.0 + d + 0.5) / 16.0);
+  col = mix(col, manaHi, floor(cold * 0.20 * 16.0 + d + 0.5) / 16.0);
+  if (br.y < 1.0 || br.x < 1.0) { col = mix(col, ink.rgb, 0.42); }
+  else if (br.y < 2.0) { col = mix(col, white.rgb, 0.05); }
+
+  for (int k = 0; k < 4; k++) {
+    float f = float(k);
+    float2 b = c - float2(S.x * 0.30 + f * 11.0, 0.0);
+    float sway = 0.8 * sin(t * 0.7 + f * 1.3) * b.y / 20.0;
+    b.x -= sway;
+    float len = 17.0 + 7.0 * rnd(f + 3.0);
+    if (abs(b.x) < 0.6 && b.y < len - 9.0) { col = mix(ink.rgb, gold.rgb, 0.36); }
+    float wv = (b.y - (len - 10.0)) / 12.0;
+    if (wv > 0.0 && wv < 1.0) {
+      float ww = 4.2 * sin(3.1416 * pow(wv, 0.7)) * (0.72 + 0.28 * sin(b.y * 2.1 + abs(b.x) * 0.9));
+      if (abs(b.x) < ww) { float3 g = mod(f, 2.0) < 1.0 ? mix(water.rgb, deep.rgb, 0.45) : mix(rose.rgb, leaf.rgb, 0.45); col = mix(ink.rgb, g, b.x + d * 2.0 > 0.6 ? 0.50 : 0.74); }
+    }
+  }
+
+  if (c.y > T) {
+    float v = c.y - T;
+    float grain = sin(c.x * 0.16 + 2.4 * sin(v * 0.55) + sin(c.x * 0.043) * 3.0);
+    col = mix(ink.rgb, mix(rose.rgb, gold.rgb, 0.28), 0.40 - v * 0.010 + (grain > 0.82 ? -0.08 : 0.0) + d * 0.02);
+    if (v < 1.2) { col = mix(ink.rgb, mix(rose.rgb, gold.rgb, 0.35), 0.72); }
+    float2 rf = float2(c.x - F.x, v - 5.0);
+    col = mix(col, manaHi, floor(exp(-rf.x * rf.x / 330.0 - rf.y * rf.y / 40.0) * left.x * 0.55 * 8.0 + d + 0.5) / 8.0);
+    float2 rk = float2(c.x - K.x, v - 3.0);
+    col = mix(col, gold.rgb, floor(exp(-rk.x * rk.x / 200.0 - rk.y * rk.y / 30.0) * flick * 0.35 * 8.0 + d + 0.5) / 8.0);
+  }
+
+  float2 cd = c - K;
+  if (box(cd - float2(0.0, -1.5), float2(6.5, 1.6)) < 0.0) { col = cd.y < -2.0 ? mix(gold.rgb, ink.rgb, 0.20) : mix(gold.rgb, ink.rgb, 0.52); }
+  if (box(cd - float2(0.0, -9.5), float2(3.6, 7.0)) < 0.0) { col = cd.x > 1.0 + d ? mix(white.rgb, leaf.rgb, 0.42) : mix(white.rgb, gold.rgb, 0.35); if (cd.y < -14.5) { col = mix(gold.rgb, white.rgb, 0.4); } }
+  if (box(cd - float2(-3.5, -11.0), float2(1.2, 3.4 )) < 0.0) { col = white.rgb; }
+  if (abs(cd.x) < 0.6 && cd.y < -16.0 && cd.y > -19.0) { col = ink.rgb; }
+  float2 fl = cd - float2(0.7 * sin(t * 7.0) * step(cd.y, -22.0), -22.0);
+  float fw = fl.y > 0.0 ? 2.7 * sqrt(max(0.0, 1.0 - fl.y * fl.y / 12.0)) : 2.7 * max(0.0, 1.0 + fl.y / (6.0 + 1.4 * sin(t * 11.0)));
+  if (abs(fl.x) < fw) { col = abs(fl.x) < fw - 1.3 && fl.y > -2.5 ? white.rgb : fl.y > 1.5 ? pale.rgb : gold.rgb; }
+
+  float2 q = c - F;
+  float R = 23.0;
+  float r = length(q);
+  float neckW = 5.4;
+  bool neck = abs(q.x) < neckW && q.y < -18.0 && q.y > -35.0;
+  bool lip = abs(q.x) < 7.6 && q.y <= -33.0 && q.y > -36.5;
+  bool inside = r < R || neck;
+  if (r < R + 1.2 || (abs(q.x) < neckW + 1.2 && q.y < -18.0 && q.y > -35.0) || box(q - float2(0.0, -34.8), float2(8.6, 2.8)) < 0.0) { col = mix(ink.rgb, leaf.rgb, 0.14); }
+  if (inside) {
+    float3 g = mix(mix(ink.rgb, leaf.rgb, 0.24), mix(deep.rgb, water.rgb, 0.35), clamp((r / R - 0.60) * 1.0 + d * 0.12, 0.0, 0.55));
+    float y0 = 20.5 - 41.0 * clamp(left.x, 0.0, 1.0);
+    float s = y0 + 1.1 * sin(q.x * 0.28 + t * 2.1) + 0.7 * sin(q.x * 0.47 - t * 1.6);
+    if (r < R - 2.0 && q.y > s && left.x > 0.005) {
+      float2 e = q * 0.115;
+      float a = 0.7 * sin(r * 0.10 - t * 0.5) + t * 0.16;
+      e = float2(e.x * cos(a) - e.y * sin(a), e.x * sin(a) + e.y * cos(a));
+      float swirl = sin(e.x * 2.2 + 1.8 * sin(e.y * 1.6 + t * 0.55)) + 0.8 * sin(e.y * 2.6 - t * 0.4 + sin(e.x * 2.0));
+      float lit = 0.44 + swirl * 0.18 - (q.x + q.y) / R * 0.20 + 0.10 * beat + d * 0.26;
+      g = lit < 0.24 ? mix(mana, deep.rgb, 0.62) : lit < 0.46 ? mana : lit < 0.70 ? mix(mana, manaHi, 0.60) : lit < 0.90 ? manaHi : pale.rgb;
+      if (q.y < s + 1.6) { g = mix(manaHi, white.rgb, 0.50); }
+      else if (q.y < s + 3.2) { g = mix(g, white.rgb, 0.16); }
+      for (int k = 0; k < 9; k++) {
+        float f = float(k);
+        float h = fract(t * (0.09 + 0.07 * rnd(f + 4.0)) + rnd(f + 1.0));
+        float2 b = float2((rnd(f + 7.0) - 0.5) * 30.0 + 1.6 * sin(h * 15.0 + f), mix(21.0, s, h));
+        float br2 = 0.8 + 1.7 * rnd(f + 12.0);
+        float bl = length(q - floor(b) - 0.5);
+        if (bl < br2) { g = mix(g, white.rgb, br2 < 1.5 || bl > br2 - 1.0 ? 0.62 : 0.15); }
+      }
+      for (int k = 0; k < 7; k++) {
+        float f = float(k);
+        float2 b = floor(float2(rnd(f + 31.0) - 0.5, rnd(f + 47.0) - 0.5) * 34.0) + 0.5;
+        float tw = sin(t * 1.7 + f * 2.3);
+        float2 m = abs(q - b);
+        if (tw > 0.2 && (m.x + m.y < 0.6 || (tw > 0.75 && min(m.x, m.y) < 0.5 && max(m.x, m.y) < 1.7))) { g = white.rgb; }
+      }
+    }
+    if (r > R - 1.5 && !neck) { g = mix(g, white.rgb, q.x + q.y < 0.0 ? 0.38 : 0.16); }
+    if (neck && r > R - 1.0 && abs(q.x) > neckW - 1.3) { g = mix(g, white.rgb, q.x < 0.0 ? 0.42 : 0.18); }
+    float ang = atan(q.y, q.x);
+    if (abs(r - 18.5) < 1.2 && ang > -2.95 && ang < -2.15) { g = mix(g, float3(1.0), 0.72); }
+    if (length(q - float2(-8.0, -17.0)) < 1.3) { g = mix(g, float3(1.0), 0.72); }
+    if (abs(r - 19.0) < 0.7 && ang > 0.25 && ang < 1.0) { g = mix(g, float3(1.0), 0.28); }
+    col = g;
+  }
+  if (lip) { col = mix(mix(deep.rgb, white.rgb, 0.45), ink.rgb, q.y > -34.2 ? 0.35 : 0.0); if (q.x < -4.0 && q.x > -6.4) { col = white.rgb; } }
+  float2 ck = q - float2(0.0, -39.5);
+  if (box(ck, float2(5.4, 3.6)) < 0.0) { col = ink.rgb; }
+  if (box(ck, float2(4.4, 3.0)) < 0.0) { col = mix(ink.rgb, gold.rgb, ck.x + d * 2.0 < 0.8 ? 0.62 : 0.44); if (rnd(floor(c.x) * 3.1 + floor(ck.y) * 5.3) > 0.82) { col = mix(ink.rgb, gold.rgb, 0.32); } }
+  if (abs(q.x) < neckW + 1.0 && abs(q.y + 21.5 + 0.02 * q.x * q.x) < 1.1) { col = rose.rgb; }
+  float2 tg = q - float2(9.0, -14.5);
+  if (abs(tg.x + tg.y * 0.3) < 4.4 && abs(tg.y - tg.x * 0.3) < 5.4) { col = ink.rgb; }
+  if (abs(tg.x + tg.y * 0.3) < 3.4 && abs(tg.y - tg.x * 0.3) < 4.4) { col = mix(white.rgb, gold.rgb, 0.45); float2 st = abs(tg - float2(0.0, 0.5)); if (st.x + st.y < 2.6 && min(st.x, st.y) < 0.9) { col = rose.rgb; } }
+
+  float2 v = c - V;
+  bool tube = abs(v.x) < 5.6 && v.y < -4.0 && v.y > -31.0;
+  bool foot = length(v - float2(0.0, -6.0)) < 5.6 && v.y >= -6.0;
+  if ((abs(v.x) < 6.6 && v.y < -4.0 && v.y > -34.5) || (length(v - float2(0.0, -6.0)) < 6.6 && v.y > -7.0)) { col = mix(ink.rgb, leaf.rgb, 0.14); }
+  if (tube || foot) {
+    float s = -1.8 - 27.5 * clamp(left.y, 0.0, 1.0) + 0.6 * sin(v.x * 0.7 + t * 1.7);
+    float3 g = mix(ink.rgb, deep.rgb, 0.40);
+    if (v.y > s && abs(v.x) < 4.4) {
+      float lit = 0.5 - v.x * 0.07 + 0.22 * sin(v.y * 0.34 + sin(v.x * 0.8 + t * 0.8) * 1.4 + t * 0.7) + d * 0.3;
+      g = lit < 0.36 ? mix(water.rgb, deep.rgb, 0.70) : lit < 0.66 ? mix(water.rgb, deep.rgb, 0.32) : water.rgb;
+      if (v.y < s + 1.3) { g = mix(water.rgb, white.rgb, 0.55); }
+      float h = fract(t * 0.2);
+      if (length(v - float2(1.0 + sin(h * 11.0), mix(-3.0, s, h))) < 1.1) { g = white.rgb; }
+    }
+    if (abs(v.x) > 4.4) { g = mix(g, white.rgb, v.x < 0.0 ? 0.36 : 0.18); }
+    if (abs(v.x + 2.5) < 0.8 && v.y > -27.0 && v.y < -12.0) { g = mix(g, float3(1.0), 0.55); }
+    col = g;
+  }
+  if (box(v - float2(0.0, -32.0), float2(7.0, 1.4)) < 0.0) { col = mix(deep.rgb, white.rgb, v.x < -3.0 ? 0.8 : 0.42); }
+  if (box(v - float2(0.0, -35.8), float2(3.8, 2.6)) < 0.0) { col = mix(ink.rgb, gold.rgb, v.x < 0.8 ? 0.58 : 0.42); }
+
+  float2 b0 = c - float2(S.x * 0.50, T);
+  for (int k = 0; k < 3; k++) {
+    float f = float(k);
+    float2 b = b0 - float2(f == 1.0 ? 2.0 : f == 2.0 ? -1.0 : 0.0, -3.5 - f * 7.0);
+    float hw = 15.0 - f * 1.5;
+    if (box(b, float2(hw + 1.0, 4.4)) < 0.0) { col = ink.rgb; }
+    if (box(b, float2(hw, 3.4)) < 0.0) {
+      float3 g = f < 1.0 ? leaf.rgb : f < 2.0 ? rose.rgb : water.rgb;
+      col = mix(ink.rgb, g, b.y < -2.2 ? 0.66 : 0.46);
+      if (b.x > -hw + 4.0 && abs(b.y) < 2.2 && b.x < hw) { col = mix(ink.rgb, white.rgb, mod(b.y + 8.0, 2.0) < 1.0 ? 0.62 : 0.48); }
+      if (abs(b.x + hw - 2.0) < 0.6) { col = gold.rgb; }
+    }
+  }
+  float2 h = c - float2(floor(S.x * 0.50) + 1.5, floor(T) - 33.5);
+  float mx = abs(h.x);
+  float dome = oval(h, float2(12.5, 10.5));
+  float jaw = max(box(h - float2(0.0, 9.0), float2(7.2, 3.6)), mx + h.y * 0.35 - 11.0);
+  float skull = min(dome, jaw);
+  if (skull < 1.1) { col = ink.rgb; }
+  if (skull < 0.0) {
+    float lit = -h.y / 10.0 * 0.45 - h.x / 13.0 * 0.55 + d * 0.5;
+    float3 bone = mix(white.rgb, gold.rgb, 0.35);
+    col = lit > 0.10 ? bone : lit > -0.42 ? mix(bone, leaf.rgb, 0.34) : mix(bone, mix(deep.rgb, leaf.rgb, 0.4), 0.66);
+    if (oval(float2(mx - 9.6, h.y - 5.6), float2(2.6, 2.2)) < 0.0 && jaw > 0.0) { col = mix(bone, deep.rgb, 0.68); }
+    float2 e = float2(mx - 5.0, h.y - 1.6);
+    float hole = oval(e, float2(3.6, 3.8 - 0.35 * e.x));
+    if (hole < 0.0) {
+      col = mix(ink.rgb, deep.rgb, 0.16);
+      float2 g = float2(mx - 5.0, h.y - 2.0);
+      float core = length(g);
+      if (low) { col = core < 1.3 + 0.5 * beat ? pale.rgb : mix(col, rose.rgb, 0.35 + 0.45 * beat); }
+      else if (core < 0.8) { col = mix(ink.rgb, leaf.rgb, 0.45 + 0.35 * beat); }
+    }
+    if (h.y > 5.0 && h.y < 7.8 && mx < (h.y - 4.4) * 0.75) { col = mix(ink.rgb, deep.rgb, 0.16); }
+    if (h.y > 9.4 && h.y < 12.6 && mx < 6.6 && mod(h.x + 60.0, 3.0) < 1.0) { col = mix(ink.rgb, deep.rgb, 0.30); }
+    if (abs(h.y - 9.2) < 0.6 && mx < 6.2) { col = mix(bone, deep.rgb, 0.55); }
+    float crack = h.x - 6.0 - 1.4 * sin(h.y * 1.7);
+    if (abs(crack) < 0.55 && h.y < -3.2) { col = mix(bone, ink.rgb, 0.55); }
+  }
+  float2 vi = c - float2(floor(S.x * 0.50) + 12.0, floor(T) - 21.0);
+  float vx = vi.x - 1.6 * sin(vi.y * 0.42 + 0.3 * sin(t * 0.8));
+  if (vi.y > -1.0 && vi.y < 17.0 && abs(vx) < 0.6) { col = mix(ink.rgb, mix(water.rgb, deep.rgb, 0.45), 0.8); }
+  float lfy = mod(vi.y, 5.0) - 2.5;
+  if (vi.y > 0.0 && vi.y < 19.0 && oval(float2(vx - (mod(floor(vi.y / 5.0), 2.0) < 1.0 ? 2.2 : -2.2), lfy), float2(2.2, 1.6)) < 0.0) { col = lfy + vx * 0.3 < 0.0 ? mix(water.rgb, deep.rgb, 0.35) : mix(water.rgb, deep.rgb, 0.68); }
+
+  float2 w = c - float2(floor(S.x * 0.325), T + 3.5);
+  float hx = max(abs(w.x) * 0.866 + abs(w.y) * 0.5, abs(w.y)) - 6.4;
+  if (hx < 1.0) { col = ink.rgb; }
+  if (hx < 0.0) {
+    float2 e = w - float2(0.0, 0.4);
+    float tri = max(abs(e.x) * 0.866 + e.y * 0.5, -e.y) ;
+    tri = max(abs(e.x) * 0.866 - e.y * 0.5 - 0.0, e.y) - 2.9;
+    col = tri < 0.0 ? mix(rose.rgb, white.rgb, 0.18) : w.y < -1.0 && w.x < 0.0 ? mix(rose.rgb, leaf.rgb, 0.10) : w.x > 0.0 && w.y < 1.0 ? mix(rose.rgb, leaf.rgb, 0.50) : mix(rose.rgb, deep.rgb, 0.62);
+    if (abs(tri) < 0.45) { col = mix(pale.rgb, white.rgb, 0.3); }
+  }
+
+  for (int k = 0; k < 8; k++) {
+    float f = float(k);
+    float a = fract(t * (0.05 + 0.04 * rnd(f + 2.0)) + rnd(f + 5.0));
+    float2 s = floor(F + float2((rnd(f) - 0.5) * 66.0 + 4.0 * sin(a * 6.0 + f), 16.0 - a * 74.0)) + 0.5;
+    float2 m = abs(c - s);
+    if (m.x + m.y < (sin(a * 24.0 + f) > 0.4 ? 1.2 : 0.6)) { col = mix(col, mod(f, 2.0) < 1.0 ? pale.rgb : gold.rgb, (1.0 - a) * min(1.0, a * 6.0) * (0.35 + 0.65 * left.x)); }
+  }
+  return half4(half3(col), 1.0);
+}
+"""
+    }
+    Canvas {
+      fill: true
+      let l = width * 0.665
+      let w = width * 0.30
+      let u = w / 40
+      let full = 100 - used
+      rect(l - u * 3, height * 0.10, w + u * 6, height * 0.80, radius: 10, fill: alpha(background, 0.6))
+      text(all == null ? "…" : "${full}%", l + w / 2, height * 0.27, size: height * 0.21, align: center, color: full <= 20 ? magenta : foreground, bold: true)
+      text("5 hours", l, height * 0.45, size: height * 0.066, color: muted)
+      text(soonText, l + w, height * 0.45, size: height * 0.066, align: end, color: foreground)
+      for i in range(20) { rect(l + i * u * 2, height * 0.515, u * 1.5, height * 0.055, fill: i < full / 5 ? mix(purple, magenta, i / 19) : alpha(foreground, 0.12)) }
+      text("week", l, height * 0.68, size: height * 0.066, color: muted)
+      text(laterText, l + w, height * 0.68, size: height * 0.066, align: end, color: foreground)
+      for i in range(20) { rect(l + i * u * 2, height * 0.745, u * 1.5, height * 0.055, fill: i < (100 - week) / 5 ? mix(blue, cyan, i / 19) : alpha(foreground, 0.12)) }
+    }
+  }
+  }
+}

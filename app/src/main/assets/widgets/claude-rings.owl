@@ -1,0 +1,93 @@
+widget "claude rings" {
+  size: 2x2
+  padding: 0
+  meta { owl: 10; description: "Your Claude limits as two pixel rings"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
+  state said = ""
+  source link = file("~/.local/state/kittylauncher/claude-link") every 3s
+  source raw = file("~/.local/state/kittylauncher/claude-limits.json") every 5s
+  source now = clock every 30s
+
+  // kitty-claude in Arch notes what Claude Code tells its status line. A window whose reset has passed is fresh again
+  let all = raw == null || raw == "" ? null : parseJson(raw)
+  let five = all == null ? null : all.five_hour
+  let seven = all == null ? null : all.seven_day
+  let used = five == null || (five.resets_at ?? 0) < now ? 0 : clamp(round(five.used_percentage ?? 0), 0, 100)
+  let week = seven == null || (seven.resets_at ?? 0) < now ? 0 : clamp(round(seven.used_percentage ?? 0), 0, 100)
+  let soon = five == null ? 0 : max(0, (five.resets_at ?? 0) - now)
+  let later = seven == null ? 0 : max(0, (seven.resets_at ?? 0) - now)
+  let soonText = all == null ? "" : soon == 0 ? "full" : soon < 3600 ? "${ceil(soon / 60)} min" : "${floor(soon / 3600)}h ${pad(floor(soon % 3600 / 60), 2, "0")}"
+  let laterText = all == null ? "" : later == 0 ? "full" : later < 86400 ? "${ceil(later / 3600)} h" : "${round(later / 86400)} d"
+  if link == null || trim(link) != "on" {
+    Column {
+      fill: true
+      padding: 8
+      gap: 4
+      justify: center
+      Text { text: "connect claude code"; color: accent; style: small }
+      Text { text: said != "" ? said : "changes ~/.claude/settings.json in arch"; style: label; color: said != "" ? magenta : muted }
+      Button { text: "connect"; onTap: { said = "one moment"; said = run("kitty-claude on"); if said == "connected" { said = "" } refresh() } }
+    }
+  } else {
+  Box {
+    fill: true
+    Shader {
+      fill: true
+      uniforms: { ink: background, deep: blue, fur: purple, rose: magenta, pale: bright_magenta, water: cyan, white: bright_foreground, part: [used / 100, week / 100] }
+      code: """
+uniform float4 ink; uniform float4 deep; uniform float4 fur; uniform float4 rose; uniform float4 pale; uniform float4 water; uniform float4 white;
+uniform float2 part;
+float bayer(float2 a) { a = floor(a); float2 b = floor(a * 0.5); return fract(a.x * 0.5 + a.y * a.y * 0.75) + 0.25 * fract(b.x * 0.5 + b.y * b.y * 0.75); }
+half4 main(float2 p) {
+  float m = min(size.x, size.y);
+  float u = max(1.0, floor(m / 92.0 + 0.5));
+  float2 c = floor((p - floor(size * float2(0.5, 0.5))) / u) + 0.5;
+  float k_ = m / u / 96.0;
+  float2 q = c / k_;
+  float d = bayer(c) - 0.47;
+  float r = length(q);
+  float a = mod(atan(q.x, -q.y) + 6.28318, 6.28318) / 6.28318;
+  float g = floor(exp(-r * r / 1500.0) * 0.30 * 12.0 + d + 0.5) / 12.0;
+  float4 o = float4(fur.rgb * g, g);
+  bool outer = r > 34.0 && r < 42.5;
+  bool inner = r > 24.0 && r < 30.0;
+  if (outer || inner) {
+    float full = outer ? part.x : part.y;
+    float mid = outer ? 38.2 : 27.0;
+    float half_ = outer ? 4.25 : 3.0;
+    float s = (r - mid) / half_;
+    float3 base = mix(ink.rgb, fur.rgb, 0.20 + (s < -0.55 ? -0.06 : 0.0));
+    float3 col = base;
+    if (a < full) {
+      float t = a / max(full, 0.01);
+      float3 one = outer ? fur.rgb : deep.rgb;
+      float3 two = outer ? rose.rgb : water.rgb;
+      col = mix(one, two, floor(t * 7.0 + d + 0.5) / 7.0);
+      float lit = -(q.x + q.y) / r * s * 0.7 + d * 0.4;
+      if (lit > 0.38) { col = mix(col, white.rgb, 0.34); }
+      if (lit < -0.42) { col = mix(col, ink.rgb, 0.26); }
+      float run = fract(time * 0.16) * 1.5;
+      if (abs(t - run) < 0.05) { col = mix(col, white.rgb, 0.30); }
+      if ((full - a) * r * 6.28 < 2.6) { col = mix(two, white.rgb, 0.55); }
+    }
+    return half4(half3(col), 1.0);
+  }
+  for (int k = 0; k < 6; k++) {
+    float f = float(k);
+    float tw = sin(time * 1.1 + f * 2.1);
+    float2 b = floor(float2(cos(f * 1.05 + 0.5), sin(f * 1.05 + 0.5)) * (47.0 + 3.0 * sin(f * 5.0)) * k_) + 0.5;
+    float2 z = abs(c - b);
+    if (tw > 0.0 && (z.x + z.y < 0.6 || (tw > 0.7 && min(z.x, z.y) < 0.5 && max(z.x, z.y) < 1.7))) { return half4(half3(mod(f, 2.0) < 1.0 ? pale.rgb : water.rgb), 1.0); }
+  }
+  return half4(o);
+}
+"""
+    }
+    Canvas {
+      fill: true
+      let m = min(width, height)
+      text(all == null ? "…" : "${used}%", width / 2, height * 0.5 - m * 0.025, size: m * 0.145, align: center, color: used >= 80 ? magenta : foreground, bold: true)
+      text(soonText, width / 2, height * 0.5 + m * 0.095, size: m * 0.075, align: center, color: muted)
+    }
+  }
+  }
+}
