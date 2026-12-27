@@ -24,7 +24,8 @@ Once a day the app checks GitHub for a new version. It only installs one when yo
 
 Swipe up for all apps. They are sorted into groups like social, money or games, and if one is in the wrong place, long
 press it and pick another group. The same menu shows the shortcuts of an app (like a new tab, only while kittylauncher is
-your default launcher) and can hide it from the list, the search still finds it. Swipe down for your notifications, or long
+your default launcher), can uninstall it, or hide it from the list, the search still finds it. Apps from a work profile are marked. If you
+want, icons get a dot when there is a new notification. Swipe down for your notifications, or long
 press an empty spot on the home screen to change how it looks. Up to six favorites stay on the home screen. You can show icons or a plain text list.
 There are four looks (classic, terminal, night sky and pixel) and several color themes, or the colors come from your
 wallpaper. You can also mix your own theme with four sliders, make the background completely black, and change the corners
@@ -32,7 +33,8 @@ and transparency of the tiles. The background can be your own picture, and in tw
 sits next to the clock.
 On a Galaxy Z Flip, add the kittylauncher widget to the cover screen, a tap opens the launcher out there.
 
-The bar at the bottom opens apps after a few letters. Whole sentences go to a coding agent if you set one up: Claude
+The bar at the bottom opens apps after a few letters, even with a typo. It also calculates (`80 + 19%`) and converts units
+(`5 km in mi`). Whole sentences go to a coding agent if you set one up: Claude
 Code, opencode or Codex. The microphone takes dictation, with the speech recognition of your phone or offline with
 Whisper. If you make kittylauncher your assistant app (settings → agent), holding the power button opens the same bar over
 any other app. It doesn't read what's on your screen. With a keyboard or gamepad, the settings list the shortcuts.
@@ -50,7 +52,8 @@ them pixel by pixel. If two people feed the same cats, both phones can share the
 
 Arch Linux ARM runs in proot, so no root and no unlocked bootloader. The setup asks who you want to be (root or your own
 user) and which packages you want, nothing is preselected. There is a terminal with Nerd Font icons, and every Linux
-window gets its own card in Android's recent apps. One finger is the mouse, two or more reach the app as fingers, so you
+window gets its own card in Android's recent apps. Long press in the terminal to select and copy. GTK apps take the colors of
+your theme, and a button in the notification keeps Linux awake while the screen is off. One finger is the mouse, two or more reach the app as fingers, so you
 can pinch.
 Sound from Linux apps comes out of your phone's speaker or headphones, and goes quiet when you take a call or start music
 somewhere else. Linux doesn't get the microphone. Programs that only know ALSA need `pacman -S pulseaudio-alsa` first.
@@ -76,7 +79,7 @@ icons from the pack too, matched by name. You can also show any pack in the colo
 ### Widgets
 
 The song that's playing with its cover, calendar, a sticky note, battery, clock, weather, 2048 and pacman updates are
-built in, and a real terminal you can put on the home screen. There is also a pixel pet, one of twelve animals. You can stroke it, feed it and throw
+built in, and a real terminal you can put on the home screen. The widgets of your other Android apps work too. There is also a pixel pet, one of twelve animals. You can stroke it, feed it and throw
 a ball, and it never gets sick or sad when you forget it. To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
 [widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
 from Omalauncher, and can draw images, shaders and 3D scenes. Before you add one, you see which commands it runs and which servers it talks to.

@@ -1,0 +1,8 @@
+- terminal: long press to select and copy, F1 to F12, and taps and swipes work in htop, btop and vim
+- search finds apps despite typos, and calculates and converts units
+- widgets of your other apps on the home screen
+- linux windows in the colors of your theme
+- a switch that keeps linux awake while the screen is off
+- notification dots, if you want them
+- work profile apps, and uninstall in the app menu
+- fixed: a grey veil over the terminal, and ended terminals that stayed in the recent apps

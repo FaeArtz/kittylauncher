@@ -41,6 +41,14 @@ Terminal tile: `terminal/TileTerminals.kt` keeps the shells per tile in the app,
 tap it. A tap opens it over the whole home screen (`TerminalPane.kt`, shared with the terminal window), closing leaves the
 shell running. "command" in the tile menu sets what it runs, for example `btop`.
 
+Widgets of other apps: `owl/AndroidWidgets.kt` talks to Android's `AppWidgetHost`. A tile stores which widget it is
+(`android:package/class`), the number Android gives out only counts on this phone and stays out of backups.
+
+Look of Linux windows: `linux/GuestLook.kt` writes `gtk.css` for GTK 3 and 4 and a dark default in `/etc`. It never touches
+files that don't carry its mark.
+
+Notification dots (`apps/Dots.kt`) are off by default. They only remember which app has a notification, in memory.
+
 Backup: `backup/`. A zip with `backup.json` (settings), widgets, cats and the background picture. `Fields` in `Backup.kt` lists
 which settings go in and their types; a new setting only ends up in backups once it is listed there. Passwords and everything
 that allows linux or agents something stay out. A restore is only put aside and applied at the next start, before anything
