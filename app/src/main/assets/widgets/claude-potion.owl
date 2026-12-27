@@ -32,6 +32,7 @@ widget "claude potion" {
     fill: true
     Shader {
       fill: true
+      pixels: 112
       uniforms: { ink: background, deep: blue, water: cyan, leaf: purple, rose: magenta, pale: bright_magenta, white: bright_foreground, gold: bright_yellow, left: [1 - used / 100, 1 - week / 100] }
       code: """
 uniform float4 ink; uniform float4 deep; uniform float4 water; uniform float4 leaf; uniform float4 rose; uniform float4 pale; uniform float4 white; uniform float4 gold;

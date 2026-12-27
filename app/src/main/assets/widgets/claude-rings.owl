@@ -32,6 +32,7 @@ widget "claude rings" {
     fill: true
     Shader {
       fill: true
+      pixels: 92
       uniforms: { ink: background, deep: blue, fur: purple, rose: magenta, pale: bright_magenta, water: cyan, white: bright_foreground, part: [used / 100, week / 100] }
       code: """
 uniform float4 ink; uniform float4 deep; uniform float4 fur; uniform float4 rose; uniform float4 pale; uniform float4 water; uniform float4 white;

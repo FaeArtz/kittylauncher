@@ -12,6 +12,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -70,6 +71,10 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     if (shader == null) { Box(modifier.background(fallback)); return }
     val paint = remember { Paint() }
     LaunchedEffect(id) { delay(3000); guard.survived(id) }
+    // Ohne `time` kommt vielleicht nie ein zweites Bild, das erste muss also schon stimmen
+    val rows = if (TIME.containsMatchIn(code)) (OwlValues.num(n.props.opt("pixels")) ?: 0.0).toFloat() else 0f
+    val small = remember(id) { arrayOfNulls<SmallShader>(1) }
+    DisposableEffect(id) { onDispose { small[0]?.close(); small[0] = null } }
     Canvas(modifier) {
         if (size.width < 1 || size.height < 1) return@Canvas
         // liest frame: ein Shader mit time zeichnet mit jedem Bild neu
@@ -80,12 +85,27 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
             drawRect(fallback)
             return@Canvas
         }
-        runCatching { shader.setFloatUniform("size", size.width, size.height); shader.setFloatUniform("time", ctx.seconds()) }
         guard.trying(id)
         paint.shader = shader
-        drawIntoCanvas { it.nativeCanvas.drawRect(0f, 0f, size.width, size.height, paint) }
+        drawIntoCanvas {
+            val c = it.nativeCanvas
+            fun draws(w: Float, h: Float) = runCatching { shader.setFloatUniform("size", w, h); shader.setFloatUniform("time", ctx.seconds()) }
+            val u = SmallShader.scale(size.height, rows)
+            val done = u > 1 && c.isHardwareAccelerated && runCatching {
+                val w = kotlin.math.ceil(size.width / u).toInt()
+                val h = kotlin.math.ceil(size.height / u).toInt()
+                val s = small[0]?.takeIf { o -> o.width == w && o.height == h } ?: SmallShader(w, h).also { o -> small[0]?.close(); small[0] = o }
+                val there = s.show(c, w * u.toFloat(), h * u.toFloat())
+                draws(w.toFloat(), h.toFloat())
+                s.order(paint)
+                there
+            }.getOrDefault(false)
+            if (!done) { draws(size.width, size.height); c.drawRect(0f, 0f, size.width, size.height, paint) }
+        }
     }
 }
+
+private val TIME = Regex("""\btime\b""")
 
 /** null = alles gesetzt, "" = ein Bild lädt noch, sonst was nicht stimmt. */
 @RequiresApi(33)
