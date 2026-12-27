@@ -1555,12 +1555,17 @@ impl Runtime {
         Ok(out)
     }
 
-    /** Wie [Runtime::draw] für den Zeitpunkt `time`; dazu, ob das nächste Bild anders aussehen kann. */
-    pub fn draw_at(&mut self, canvas: u32, width: f64, height: f64, time: f64) -> R<(Vec<DrawOp>, bool)> {
+    /** `time` von jetzt an; `let`s, die es gelesen haben, rechnen neu. */
+    pub fn set_time(&mut self, time: f64) {
         if self.host.time != time {
             self.host.time = time;
             self.lets.borrow_mut().retain(|_, (_, timed)| !*timed);
         }
+    }
+
+    /** Wie [Runtime::draw] für den Zeitpunkt `time`; dazu, ob das nächste Bild anders aussehen kann. */
+    pub fn draw_at(&mut self, canvas: u32, width: f64, height: f64, time: f64) -> R<(Vec<DrawOp>, bool)> {
+        self.set_time(time);
         self.saw_time.set(false);
         let ops = self.draw(canvas, width, height)?;
         Ok((ops, self.saw_time.get()))

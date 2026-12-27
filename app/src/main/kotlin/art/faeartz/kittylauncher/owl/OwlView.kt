@@ -173,7 +173,7 @@ fun OwlTree(root: OwlNode, ctx: OwlContext, modifier: Modifier = Modifier) {
     val pad = OwlValues.padding(root.props.opt("padding")) ?: PaddingValues(12.dp)
     var m = modifier.fillMaxSize()
     root.handler("onTap")?.let { h ->
-        m = m.pointerInput(h) { detectTapGestures(onLongPress = { ctx.menu() }) { o -> ctx.fire(h, tapArgs(o, density)) } }
+        m = m.pointerInput(h) { detectTapGestures(onLongPress = { ctx.menu() }) { o -> ctx.fire(h, tapArgs(o, density, size)) } }
     }
     if (root.has("background")) m = m.background(root, 0f)
     Column(m.padding(pad), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -181,7 +181,8 @@ fun OwlTree(root: OwlNode, ctx: OwlContext, modifier: Modifier = Modifier) {
     }
 }
 
-private fun tapArgs(o: Offset, density: Float) = JSONObject().put("x", (o.x / density).toDouble()).put("y", (o.y / density).toDouble())
+private fun tapArgs(o: Offset, density: Float, size: androidx.compose.ui.unit.IntSize) = JSONObject().put("x", (o.x / density).toDouble()).put("y", (o.y / density).toDouble())
+    .put("width", (size.width / density).toDouble()).put("height", (size.height / density).toDouble())
 
 /** In welchem Layout ein Knoten steht: weight geht nur in Row/Column. */
 sealed interface NodeScope {
@@ -239,8 +240,8 @@ private fun common(n: OwlNode, ctx: OwlContext, scope: NodeScope, defaultFill: B
         val density = LocalDensity.current.density
         m = m.pointerInput(tap, long) {
             detectTapGestures(
-                onTap = tap?.let { h -> { o: Offset -> ctx.fire(h, tapArgs(o, density)) } },
-                onLongPress = long?.let { h -> { o: Offset -> ctx.hold { ctx.fire(h, tapArgs(o, density)) } } } ?: { _ -> ctx.menu() },
+                onTap = tap?.let { h -> { o: Offset -> ctx.fire(h, tapArgs(o, density, size)) } },
+                onLongPress = long?.let { h -> { o: Offset -> ctx.hold { ctx.fire(h, tapArgs(o, density, size)) } } } ?: { _ -> ctx.menu() },
             )
         }
     }

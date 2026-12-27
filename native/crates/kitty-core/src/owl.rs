@@ -219,6 +219,10 @@ pub fn call(op: &str, id: i64, arg: &str) -> String {
                 .unwrap_or_default();
             let refs: Vec<(&str, Value)> = args.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
             let h = j.get("handler").and_then(J::as_u64).unwrap_or(u64::MAX) as u32;
+            // Ohne das stünde `time` beim Tippen noch beim letzten Zeichnen, bei reinen Shadern also beim Start
+            if let Some(t) = j.get("time").and_then(J::as_f64) {
+                rt.set_time(t);
+            }
             match rt.fire(h, &refs) {
                 Ok(a) => actions(a),
                 Err(e) => error(e.0),
@@ -356,6 +360,15 @@ mod tests {
         render("");
         assert_eq!(draw(2, 1.0, &J::Null)["moving"], true);
         assert!(draw(0, 2.0, &still["mark"])["ops"].is_array(), "n ist anders, also neu");
+    }
+
+    #[test]
+    fn tippen_kennt_zeit_und_groesse() {
+        let src = "widget \"z\" { state s = \"\" let late = time * 2 Canvas { onTap: s = \"${x / width} ${time} ${late}\" } Text { text: s } }";
+        let id = j(call("load", 0, &json!({ "src": src }).to_string()))["id"].as_i64().unwrap();
+        call("render", id, "{}");
+        call("fire", id, &json!({ "handler": 0, "time": 7, "args": { "x": 5, "y": 1, "width": 10, "height": 4 } }).to_string());
+        assert_eq!(j(call("render", id, "{}"))["tree"]["c"][1]["p"]["text"], "0.5 7 14");
     }
 
     #[test]

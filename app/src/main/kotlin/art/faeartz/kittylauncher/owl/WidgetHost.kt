@@ -317,7 +317,7 @@ class WidgetHost(
     fun fire(handler: Int, args: JSONObject = JSONObject()) {
         scope.launch {
             if (id == 0L) return@launch
-            handle(Owl.call("fire", id, JSONObject().put("handler", handler).put("args", args)))
+            handle(Owl.call("fire", id, JSONObject().put("handler", handler).put("args", args).put("time", seconds)))
             render()
             wake.trySend(Unit)
         }
