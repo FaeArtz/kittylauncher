@@ -156,7 +156,19 @@ class HomeActivity : KittyActivity() {
     override fun onStop() {
         // Nie weiter zuhören, wenn der Launcher nicht mehr zu sehen ist
         app.voice.cancel()
+        app.androidWidgets.listen(false)
         super.onStop()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        app.androidWidgets.listen(true)
+    }
+
+    /** Android-Widgets fragen nur auf diesem Weg, eine Registrierung gibt es dafür nicht. */
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        if (!app.androidWidgets.result(this, requestCode, resultCode)) @Suppress("DEPRECATION") super.onActivityResult(requestCode, resultCode, data)
     }
 
     private val importWidget = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->

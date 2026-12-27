@@ -47,6 +47,7 @@ class KittyApp : Application() {
     val wayland by lazy { art.faeartz.kittylauncher.wayland.WaylandHost(this) }
     val sound by lazy { art.faeartz.kittylauncher.sound.LinuxSound(this) }
     val widgets by lazy { art.faeartz.kittylauncher.owl.Widgets(this) }
+    val androidWidgets by lazy { art.faeartz.kittylauncher.owl.AndroidWidgets(this) }
     val terminals by lazy { art.faeartz.kittylauncher.terminal.TileTerminals(this) }
     val pets by lazy { art.faeartz.kittylauncher.pet.Pets(this) }
     val cats by lazy { art.faeartz.kittylauncher.cats.Cats(this) }

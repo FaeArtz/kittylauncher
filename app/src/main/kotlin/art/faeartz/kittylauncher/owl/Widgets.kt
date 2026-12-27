@@ -28,7 +28,7 @@ class Widgets(private val app: KittyApp) {
             store.placements = store.placements.map { if (it.widget == Pets.OLD_WIDGET) it.copy(widget = Pets.WIDGET) else it }
         }
         // Launcher beendet, während eine Kachel noch zurückzuholen war: ihre Werte liegen sonst für immer herum
-        store.forgetOthers(store.placements.map { it.instance }.toSet())
+        store.placements.map { it.instance }.toSet().let { store.forgetOthers(it); app.androidWidgets.tidy(it) }
     }
     private val _placements = MutableStateFlow(store.placements)
     private val _removed = MutableStateFlow<Placement?>(null)
@@ -68,14 +68,16 @@ class Widgets(private val app: KittyApp) {
     suspend fun rights(src: String): JSONObject = Owl.call("rights", 0, JSONObject().put("src", src))
 
     /** Erste freie Stelle auf einer Seite ab [fromPage]; neue Seite, wenn alle voll sind. */
-    fun add(entry: CatalogEntry, w: Int, h: Int, fromPage: Int, cols: Int, rows: Int): Placement {
+    fun add(entry: CatalogEntry, w: Int, h: Int, fromPage: Int, cols: Int, rows: Int): Placement = add(entry.id, w, h, fromPage, cols, rows)
+
+    fun add(widget: String, w: Int, h: Int, fromPage: Int, cols: Int, rows: Int): Placement {
         val list = _placements.value
         val ww = w.coerceIn(1, cols)
         val hh = h.coerceIn(1, rows)
         var page = fromPage.coerceAtLeast(1)
         while (true) {
             for (r in 0..rows - hh) for (c in 0..cols - ww) {
-                val p = Placement(UUID.randomUUID().toString(), entry.id, page, c, r, ww, hh)
+                val p = Placement(UUID.randomUUID().toString(), widget, page, c, r, ww, hh)
                 if (list.none { it.overlaps(p) }) {
                     update(list + p)
                     return p
@@ -103,6 +105,7 @@ class Widgets(private val app: KittyApp) {
         _removed.value = null
         app.terminals.end(p.instance)
         app.pets.end(p.instance)
+        if (AndroidWidgets.of(p.widget)) app.androidWidgets.forget(p.instance)
         store.forget(p.instance)
     }
 

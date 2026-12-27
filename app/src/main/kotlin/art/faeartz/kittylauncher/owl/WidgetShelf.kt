@@ -100,20 +100,30 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
         // Erst mit den eingebauten: kämen sie nach denen aus dem Store, stünde das Regal mitten in der Liste
         entries?.let { Shelf.of(it, store?.entries.orEmpty(), client::installedSha) }.orEmpty()
     }
-    BackHandler { if (pick != null) pick = null else onDone(null) }
+    var apps by remember { mutableStateOf(false) }
+    val activity = LocalContext.current.activity()
+    BackHandler { if (apps) apps = false else if (pick != null) pick = null else onDone(null) }
     // Kein Dialog: dessen Fenster sitzt unter der Statusleiste und ragt dafür unten aus dem Bild
     Box(Modifier.fillMaxSize().background(Palette.background).pointerInput(Unit) { detectTapGestures {} }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding().imePadding().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val p = pick
             val r = rights
-            if (p == null) {
+            if (apps) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "back" }.clickable { apps = false }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
+                    Text("from your apps", color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
+                }
+                SearchField(query) { query = it }
+                AndroidWidgetList(app, query, Modifier.weight(1f).fillMaxWidth()) { e -> if (activity != null) app.androidWidgets.add(activity, e, page, rows) { onDone(null) } }
+            } else if (p == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("widgets", color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp, modifier = Modifier.weight(1f))
                     Text("import .owl", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onImport).padding(10.dp))
                     Text("×", color = Palette.pink, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "close" }.clickable { onDone(null) }.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
                 SearchField(query) { query = it }
+                Text("→ widgets from your android apps", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { query = ""; apps = true }.padding(vertical = 6.dp))
                 val filters = remember(shelf) { Shelf.filters(shelf) }
                 if (filter !in filters) filter = Shelf.ALL
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

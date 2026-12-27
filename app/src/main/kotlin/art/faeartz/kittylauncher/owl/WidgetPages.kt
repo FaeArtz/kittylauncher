@@ -60,7 +60,8 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
         Box(area) { Box((if (scrolls) Modifier.fillMaxWidth().height(cell * usedRows) else Modifier.fillMaxSize())
             .onGloballyPositioned { drag.grids[page] = PageGrid(it, cellPx, rows) }) { mine.forEach { p ->
             key(p.instance) {
-                val native = NativeWidget.of(p.widget) != null
+                val foreign = AndroidWidgets.of(p.widget)
+                val native = foreign || NativeWidget.of(p.widget) != null
                 val host = remember(p.instance, generation) { if (native) null else widgets.host(p) }
                 Box(
                     Modifier.offset(cell * p.col, cell * p.row).size(cell * p.w, cell * p.h).padding(4.dp).draggedTile(drag, p),
@@ -69,6 +70,8 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
                         TerminalTile(app, p, visible) { drag.hold(p) }
                     } else if (p.widget == Pets.WIDGET) {
                         PetTile(app, p, visible) { drag.hold(p) }
+                    } else if (foreign) {
+                        AndroidWidgetTile(app, p) { drag.hold(p) }
                     } else if (native) {
                         CatsTile(app, visible) { own -> drag.hold(p, own) }
                     } else if (host == null) {
@@ -214,7 +217,10 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (p.widget == TileTerminals.WIDGET) OutlineButton("command") { showCommand = true }
                 if (p.widget == Pets.WIDGET) OutlineButton("pet") { showPet = true }
-                if (NativeWidget.of(p.widget) == null) OutlineButton("permissions") { showRights = true }
+                if (AndroidWidgets.of(p.widget)) {
+                    val activity = androidx.compose.ui.platform.LocalContext.current.activity()
+                    if (activity != null && app.androidWidgets.configurable(p.instance)) OutlineButton("settings") { onDismiss(); app.androidWidgets.configure(activity, p.instance) }
+                } else if (NativeWidget.of(p.widget) == null) OutlineButton("permissions") { showRights = true }
                 OutlineButton("remove", onClick = onRemove)
                 OutlineButton("done", onClick = onDismiss)
             }
