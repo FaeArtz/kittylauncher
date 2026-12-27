@@ -7,7 +7,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
-import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -56,7 +55,9 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
         }
     }
 
-    fun tap(evdev: Int) = withMods {
+    fun tap(evdev: Int) { draft.reset(); press(evdev) }
+
+    private fun press(evdev: Int) = withMods {
         Native.waylandKey(evdev, true)
         Native.waylandKey(evdev, false)
     }
@@ -83,49 +84,14 @@ class WaylandInputView(context: Context, private val windowId: Int, private val 
     override fun onCheckIsTextEditor() = true
 
     /** Entwurf, den die Tastatur gerade schreibt und der in Linux schon getippt ist. */
-    private var composing = ""
-
-    private fun applyComposing(new: String) {
-        val step = Composing.diff(composing, new)
-        repeat(step.backspaces) { tap(Evdev.KEY_BACKSPACE) }
-        if (step.insert.isNotEmpty()) text(step.insert)
-        composing = new
-    }
+    private val draft = Draft({ n -> repeat(n) { press(Evdev.KEY_BACKSPACE) } }, ::text)
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         // Kein Passwortfeld (sonst sperren Tastaturen Emoji), aber ohne Vorschläge und Autokorrektur
         outAttrs.inputType = art.faeartz.kittylauncher.ui.KeyboardType.raw(context)
-        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI
-        composing = ""
-        return object : BaseInputConnection(this, false) {
-            override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
-                applyComposing(text.toString())
-                composing = ""
-                return true
-            }
-
-            override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
-                applyComposing(text.toString())
-                return true
-            }
-
-            override fun finishComposingText(): Boolean {
-                composing = ""
-                return true
-            }
-
-            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-                composing = ""
-                repeat(beforeLength.coerceAtLeast(1)) { tap(Evdev.KEY_BACKSPACE) }
-                return true
-            }
-
-            override fun sendKeyEvent(event: KeyEvent): Boolean {
-                if (composing.isNotEmpty()) composing = ""
-                key(event)
-                return true
-            }
-        }
+        outAttrs.imeOptions = RawInput.OPTIONS
+        draft.reset()
+        return RawInput(this, draft, ::key)
     }
 
     private fun key(event: KeyEvent): Boolean {

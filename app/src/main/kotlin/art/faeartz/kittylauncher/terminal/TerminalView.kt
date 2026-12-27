@@ -9,7 +9,6 @@ import android.view.Choreographer
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
@@ -481,6 +480,12 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     }
 
     fun sendKey(key: Key, event: KeyEvent? = null) {
+        // Eine echte Taste: was die Tastatur davor schrieb, darf sie nicht mehr ändern
+        draft.reset()
+        press(key, event)
+    }
+
+    private fun press(key: Key, event: KeyEvent? = null) {
         stopSelecting()
         session?.write(Keys.key(key, mods(event), snapshot?.appCursor == true))
         consumeMods()
@@ -512,57 +517,22 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
     override fun onCheckIsTextEditor() = true
 
     /** Entwurf der Tastatur, der im Terminal schon getippt ist (siehe wayland/Composing). */
-    private var composing = ""
+    private val draft = art.faeartz.kittylauncher.wayland.Draft({ n -> repeat(n) { press(Key.Backspace) } }, ::typeText)
 
     private fun typeText(text: String) {
         text.split('\n').forEachIndexed { i, part ->
-            if (i > 0) sendKey(Key.Enter)
+            if (i > 0) press(Key.Enter)
             if (part.isNotEmpty()) sendText(part)
         }
-    }
-
-    private fun applyComposing(new: String) {
-        val step = art.faeartz.kittylauncher.wayland.Composing.diff(composing, new)
-        repeat(step.backspaces) { sendKey(Key.Backspace) }
-        if (step.insert.isNotEmpty()) typeText(step.insert)
-        composing = new
     }
 
     override fun onCreateInputConnection(outAttrs: EditorInfo): InputConnection {
         // Kein Passwortfeld: sonst sperren Tastaturen (z. B. Samsung) die Emoji. Ohne Vorschläge; falls die
         // Tastatur trotzdem komponiert, geht nur der Unterschied raus.
         outAttrs.inputType = art.faeartz.kittylauncher.ui.KeyboardType.raw(context)
-        outAttrs.imeOptions = EditorInfo.IME_FLAG_NO_FULLSCREEN or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_ACTION_NONE
-        composing = ""
-        return object : BaseInputConnection(this, false) {
-            override fun commitText(text: CharSequence, newCursorPosition: Int): Boolean {
-                applyComposing(text.toString())
-                composing = ""
-                return true
-            }
-
-            override fun setComposingText(text: CharSequence, newCursorPosition: Int): Boolean {
-                applyComposing(text.toString())
-                return true
-            }
-
-            override fun finishComposingText(): Boolean {
-                composing = ""
-                return true
-            }
-
-            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-                composing = ""
-                repeat(max(1, beforeLength)) { sendKey(Key.Backspace) }
-                return true
-            }
-
-            override fun sendKeyEvent(event: KeyEvent): Boolean {
-                composing = ""
-                if (event.action == KeyEvent.ACTION_DOWN) onKeyDown(event.keyCode, event)
-                return true
-            }
-        }
+        outAttrs.imeOptions = art.faeartz.kittylauncher.wayland.RawInput.OPTIONS or EditorInfo.IME_ACTION_NONE
+        draft.reset()
+        return art.faeartz.kittylauncher.wayland.RawInput(this, draft) { e -> if (e.action == KeyEvent.ACTION_DOWN) onKeyDown(e.keyCode, e) }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
