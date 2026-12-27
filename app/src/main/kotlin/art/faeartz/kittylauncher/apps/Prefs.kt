@@ -4,7 +4,9 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.unit.dp
 import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.gesture.Gesture
 import art.faeartz.kittylauncher.ui.Backdrop
 import art.faeartz.kittylauncher.ui.Corners
 import art.faeartz.kittylauncher.ui.Look
@@ -43,9 +45,20 @@ class Prefs(context: Context) {
     /** Namen unter den Favoriten; ohne Icons stehen sie immer da. */
     var favoriteNames by mutableStateOf(sp.getBoolean("favoriteNames", true)); private set
     fun chooseFavoriteNames(on: Boolean) { favoriteNames = on; sp.edit().putBoolean("favoriteNames", on).apply() }
-    /** Auf der Startseite nach unten wischen öffnet Androids Benachrichtigungen. */
-    var swipeDown by mutableStateOf(sp.getBoolean("swipeDown", true)); private set
-    fun chooseSwipeDown(on: Boolean) { swipeDown = on; sp.edit().putBoolean("swipeDown", on).apply() }
+    /** Gesten auf der Startseite, siehe [Gesture]. "swipeDown" ist der Schalter von vor beta.12. */
+    var gestureDown by mutableStateOf(sp.getString("gestureDown", null) ?: if (sp.getBoolean("swipeDown", true)) Gesture.NOTIFICATIONS.id else Gesture.NONE.id); private set
+    fun chooseGestureDown(g: String) { gestureDown = g; sp.edit().putString("gestureDown", g).apply() }
+    var gestureTap by mutableStateOf(sp.getString("gestureTap", null) ?: Gesture.NONE.id); private set
+    fun chooseGestureTap(g: String) { gestureTap = g; sp.edit().putString("gestureTap", g).apply() }
+    val locks get() = Gesture.of(gestureDown) == Gesture.LOCK || Gesture.of(gestureTap) == Gesture.LOCK
+    /** Rand um jede Kachel in dp, zwischen zwei Kacheln also doppelt. */
+    var gap by mutableStateOf(sp.getString("tileGap", null)?.toIntOrNull()?.takeIf { it in GAPS } ?: Style.GAP); private set
+    fun chooseGap(dp: Int) { gap = dp; Style.gap = dp.dp; sp.edit().putString("tileGap", dp.toString()).apply() }
+    /** Rahmendicke in dp; null = wie der [Look] es vorsieht. */
+    var border by mutableStateOf(sp.getString("tileBorder", null)?.toIntOrNull()?.takeIf { it in BORDERS }); private set
+    fun chooseBorder(dp: Int?) { border = dp; Style.border = dp; sp.edit().putString("tileBorder", dp?.toString()).apply() }
+    var glass by mutableStateOf(sp.getBoolean("tileGlass", false)); private set
+    fun chooseGlass(on: Boolean) { glass = on; Style.glass = on; sp.edit().putBoolean("tileGlass", on).apply() }
     /** Aus der App-Liste ausgeblendet (Schlüssel); die Suche findet sie weiter. */
     var hiddenApps by mutableStateOf(sp.getStringSet("hidden", emptySet())!!.toSet()); private set
     fun hideApp(key: String, on: Boolean) {
@@ -60,7 +73,7 @@ class Prefs(context: Context) {
     var iconPack by mutableStateOf(sp.getString("iconPack", null)); private set
     fun chooseIconPack(id: String?) { iconPack = id; sp.edit().putString("iconPack", id).apply() }
     var pet by mutableStateOf(Pet.byId(sp.getString("pet", null))); private set
-    init { Style.look = look; Style.monoIcons = monoIcons; Style.pet = pet; Style.corners = corners; Style.opacity = opacity }
+    init { Style.look = look; Style.monoIcons = monoIcons; Style.pet = pet; Style.corners = corners; Style.opacity = opacity; Style.gap = gap.dp; Style.border = border; Style.glass = glass }
     fun chooseLook(l: Look) { look = l; Style.look = l; sp.edit().putString("look", l.id).apply() }
     fun chooseBackdrop(b: String) { backdrop = b; sp.edit().putString("backdrop", b).apply() }
     fun chooseMonoIcons(on: Boolean) { monoIcons = on; Style.monoIcons = on; sp.edit().putBoolean("monoIcons", on).apply() }
@@ -158,5 +171,7 @@ class Prefs(context: Context) {
     companion object {
         val COLUMNS = 3..6
         val OPACITIES = listOf(40, 60, 80, 100)
+        val GAPS = listOf(0, 2, 4, 7, 10)
+        val BORDERS = 0..4
     }
 }

@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.sp
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.Palette
+import art.faeartz.kittylauncher.ui.Style
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -54,7 +55,13 @@ class TileDrag(private val widgets: Widgets) {
     /** Alle Kacheln, so wie sie nach dem Loslassen lägen; null, wenn kein Platz ist. */
     private var result: List<Placement>? = null
     var fits by mutableStateOf(false); private set
-    var menu by mutableStateOf<Placement?>(null)
+    /** Lang gedrückte Kachel, um sie stehen die Griffe ([TileHandles]). */
+    private var chosen by mutableStateOf<Placement?>(null)
+    var menu: Placement?
+        get() = chosen
+        set(v) { chosen = v; if (v == null) more = false }
+    /** Statt der Griffe das ganze Menü. */
+    var more by mutableStateOf(false)
     /** Bild der Kachel; fehlt es, reicht der Rahmen. */
     var picture by mutableStateOf<ImageBitmap?>(null)
     /** Seite unter dem Finger, null während des Blätterns. */
@@ -189,18 +196,19 @@ fun TileDragLayer(app: KittyApp, drag: TileDrag, pager: PagerState, firstPage: I
             if (corner != null && g != null) {
                 val color = if (drag.fits) Palette.lilac else Palette.hotPink
                 Box(Modifier.offset { IntOffset(corner.x.roundToInt(), corner.y.roundToInt()) }
-                    .size(with(density) { (g.cell * p.w).toDp() }, with(density) { (g.cell * p.h).toDp() }).padding(4.dp)
+                    .size(with(density) { (g.cell * p.w).toDp() }, with(density) { (g.cell * p.h).toDp() }).padding(Style.gap)
                     .background(color.copy(alpha = 0.18f), RoundedCornerShape(8.dp)).border(2.dp, color, RoundedCornerShape(8.dp)))
             }
             val size = drag.grids[p.page]?.cell ?: g?.cell
             val pic = drag.picture
-            if (pic != null) Box(Modifier.offset { (drag.finger - drag.grab).let { IntOffset(it.x.roundToInt() + 4.dp.roundToPx(), it.y.roundToInt() + 4.dp.roundToPx()) } }
+            if (pic != null) Box(Modifier.offset { (drag.finger - drag.grab).let { IntOffset(it.x.roundToInt() + Style.gap.roundToPx(), it.y.roundToInt() + Style.gap.roundToPx()) } }
                 .size(with(density) { pic.width.toDp() }, with(density) { pic.height.toDp() })
                 .graphicsLayer { alpha = 0.9f; scaleX = 1.03f; scaleY = 1.03f }.drawBehind { drawImage(pic) })
             else if (size != null) Box(Modifier.offset { (drag.finger - drag.grab).let { IntOffset(it.x.roundToInt(), it.y.roundToInt()) } }
-                .size(with(density) { (size * p.w).toDp() }, with(density) { (size * p.h).toDp() }).padding(4.dp)
+                .size(with(density) { (size * p.w).toDp() }, with(density) { (size * p.h).toDp() }).padding(Style.gap)
                 .background(Palette.surface.copy(alpha = 0.8f), RoundedCornerShape(8.dp)))
         }
+        drag.menu?.takeIf { !drag.more }?.let { p -> BoxWithConstraints(Modifier.fillMaxSize()) { TileHandles(app, drag, p) } }
         val gone by app.widgets.removed.collectAsState()
         gone?.let { r ->
             LaunchedEffect(r) { delay(8_000); app.widgets.forgetRemoved(r) }

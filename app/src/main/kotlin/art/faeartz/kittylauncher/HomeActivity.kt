@@ -46,6 +46,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import art.faeartz.kittylauncher.apps.SettingsPage
+import art.faeartz.kittylauncher.gesture.Gesture
+import art.faeartz.kittylauncher.gesture.LockService
 import art.faeartz.kittylauncher.agent.Agent
 import art.faeartz.kittylauncher.bar.AgentChooser
 import art.faeartz.kittylauncher.bar.Bar
@@ -294,6 +297,20 @@ class HomeActivity : KittyActivity() {
                 else -> {}
             }
         }
+        fun gesture(g: String) {
+            when (Gesture.of(g)) {
+                Gesture.NONE -> {}
+                Gesture.NOTIFICATIONS -> art.faeartz.kittylauncher.ui.Notifications.open(this)
+                Gesture.SEARCH -> barFocus.requestFocus()
+                Gesture.APPS -> sheet.go(true)
+                Gesture.AGENT -> pendingAsk = ""
+                Gesture.SPEAK -> speakNow()
+                Gesture.LOCK -> if (!LockService.lock()) android.widget.Toast.makeText(this, "allow the lock gesture in settings → ${SettingsPage.HOME.label}", android.widget.Toast.LENGTH_LONG).show()
+                Gesture.APP -> items.firstOrNull { it.key == Gesture.appKey(g) }?.let(::open)
+                    ?: android.widget.Toast.makeText(this, "pick an app for this gesture in settings → ${SettingsPage.HOME.label}", android.widget.Toast.LENGTH_LONG).show()
+            }
+        }
+        val gestureNow by rememberUpdatedState(::gesture)
         val runNow by rememberUpdatedState(::run)
         LaunchedEffect(Unit) { shortcuts.collect { runNow(it) } }
         LaunchedEffect(pending) { pending?.let { pending = null; runNow(it) } }
@@ -337,7 +354,7 @@ class HomeActivity : KittyActivity() {
                     onDragStarted = { pull.start(sheet.progress == 0f && query.isBlank()) },
                     onDragStopped = {
                         if (query.isBlank()) sheet.settle(it)
-                        if (pull.end() && prefs.swipeDown) art.faeartz.kittylauncher.ui.Notifications.open(this@HomeActivity)
+                        if (pull.end()) gestureNow(prefs.gestureDown)
                     }),
         ) {
             val searching = query.isNotBlank()
@@ -372,7 +389,11 @@ class HomeActivity : KittyActivity() {
                     val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
                     art.faeartz.kittylauncher.owl.TileDragLayer(app, drag, pager, if (grid) 0 else 1, Modifier.weight(1f).fillMaxWidth().onFocusChanged { pagesFocused = it.hasFocus }) { HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page -> Box(Modifier.fillMaxSize().focusProperties { canFocus = pagesFocused || page == pager.currentPage }
                         // Kacheln und Favoriten verbrauchen ihre Berührungen selbst, hier kommt nur an, was daneben liegt
-                        .pointerInput(page) { detectTapGestures(onLongPress = { homeMenu = page }) }) {
+                        .pointerInput(page, prefs.gestureTap) {
+                            // Ohne Geste kein onDoubleTap: Compose wartet sonst nach jedem Tippen auf ein zweites
+                            val twice = prefs.gestureTap
+                            detectTapGestures(onLongPress = { homeMenu = page }, onDoubleTap = if (Gesture.of(twice) == Gesture.NONE) null else ({ gestureNow(twice) }))
+                        }) {
                         if (page == 0) {
                             Column(Modifier.fillMaxSize()) {
                                 val seen = pager.currentPage == 0 && resumed && homeShown && !covered

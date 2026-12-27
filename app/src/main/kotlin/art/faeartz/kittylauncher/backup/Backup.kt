@@ -128,6 +128,7 @@ object Fields {
             "clockSeconds" to Type.BOOL, "columns" to Type.TEXT, "favoriteNames" to Type.BOOL, "swipeDown" to Type.BOOL, "hidden" to Type.SET,
             "collapsed" to Type.SET, "groups" to Type.SET, "sound" to Type.BOOL, "assistListens" to Type.BOOL,
             "linuxLook" to Type.TEXT, "stayAwake" to Type.BOOL, "dots" to Type.BOOL,
+            "gestureDown" to Type.TEXT, "gestureTap" to Type.TEXT, "tileGap" to Type.TEXT, "tileBorder" to Type.TEXT, "tileGlass" to Type.BOOL,
         ),
         "owl" to mapOf("placements" to Type.TEXT),
         "updates" to mapOf("auto" to Type.BOOL),

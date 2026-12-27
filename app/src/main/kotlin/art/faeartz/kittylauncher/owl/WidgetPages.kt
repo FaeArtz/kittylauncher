@@ -30,6 +30,7 @@ import art.faeartz.kittylauncher.terminal.TileTerminals
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.OutlineButton
 import art.faeartz.kittylauncher.ui.Palette
+import art.faeartz.kittylauncher.ui.Style
 import art.faeartz.kittylauncher.ui.Tile
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -64,7 +65,7 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
                 val native = foreign || NativeWidget.of(p.widget) != null
                 val host = remember(p.instance, generation) { if (native) null else widgets.host(p) }
                 Box(
-                    Modifier.offset(cell * p.col, cell * p.row).size(cell * p.w, cell * p.h).padding(4.dp).draggedTile(drag, p),
+                    Modifier.offset(cell * p.col, cell * p.row).size(cell * p.w, cell * p.h).padding(Style.gap).draggedTile(drag, p),
                 ) {
                     if (p.widget == TileTerminals.WIDGET) {
                         TerminalTile(app, p, visible) { drag.hold(p) }
@@ -92,7 +93,7 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
             Text("+", color = Palette.dim, fontFamily = Mono, fontSize = 18.sp,
                 modifier = Modifier.align(Alignment.BottomEnd).clickable(onClick = onAdd).padding(12.dp))
         }
-        drag.menu?.takeIf { it.page == page }?.let { p ->
+        drag.menu?.takeIf { it.page == page && drag.more }?.let { p ->
             TileMenu(app, p, onDismiss = { drag.menu = null }, onRemove = { widgets.remove(p); drag.menu = null }) { to ->
                 if (widgets.resize(to, GRID_COLS, rows)) drag.menu = to
             }

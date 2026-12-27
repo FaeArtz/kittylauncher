@@ -49,7 +49,16 @@ object Style {
     /** Deckkraft der Kacheln in Prozent; null = wie der [Look] es vorsieht. */
     var opacity by mutableStateOf<Int?>(null)
 
-    fun alpha(own: Float) = opacity?.let { it / 100f } ?: own
+    const val GAP = 4
+    /** Rand um jede Kachel. */
+    var gap by mutableStateOf(GAP.dp)
+    /** Rahmendicke in dp; null = wie der [Look] es vorsieht. */
+    var border by mutableStateOf<Int?>(null)
+    /** Milchglas auch in den Looks, die es nicht von sich aus haben. */
+    var glass by mutableStateOf(false)
+
+    /** Milchglas ist nur zu sehen, wenn die Kachel nicht fast deckend ist. */
+    fun alpha(own: Float) = opacity?.let { it / 100f } ?: if (glass) minOf(own, 0.62f) else own
 }
 
 /** Wie rund die Ecken von Kacheln und Leisten sind. Der Pixel-Look hat seine eigenen Rahmen. */
@@ -69,13 +78,13 @@ private val PX = 3.dp
 fun Modifier.frame(strong: Boolean = false, corner: Dp? = null): Modifier = composed {
     when (Style.look) {
         Look.CLASSIC -> RoundedCornerShape(Style.corners.of(corner ?: 8.dp)).let {
-            clip(it).background(Palette.surface.copy(alpha = Style.alpha(0.85f))).border(1.dp, if (strong) Palette.selection else Palette.surfaceHigh, it)
+            clip(it).glass().background(Palette.surface.copy(alpha = Style.alpha(0.85f))).edge(1.dp, if (strong) Palette.selection else Palette.surfaceHigh, it)
         }
         Look.TERMINAL -> RoundedCornerShape(Style.corners.of(corner ?: 9.dp)).let {
-            clip(it).background(lerp(Palette.background, Palette.surface, 0.45f).copy(alpha = Style.alpha(0.94f))).border(1.5.dp, if (strong) Palette.violet else Palette.selection, it)
+            clip(it).glass().background(lerp(Palette.background, Palette.surface, 0.45f).copy(alpha = Style.alpha(0.94f))).edge(1.5.dp, if (strong) Palette.violet else Palette.selection, it)
         }
         Look.NIGHT -> RoundedCornerShape(Style.corners.of(corner ?: 20.dp)).let {
-            clip(it).frosted().background(Palette.surface.copy(alpha = Style.alpha(0.62f))).border(1.dp, Color.White.copy(alpha = 0.1f), it)
+            clip(it).frosted().background(Palette.surface.copy(alpha = Style.alpha(0.62f))).edge(1.dp, Color.White.copy(alpha = 0.1f), it)
         }
         Look.PIXEL -> drawBehind {
             pixelFrame(
@@ -86,6 +95,12 @@ fun Modifier.frame(strong: Boolean = false, corner: Dp? = null): Modifier = comp
         }.padding(PX)
     }
 }
+
+/** Rahmenlinie; 0 heißt keine, denn border(0.dp) malt trotzdem eine haarfeine. */
+private fun Modifier.edge(own: Dp, color: Color, shape: RoundedCornerShape): Modifier =
+    (Style.border?.dp ?: own).let { if (it == 0.dp) this else border(it, color, shape) }
+
+private fun Modifier.glass() = if (Style.glass) frosted() else this
 
 /** Milchglas: zeigt hinter der Kachel das schon vorher weichgezeichnete Hintergrundbild, statt in jedem Bild zu filtern. */
 private fun Modifier.frosted(): Modifier = composed {

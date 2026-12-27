@@ -66,4 +66,16 @@ class ArrangeTest {
         assertEquals("daneben", listOf(1, 2, 0), listOf(Arrange.putBack(listOf(b), a, 4, 6)).at("a"))
         assertEquals("Seite voll", 2, Arrange.putBack(listOf(p("b", 1, 0, 0, 4, 6)), a, 4, 6).page)
     }
+
+    @Test fun amRandZiehen() {
+        val a = p("a", 1, 1, 1, 2, 2)
+        assertEquals(p("a", 1, 1, 1, 3, 2), Arrange.stretch(a, Side.RIGHT, 5, 4, 6))
+        assertEquals(p("a", 1, 1, 1, 1, 2), Arrange.stretch(a, Side.RIGHT, -5, 4, 6))
+        // Links und oben bleibt der Rand gegenüber stehen
+        assertEquals(p("a", 1, 0, 1, 3, 2), Arrange.stretch(a, Side.LEFT, -5, 4, 6))
+        assertEquals(p("a", 1, 2, 1, 1, 2), Arrange.stretch(a, Side.LEFT, 5, 4, 6))
+        assertEquals(p("a", 1, 1, 0, 2, 3), Arrange.stretch(a, Side.TOP, -1, 4, 6))
+        assertEquals(p("a", 1, 1, 1, 2, 5), Arrange.stretch(a, Side.BOTTOM, 9, 4, 6))
+        assertEquals(a, Arrange.stretch(a, Side.BOTTOM, 0, 4, 6))
+    }
 }

@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.Native
 import art.faeartz.kittylauncher.agent.Agent
+import art.faeartz.kittylauncher.gesture.Gesture
+import art.faeartz.kittylauncher.gesture.LockService
 import art.faeartz.kittylauncher.ui.Backdrop
 import art.faeartz.kittylauncher.ui.Chips
 import art.faeartz.kittylauncher.ui.Corners
@@ -147,6 +149,9 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 Section("tiles")
                 if (p.look != Look.PIXEL) Chips("corners", Corners.entries.map { it to it.label }, p.corners) { p.chooseCorners(it) }
                 Chips("how solid", listOf<Pair<Int?, String>>(null to "from the look") + Prefs.OPACITIES.map { it to "$it%" }, p.opacity) { p.chooseOpacity(it) }
+                Chips("gap", Prefs.GAPS.zip(listOf("none", "small", "normal", "wide", "wider")), p.gap) { p.chooseGap(it) }
+                if (p.look != Look.PIXEL) Chips("frame", listOf<Pair<Int?, String>>(null to "from the look") + Prefs.BORDERS.map { it to if (it == 0) "none" else "$it" }, p.border) { p.chooseBorder(it) }
+                if (p.look == Look.CLASSIC || p.look == Look.TERMINAL) Toggle("frosted glass", "blurs your picture behind the tiles. night sky always does", p.glass) { p.chooseGlass(it) }
                 Text("see-through tiles show more of your background.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             }
             SettingsPage.COLORS -> {
@@ -180,7 +185,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 Section("app list")
                 Chips("icons per row", Prefs.COLUMNS.map { it to "$it" }, p.columns) { p.chooseColumns(it) }
                 Section("gestures")
-                Toggle("swipe down", "opens your notifications from the home screen", p.swipeDown) { p.chooseSwipeDown(it) }
+                GestureSection(app)
                 Section("hidden apps")
                 HiddenApps(app)
             }
@@ -313,6 +318,36 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         if (app.prefs.theme == Themes.OWN && own != null) ThemeMixer(app, own)
         else if (own == null) Link("mix your own") { app.themes.mix(Recipe.like(Palette.theme), save = true) }
         Toggle("deep black", "a completely black background, whatever the theme", app.prefs.deepBlack) { app.themes.chooseBlack(it) }
+    }
+
+    @Composable private fun GestureSection(app: KittyApp) {
+        val p = app.prefs
+        fun set(old: String, new: String, save: (String) -> Unit) {
+            if (old == new) return
+            save(new)
+            LockService.setAvailable(app, p.locks)
+        }
+        GesturePick(app, "swipe down", p.gestureDown) { g -> set(p.gestureDown, g, p::chooseGestureDown) }
+        GesturePick(app, "double tap on a free spot", p.gestureTap) { g -> set(p.gestureTap, g, p::chooseGestureTap) }
+        termuxTick // nach dem Umweg über Androids Einstellungen neu nachsehen
+        if (p.locks && !LockService.ready) {
+            Link("allow the lock gesture") {
+                runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+            }
+            Text("android only lets an accessibility service lock the screen. pick \"kittylauncher lock gesture\" there. it can't read anything.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        }
+    }
+
+    @Composable private fun GesturePick(app: KittyApp, label: String, now: String, pick: (String) -> Unit) {
+        val kind = Gesture.of(now)
+        Chips(label, Gesture.entries.map { it to it.label }, kind) { if (it != kind) pick(it.id) }
+        if (kind != Gesture.APP) return
+        var list by remember { mutableStateOf(emptyList<LaunchItem>()) }
+        var open by remember { mutableStateOf(Gesture.appKey(now) == null) }
+        LaunchedEffect(Unit) { list = withContext(Dispatchers.IO) { app.apps.items() }.sortedBy { it.label.lowercase() } }
+        val key = Gesture.appKey(now)
+        Link((list.firstOrNull { it.key == key }?.label ?: "no app picked yet") + if (open) "" else " · change") { open = !open }
+        if (open) for (i in list) Choice(i.label, null, i.key == key) { pick(Gesture.app(i.key)); open = false }
     }
 
     /** Ausgeblendete Apps, zum Zurückholen antippen. */

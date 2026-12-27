@@ -30,6 +30,14 @@ object Arrange {
         }
     }
 
+    /** [p] am Rand [side] um [cells] Zellen gezogen (nach rechts und unten positiv). Der Rand gegenüber bleibt, wo er ist. */
+    fun stretch(p: Placement, side: Side, cells: Int, cols: Int, rows: Int): Placement = when (side) {
+        Side.LEFT -> (p.col + cells).coerceIn(0, p.col + p.w - 1).let { p.copy(col = it, w = p.col + p.w - it) }
+        Side.TOP -> (p.row + cells).coerceIn(0, p.row + p.h - 1).let { p.copy(row = it, h = p.row + p.h - it) }
+        Side.RIGHT -> p.copy(w = (p.w + cells).coerceIn(1, maxOf(1, cols - p.col)))
+        Side.BOTTOM -> p.copy(h = (p.h + cells).coerceIn(1, maxOf(1, rows - p.row)))
+    }
+
     private fun nearest(p: Placement, others: List<Placement>, cols: Int, rows: Int): Placement? =
         (0..rows - p.h).flatMap { r -> (0..cols - p.w).map { c -> p.copy(col = c, row = r) } }
             .filter { free(it, others, cols, rows) }
