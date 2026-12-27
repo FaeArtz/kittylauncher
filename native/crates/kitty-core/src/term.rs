@@ -442,7 +442,7 @@ mod tests {
 
     fn start(script: &str) -> Session {
         Session::start(
-            &["/bin/sh".into(), "-c".into(), script.into()],
+            &["/bin/bash".into(), "-c".into(), script.into()],
             &["PATH=/usr/bin:/bin".into(), "TERM=xterm-256color".into()],
             "/",
             5,

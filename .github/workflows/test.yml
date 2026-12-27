@@ -45,4 +45,4 @@ jobs:
             ~/.cargo/registry
             native/target
           key: rust-${{ hashFiles('native/Cargo.lock') }}
-      - run: cargo test --workspace --locked
+      - run: cargo test --workspace --locked --no-fail-fast
