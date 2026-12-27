@@ -75,6 +75,14 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     val rows = if (TIME.containsMatchIn(code)) (OwlValues.num(n.props.opt("pixels")) ?: 0.0).toFloat() else 0f
     val small = remember(id) { arrayOfNulls<SmallShader>(1) }
     DisposableEffect(id) { onDispose { small[0]?.close(); small[0] = null } }
+    val wantsTilt = TILT.containsMatchIn(code) && n.bool("tilt")
+    val context = LocalContext.current
+    val tilt = remember(wantsTilt) { if (wantsTilt) Tilt(context.applicationContext, androidx.core.content.ContextCompat.getDisplayOrDefault(context)) else null }
+    val seen = ctx.visible.value
+    DisposableEffect(tilt, seen) {
+        if (seen) tilt?.start()
+        onDispose { tilt?.stop() }
+    }
     Canvas(modifier) {
         if (size.width < 1 || size.height < 1) return@Canvas
         // liest frame: ein Shader mit time zeichnet mit jedem Bild neu
@@ -85,6 +93,8 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
             drawRect(fallback)
             return@Canvas
         }
+        if (tilt != null) runCatching { shader.setFloatUniform("tilt", tilt.now()) }
+        else if (TILT.containsMatchIn(code)) runCatching { shader.setFloatUniform("tilt", 0f, 0f) }
         guard.trying(id)
         paint.shader = shader
         drawIntoCanvas {
@@ -105,6 +115,7 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     }
 }
 
+private val TILT = Regex("""\buniform\s+float2\s+tilt\b""")
 private val TIME = Regex("""\btime\b""")
 
 /** null = alles gesetzt, "" = ein Bild lädt noch, sonst was nicht stimmt. */

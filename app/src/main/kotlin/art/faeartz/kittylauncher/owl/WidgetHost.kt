@@ -323,6 +323,19 @@ class WidgetHost(
         }
     }
 
+    val switches: List<Switch> = Switch.of(source)
+
+    fun isOn(s: Switch): Boolean = store.restore(instance).optBoolean(s.name, s.default)
+
+    /** Schalter aus dem Kachel-Menü ([Switch]). */
+    fun set(s: Switch, on: Boolean) {
+        scope.launch {
+            if (id == 0L) return@launch
+            handle(Owl.call("setState", id, JSONObject().put("name", s.name).put("value", on)))
+            render()
+        }
+    }
+
     private suspend fun handle(r: JSONObject) {
         if (r.has("error")) {
             _error.value = r.optString("error")

@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -223,6 +224,15 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
                 OutlineButton("shorter") { onResize(p.copy(h = p.h - 1)) }
             }
             Text("to move it, hold it and drag. the screen edge turns the page.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            app.widgets.host(p)?.let { host ->
+                host.switches.forEach { s ->
+                    var on by remember(s.name) { mutableStateOf(host.isOn(s)) }
+                    Row(Modifier.fillMaxWidth().toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { on = it; host.set(s, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(s.label, color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.weight(1f))
+                        Text(if (on) "[on]" else "[off]", color = if (on) Palette.hotPink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+                    }
+                }
+            }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (p.widget == TileTerminals.WIDGET) OutlineButton("command") { showCommand = true }
                 if (p.widget == Pets.WIDGET) OutlineButton("pet") { showPet = true }

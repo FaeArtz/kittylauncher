@@ -186,4 +186,8 @@ if the file has not changed since it was read (ETag). Test against a real Nextcl
 
 - Never `deleteRecursively`: it follows links, `Trees.delete` does not.
 - Create classes with Compose state that belong to `KittyApp` in `KittyApp.onCreate`, not later on another thread.
+- Our own additions to OWL, other OWL apps ignore them: `pixels: 118` on a `Shader` draws it that many pixels high and scales
+  it up (`SmallShader.kt`). `tilt: true` fills `uniform float2 tilt` with the direction of gravity, 0, 0 is upright
+  (`Tilt.kt`). `state sway = true persist // switch: text` shows a switch in the tile menu (`Switches.kt`).
+- `cargo run --example tap-probe -p kitty-core -- file.owl 60 700 200 860 390` taps a widget and prints errors in its handler.
 - OWL features that need Android 13 (shaders) should have a `fallback` in the widget.

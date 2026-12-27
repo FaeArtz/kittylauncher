@@ -1,6 +1,7 @@
 widget "claude potion" {
   size: 4x2
   padding: 0
+  fps: 15
   meta { owl: 10; description: "Your Claude limits as mana. The potion empties while you work and refills at the reset"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
   state said = ""
   source link = file("~/.local/state/kittylauncher/claude-link") every 3s
