@@ -51,6 +51,7 @@ class LinuxService : Service() {
     private val app get() = application as KittyApp
     private var linux = false
     private var setup: Job? = null
+    private var lastStart = 0
 
     /** Erst wenn Linux eingerichtet ist; während der Einrichtung hält der Service nur die App am Leben. */
     private fun startLinux() {
@@ -63,8 +64,8 @@ class LinuxService : Service() {
         update()
     }
 
-    /** Zeigt den Fortschritt und geht am Ende wieder, wenn inzwischen niemand Linux gestartet hat ([startId]). */
-    private fun watchSetup(startId: Int) {
+    /** Zeigt den Fortschritt und geht am Ende wieder, wenn inzwischen niemand Linux gestartet hat. */
+    private fun watchSetup() {
         if (setup?.isActive == true) return
         setup = app.scope.launch(Dispatchers.Main) {
             // Die Einrichtung startet knapp vor dem Service, kann aber noch bei "Idle" oder dem alten Fehler stehen
@@ -78,7 +79,8 @@ class LinuxService : Service() {
                     .setContentTitle(text).setContentIntent(open(this@LinuxService)).setAutoCancel(true).build())
             setup = null
             keepAwake()
-            if (!linux) stopSelf(startId)
+            // Die letzte Nummer: auch "Cancel" kommt als eigener Start an
+            if (!linux) stopSelf(lastStart)
         }
         keepAwake()
     }
@@ -114,6 +116,7 @@ class LinuxService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         if (intent?.action == ACTION_SOUND) app.sound.resume()
         if (intent?.action == ACTION_STOP) {
             // Alles Linux beenden: der Prozess geht mit, auch der Compositor-Thread.
@@ -122,7 +125,7 @@ class LinuxService : Service() {
         }
         if (intent?.action == ACTION_AWAKE) { app.prefs.chooseStayAwake(!app.prefs.stayAwake); update() }
         if (intent?.action == ACTION_CANCEL) app.bootstrap.cancel()
-        else if (app.proot.installed) startLinux() else watchSetup(startId)
+        else if (app.proot.installed) startLinux() else watchSetup()
         return START_STICKY
     }
 
