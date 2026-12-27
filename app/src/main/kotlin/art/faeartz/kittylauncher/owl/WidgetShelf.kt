@@ -190,20 +190,27 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
                         }
                     }
                 }
-                if (r != null && problem == null && !r.has("error")) {
+                val fine = r != null && problem == null && !r.has("error")
+                // Was man importiert hat, muss man auch loswerden, gerade wenn es kaputt ist
+                val drop: @Composable (String) -> Unit = { id ->
+                    val tiles = widgets.placements.value.count { it.widget == id }
+                    OutlineButton(if (tiles > 0) "uninstall ($tiles tile${if (tiles == 1) "" else "s"})" else "uninstall", Palette.dim) {
+                        widgets.uninstall(id)
+                        refresh++
+                        pick = null
+                    }
+                }
+                val mine = (p as? Pick.Local)?.e?.id?.takeIf { it.startsWith("file:") }
+                if (!fine && mine != null) drop(mine)
+                if (fine) {
                     val update = p is Pick.Store && client.isInstalled(p.e.id)
                     // Gezeigt wird die neue Version samt Rechten; dann auch die neue anlegen (Ashleys Fund).
                     // Eine Datei pro Widget: die schon liegenden Kacheln bekommen sie mit.
                     val newer = p is Pick.Store && update && client.installedSha(p.e.id) != p.e.sha256
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (mine != null) drop(mine)
                         if (update) {
-                            val e = (p as Pick.Store).e
-                            val tiles = widgets.placements.value.count { it.widget == "store:${e.id}" }
-                            OutlineButton(if (tiles > 0) "uninstall ($tiles tile${if (tiles == 1) "" else "s"})" else "uninstall", Palette.dim) {
-                                widgets.uninstallStore(e.id)
-                                refresh++
-                                pick = null
-                            }
+                            drop("store:${(p as Pick.Store).e.id}")
                             if (newer) OutlineButton("update") {
                                 val e = (p as Pick.Store).e
                                 client.install(e, source ?: return@OutlineButton)

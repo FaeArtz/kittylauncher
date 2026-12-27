@@ -39,7 +39,14 @@ class Catalog(private val context: Context, private val store: StoreClient) {
         return "file:$safe"
     }
 
+    /** Importierte Datei löschen; Mitgeliefertes bleibt. */
+    fun forget(id: String) { fileOf(userDir, id)?.delete() }
+
     companion object {
+        /** Die Datei zu `file:name.owl`, nie außerhalb von [dir]. */
+        fun fileOf(dir: File, id: String): File? = id.removePrefix("file:").takeIf { id.startsWith("file:") && it.endsWith(".owl") && '/' !in it }?.let { File(dir, it) }
+
+
         /** `widget "name" {` → name, sonst der Dateiname. */
         fun title(src: String, file: String): String =
             Regex("""^\s*(?:widget|face|app|panel)\s+"([^"]+)"""", RegexOption.MULTILINE).find(src)?.groupValues?.get(1) ?: file.removeSuffix(".owl")

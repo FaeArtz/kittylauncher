@@ -120,12 +120,11 @@ class Widgets(private val app: KittyApp) {
         update(_placements.value.filter { it.instance != p.instance })
     }
 
-    /** Store-Widget ganz entfernen: alle Kacheln davon, die Datei und seine Rechte. */
-    fun uninstallStore(id: String) {
-        val widget = "store:$id"
+    /** Widget aus dem Store oder einer Datei ganz entfernen: alle Kacheln davon, die Datei und seine Rechte. */
+    fun uninstall(widget: String) {
         _placements.value.filter { it.widget == widget }.forEach { take(it); store.forget(it.instance) }
         _removed.value?.takeIf { it.widget == widget }?.let(::forgetRemoved)
-        storeClient.uninstall(id)
+        if (widget.startsWith("store:")) storeClient.uninstall(widget.removePrefix("store:")) else catalog.forget(widget)
         permissions.forget(widget)
     }
 
