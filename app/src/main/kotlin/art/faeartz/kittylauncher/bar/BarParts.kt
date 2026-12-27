@@ -70,6 +70,12 @@ internal fun Bar(app: KittyApp, query: String, onQuery: (String) -> Unit, agent:
     }
 }
 
+/** Ergebnis einer Rechnung in die Zwischenablage; ab Android 13 zeigt das System das selbst an. */
+internal fun copyAnswer(context: android.content.Context, text: String) {
+    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("result", text))
+    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "copied: $text", android.widget.Toast.LENGTH_SHORT).show()
+}
+
 /** Steht statt der Leiste da, solange das Mikrofon an ist: antippen heißt fertig, × verwirft. */
 @Composable
 internal fun ListeningBar(voice: Voice, onStop: () -> Unit) {
@@ -93,15 +99,23 @@ internal fun ListeningBar(voice: Voice, onStop: () -> Unit) {
 @Composable
 internal fun Results(
     app: KittyApp, hints: Map<LaunchItem, String>, matches: List<LaunchItem>, query: String, icons: Boolean, agent: Agent?,
-    open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, ask: (String) -> Unit, modifier: Modifier,
+    open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit, ask: (String) -> Unit, modifier: Modifier, copy: (String) -> Unit,
 ) {
-    val r = route(query, matches)
+    val answer = remember(query) { art.faeartz.kittylauncher.apps.Calc.answer(query) }
+    val r = route(query, matches, answer)
     // Nah an der Leiste = wichtigster Treffer, darum von unten nach oben
     LazyColumn(modifier, reverseLayout = true) {
         item(key = "agent") {
             Row(Modifier.fillMaxWidth().clickable { ask(query.trim()) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("→ ", color = Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
                 Text("ask ${agent?.label ?: "agent"}", color = if (r is Route.Ask) Palette.pink else Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
+            }
+        }
+        if (answer != null) item(key = "answer") {
+            Row(Modifier.fillMaxWidth().clickable { copy(answer) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("= $answer", color = if (r is Route.Copy) Palette.pink else Palette.foreground, fontFamily = Mono, fontSize = 22.sp,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+                Text("tap to copy", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp))
             }
         }
         items(matches.take(30), key = { it.key }) { item ->

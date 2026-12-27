@@ -330,7 +330,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
             bgPaint.color = theme.second or OPAQUE
             // Tropfen wie in Android: die Spitze zeigt auf die Ecke der Markierung
             val rad = HANDLE_DP * density / 2
-            val cx = if (end) x + rad else x - rad
+            val cx = knob(x, end)
             canvas.drawCircle(cx, y + rad, rad, bgPaint)
             canvas.drawRect(minOf(x, cx), y, maxOf(x, cx), y + rad, bgPaint)
         }
@@ -352,6 +352,12 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         if (end) paddingLeft + (s.selEndCol + 1) * cellW to paddingTop + (s.selEndRow + 1) * cellH
         else paddingLeft + s.selStartCol * cellW to paddingTop + (s.selStartRow + 1) * cellH
 
+    /** Mitte des Tropfens: außen an der Ecke, am Bildrand nach innen gedreht. */
+    private fun knob(x: Float, end: Boolean): Float {
+        val r = HANDLE_DP * density / 2
+        return if (end) (if (x + 2 * r > width) x - r else x + r) else if (x - 2 * r < 0) x + r else x - r
+    }
+
     private fun rowAt(y: Float) = kotlin.math.floor((y - paddingTop) / cellH).toInt().coerceIn(0, rows() - 1)
     private fun colAt(x: Float) = kotlin.math.floor((x - paddingLeft) / cellW).toInt().coerceIn(0, cols() - 1)
 
@@ -361,7 +367,7 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         val reach = 26 * density
         fun far(end: Boolean) = handle(s, end).let { (hx, hy) ->
             val r = HANDLE_DP * density / 2
-            kotlin.math.hypot(x - (if (end) hx + r else hx - r), y - (hy + r))
+            kotlin.math.hypot(x - knob(hx, end), y - (hy + r))
         }
         return listOf(true, false).minBy(::far).takeIf { far(it) < reach }
     }

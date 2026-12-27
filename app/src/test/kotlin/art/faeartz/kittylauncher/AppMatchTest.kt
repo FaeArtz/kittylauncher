@@ -25,6 +25,20 @@ class AppMatchTest {
         assertEquals(emptyList<LaunchItem>(), matchApps(apps, "xyz"))
     }
 
+    @Test fun tippfehler() {
+        val all = apps + app("Chrome") + app("Calculator") + app("Twitter") + app("Über mich")
+        fun of(q: String) = matchApps(all, q).map { it.label }
+        assertEquals(listOf("Chrome"), of("chrmoe"))
+        assertEquals(listOf("Chrome"), of("crome"))
+        assertEquals(listOf("Chrome"), of("chrmo"))
+        assertEquals(listOf("Calculator"), of("calculater"))
+        assertEquals(listOf("Firefox"), of("firfeox"))
+        assertEquals(listOf("Google Maps"), of("googel"))
+        assertEquals(listOf("Über mich"), of("uber"))
+        // andere Wörter bleiben Fragen an den Agent
+        for (q in listOf("wetter", "hallo", "xyz", "mas", "chrmoe bitte")) assertEquals(q, emptyList<String>(), of(q))
+    }
+
     @Test fun stichworteZuletzt() {
         val all = apps + LaunchItem.Terminal
         assertEquals(listOf("Terminal"), matchApps(all, "bash").map { it.label })

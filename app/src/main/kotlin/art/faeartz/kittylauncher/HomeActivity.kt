@@ -285,6 +285,7 @@ class HomeActivity : KittyActivity() {
             when (val r = route(text, if (text.isBlank()) emptyList() else matchApps(items, text))) {
                 is Route.Open -> open(r.item)
                 is Route.Ask -> ask(r.text)
+                is Route.Copy -> art.faeartz.kittylauncher.bar.copyAnswer(this@HomeActivity, r.text)
                 is Route.Termux -> { leaving = true; repo.runInTermux(this@HomeActivity, r.command) }
                 Route.Nothing -> {}
             }
@@ -329,7 +330,7 @@ class HomeActivity : KittyActivity() {
             var drawerReady by remember { mutableStateOf(false) }
             LaunchedEffect(items.isEmpty()) { if (items.isNotEmpty()) { delay(400); drawerReady = true } }
             Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().onSizeChanged { sheet.height = it.height.coerceAtLeast(1).toFloat() }) {
-                if (searching) Results(app, hints, matches, query, prefs.showIcons, prefs.agent, ::open, { menuFor = it }, ::ask, Modifier.fillMaxSize())
+                if (searching) Results(app, hints, matches, query, prefs.showIcons, prefs.agent, ::open, { menuFor = it }, ::ask, Modifier.fillMaxSize()) { art.faeartz.kittylauncher.bar.copyAnswer(this@HomeActivity, it) }
                 Column(Modifier.fillMaxSize().stage({ homeShown }) {
                     alpha = (1f - sheet.progress * 1.6f).coerceIn(0f, 1f)
                     translationY = -sheet.progress * size.height * 0.12f
@@ -418,6 +419,10 @@ class HomeActivity : KittyActivity() {
             when (action) {
                 "fav" -> prefs.toggleFavorite(item.key)
                 "hide" -> prefs.hideApp(item.key, item.key !in prefs.hiddenApps)
+                // Android fragt selbst noch einmal nach
+                "uninstall" -> if (item is LaunchItem.AndroidApp) runCatching {
+                    startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
                 "info" -> if (item is LaunchItem.AndroidApp) startActivity(
                     Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 )
@@ -704,7 +709,10 @@ class HomeActivity : KittyActivity() {
                 MenuEntry("move to…  (${app.prefs.groupOf(item).label.lowercase()})") { moving = true }
                 // Die Einstellungen bleiben immer in der Liste, dort holt man Verstecktes zurück
                 if (item != LaunchItem.Settings) MenuEntry(if (item.key in app.prefs.hiddenApps) "show in the app list" else "hide from the app list") { onAction("hide") }
-                if (item is LaunchItem.AndroidApp) MenuEntry("app info") { onAction("info") }
+                if (item is LaunchItem.AndroidApp) {
+                    MenuEntry("app info") { onAction("info") }
+                    if (remember(item) { app.apps.removable(item) }) MenuEntry("uninstall", color = Palette.hotPink) { onAction("uninstall") }
+                }
             }
         }
     }

@@ -108,6 +108,7 @@ class AssistActivity : KittyActivity() {
             when (val r = route(text, if (text.isBlank()) emptyList() else matchApps(items, text))) {
                 is Route.Open -> open(r.item)
                 is Route.Ask -> ask(r.text)
+                is Route.Copy -> { copyAnswer(this, r.text); finish() }
                 is Route.Termux -> { repo.runInTermux(this, r.command); finish() }
                 Route.Nothing -> {}
             }
@@ -131,7 +132,7 @@ class AssistActivity : KittyActivity() {
                     // Daneben schließt, hier drin nicht
                     .pointerInput(Unit) { detectTapGestures {} },
             ) {
-                if (query.isNotBlank()) Results(app, emptyMap(), matches, query, prefs.showIcons, prefs.agent, ::open, {}, ::ask, Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(horizontal = 6.dp))
+                if (query.isNotBlank()) Results(app, emptyMap(), matches, query, prefs.showIcons, prefs.agent, ::open, {}, ::ask, Modifier.fillMaxWidth().heightIn(max = 320.dp).padding(horizontal = 6.dp)) { copyAnswer(this@AssistActivity, it); finish() }
                 if (voice.state != Voice.State.Idle) ListeningBar(voice, ::speak)
                 else Bar(app, query, onQuery = { query = it }, agent = prefs.agent, onEnter = { if (!isFinishing) submit(query) },
                     onAgent = { choosing = "" }, onMic = ::speak, focusRequester = field)

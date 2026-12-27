@@ -33,6 +33,9 @@
     <!-- dasselbe auf Android 10 (dort gibt es "alle Dateien" noch nicht) -->
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
 
+    <!-- "uninstall" im App-Menü; Android fragt dabei selbst nach -->
+    <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
+
     <!-- Eigene Updates aus den GitHub-Veröffentlichungen, erst auf Antippen -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 

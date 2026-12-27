@@ -93,6 +93,11 @@ class AppRepository(private val context: Context) {
         val HIDDEN_LINUX_APPS = setOf("foot", "footclient", "foot-server")
     }
 
+    /** Mitgelieferte Apps lassen sich nicht deinstallieren. */
+    fun removable(item: LaunchItem.AndroidApp): Boolean = runCatching {
+        pm.getApplicationInfo(item.packageName, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM == 0
+    }.getOrDefault(false)
+
     /** .desktop aus dem System und aus ~/.local; die Nutzerdatei gewinnt bei gleicher ID. */
     fun linuxApps(): List<LaunchItem.LinuxApp> {
         val root = app.proot.rootfs

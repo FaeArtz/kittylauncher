@@ -17,6 +17,13 @@ class RouteTest {
         assertEquals(Route.Ask("htop"), route("htop", emptyList()))
     }
 
+    @Test fun rechnungenWerdenKopiert() {
+        assertEquals(Route.Copy("84"), route("12*7", emptyList()))
+        // heißt eine App genau so, geht sie vor
+        val app = LaunchItem.AndroidApp("1+1", "org.one", "A", Group.Other)
+        assertEquals(Route.Open(app), route("1+1", listOf(app)))
+    }
+
     @Test fun leerTutNichts() {
         assertEquals(Route.Nothing, route("   ", listOf(firefox)))
     }
