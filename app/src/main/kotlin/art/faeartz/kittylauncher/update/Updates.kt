@@ -64,6 +64,15 @@ class Updates(private val app: KittyApp) {
 
     fun install() {
         val r = available ?: return
+        if (busy) return
+        // Vor dem Laden sagen, was danach sowieso nicht ginge
+        if (BuildConfig.DEBUG) { status = "this is a test build. $REINSTALL"; return }
+        if (!app.packageManager.canRequestPackageInstalls()) {
+            status = "allow kittylauncher to install apps, then come back and tap install again"
+            val ask = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${app.packageName}"))
+            runCatching { app.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+            return
+        }
         work("downloading ${r.tag} …") {
             val apk = withContext(Dispatchers.IO) { download(r) }
             status = "android will ask you in a moment"
@@ -173,6 +182,7 @@ class Updates(private val app: KittyApp) {
         private const val TAG = "update"
         private const val CHANNEL = "updates"
         private const val DAY = 24 * 3600_000L
+        const val REINSTALL = "android can't update it: save a backup, uninstall it, install the release from github and restore"
         const val REPO = "https://github.com/FaeArtz/kittylauncher"
         private const val API = "https://api.github.com/repos/FaeArtz/kittylauncher/releases?per_page=10"
     }
@@ -191,7 +201,7 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_SUCCESS -> app.updates.status = "installed"
             PackageInstaller.STATUS_FAILURE_ABORTED -> app.updates.status = "cancelled"
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                app.updates.status = "does not match the installed app (different signing key?)"
+                app.updates.status = "the installed app has a different signing key. ${Updates.REINSTALL}"
             else -> app.updates.status = "failed ($s): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}"
         }
     }

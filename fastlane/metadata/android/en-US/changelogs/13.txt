@@ -1,0 +1,8 @@
+- pull the edges of a tile to resize it
+- choose what swiping down and double tapping do, even lock the screen
+- gap, frame and frosted glass for the tiles
+- claude code widgets: your limits and what your agents are doing
+- keyboard suggestions work in the terminal
+- pixel widgets run smoother and can react to how you hold the phone
+- imported widgets can be uninstalled
+- clearer messages when an update can't be installed

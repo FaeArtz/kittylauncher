@@ -42,6 +42,9 @@ any other app. It doesn't read what's on your screen. With a keyboard or gamepad
 Settings → backup saves your settings, widgets, notes and cats to one file, and brings them back on a new phone. Passwords,
 permissions and the files inside Linux are not in it.
 
+Long press a tile and pull its edges to resize it. In the settings you choose what swiping down and double tapping do, and
+how the tiles look: gap, frame and frosted glass.
+
 ### Cats
 
 Tap a cat when it got food. It sleeps when it's full, wakes up when it's nearly time, and begs when it's late. It also
@@ -82,7 +85,9 @@ The song that's playing with its cover, calendar, a sticky note, battery, clock,
 built in, and a real terminal you can put on the home screen. The widgets of your other Android apps work too. There is also a pixel pet, one of twelve animals. You can stroke it, feed it and throw
 a ball, and it never gets sick or sad when you forget it. To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
 [widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
-from Omalauncher, and can draw images, shaders and 3D scenes. Before you add one, you see which commands it runs and which servers it talks to.
+from Omalauncher, and can draw images, shaders and 3D scenes. If you use Claude Code in Linux, three widgets show your
+limits and which agents are working or waiting for you. They change nothing in Claude Code until you tap "connect", and
+removing them takes it out again. Before you add one, you see which commands it runs and which servers it talks to.
 
 ## Which graphics chips
 
