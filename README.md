@@ -20,82 +20,114 @@ Once a day the app checks GitHub for a new version. It only installs one when yo
 
 ## What's in it
 
-### Home and apps
+### Home screen
 
-Swipe up for all apps. They are sorted into groups like social, money or games, and if one is in the wrong place, long
-press it and pick another group. The same menu shows the shortcuts of an app (like a new tab, only while kittylauncher is
-your default launcher), can uninstall it, or hide it from the list, the search still finds it. Apps from a work profile are marked. If you
-want, icons get a dot when there is a new notification. Swipe down for your notifications, or long
-press an empty spot on the home screen to change how it looks. Up to six favorites stay on the home screen. You can show icons or a plain text list.
+Swipe up for all apps, swipe down for your notifications. Long press an empty spot to change how the home screen looks.
+You can pin up to six favorites, as icons or as a plain text list.
+
 There are four looks (classic, terminal, night sky and pixel) and several color themes, or the colors come from your
-wallpaper. You can also mix your own theme with four sliders, make the background completely black, and change the corners
-and transparency of the tiles. The background can be your own picture, a gif or one of four moving scenes. They slow down when
-you leave the phone alone and stop after a minute. In two of the looks a pixel cat, fox, bunny, bat, frog or ghost
-sits next to the clock.
-On a Galaxy Z Flip, add the kittylauncher widget to the cover screen, a tap opens the launcher out there.
+wallpaper. You can also mix your own theme with four sliders and make the background completely black. In two of the looks
+a pixel cat, fox, bunny, bat, frog or ghost sits next to the clock.
 
-The bar at the bottom opens apps after a few letters, even with a typo. It also calculates (`80 + 19%`) and converts units
-(`5 km in mi`). Whole sentences go to a coding agent if you set one up: Claude
-Code, opencode, Codex, Copilot, Gemini, Qwen Code or Crush. The microphone takes dictation, with the speech recognition of your phone or offline with
-Whisper. If you make kittylauncher your assistant app (settings → agent), holding the power button opens the same bar over
-any other app. It doesn't read what's on your screen. With a keyboard or gamepad, the settings list the shortcuts.
+The background can be your own picture, a gif or one of four moving scenes. They slow down when you leave the phone alone
+and stop after a minute.
 
-Settings → backup saves your settings, widgets, notes and cats to one file, and brings them back on a new phone. Passwords,
-permissions and the files inside Linux are not in it.
+Long press a tile and pull its edges to resize it, or pick "whole page" in its menu to give it a page of its own. Corners,
+transparency, gap, frame and frosted glass are in the settings. So is what swiping down and double tapping do.
 
-Long press a tile and pull its edges to resize it. In the settings you choose what swiping down and double tapping do, and
-how the tiles look: gap, frame and frosted glass. "Whole page" in the menu of a tile gives a widget a page of its own.
+On a Galaxy Z Flip, add the kittylauncher widget to the cover screen. A tap opens the launcher out there.
 
-The app speaks English and German. Switch under settings → look, or on the first welcome screen.
+### Apps
+
+All apps are sorted into groups like social, money or games. If one is in the wrong place, long press it and pick another
+group. The same menu can uninstall an app or hide it from the list (the search still finds it). It also shows the app's
+shortcuts, like a new tab, but only while kittylauncher is your default launcher.
+
+Apps from a work profile are marked. If you want, icons get a dot when there is a new notification.
+
+### The bar at the bottom
+
+- Opens apps after a few letters, even with a typo
+- Calculates (`80 + 19%`) and converts units (`5 km in mi`)
+- Sends whole sentences to a coding agent if you set one up: Claude Code, opencode, Codex, Copilot, Gemini, Qwen Code or
+  Crush
+- Takes dictation, with the speech recognition of your phone or offline with Whisper
+
+If you make kittylauncher your assistant app (in the settings under agent), holding the power button opens the same bar
+over any other app. It doesn't read what's on your screen.
 
 ### Cats
 
 Tap a cat when it got food. It sleeps when it's full, wakes up when it's nearly time, and begs when it's late. It also
-keeps track of the litter box, medication, weight and vet visits, and can remind you. You can recolor the cats or redraw
-them pixel by pixel. If two people feed the same cats, both phones can share them through your own Nextcloud.
+keeps track of the litter box, medication, weight and vet visits, and can remind you.
+
+You can recolor the cats or redraw them pixel by pixel. If two people feed the same cats, both phones can share them
+through your own Nextcloud.
+
+### Widgets
+
+Built in are the song that's playing with its cover, calendar, a sticky note, battery, clock, weather, 2048, pacman updates
+and a real terminal. There is also a pixel pet, one of twelve animals. You can stroke it, feed it and throw a ball, and it
+never gets sick or sad when you forget it. The widgets of your other Android apps work too.
+
+To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
+[widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
+from Omalauncher, and can draw images, shaders and 3D scenes. Before you add one, you see which commands it runs and which
+servers it talks to.
+
+You can also describe a widget and let your agent build it. You get the same preview, and it only runs once you add it. If
+you'd rather write one yourself, start with the [widget guide](app/src/main/assets/guest/WIDGETS.md).
+
+If you use Claude Code in Linux, three widgets show your limits and which agents are working or waiting for you. They
+change nothing in Claude Code until you tap "connect", and removing them takes it out again.
+
+### Icons
+
+Three pixel art sets are built in: plain, shaded and cats. More are in the icon store, in the settings under colors and
+icons. You can draw your own in any text editor and
+[send them in](https://github.com/FaeArtz/kittylauncher-widgets/blob/main/icons/README.md).
+
+Normal icon packs work too, the same ones Nova, ADW and Lawnchair use. Linux apps get icons from the pack as well, matched
+by name. You can show any pack in the colors of your theme.
 
 ### Linux
 
 Arch Linux ARM runs in proot, so no root and no unlocked bootloader. The setup asks who you want to be (root or your own
-user) and which packages you want, nothing is preselected. There is a terminal with Nerd Font icons, and every Linux
-window gets its own card in Android's recent apps. Long press in the terminal to select and copy. GTK apps take the colors of
-your theme, and a button in the notification keeps Linux awake while the screen is off. One finger is the mouse, two or more reach the app as fingers, so you
-can pinch.
-Sound from Linux apps comes out of your phone's speaker or headphones, and goes quiet when you take a call or start music
-somewhere else. Linux doesn't get the microphone. Programs that only know ALSA need `pacman -S pulseaudio-alsa` first.
-There is also an experimental switch for running 3D on the [graphics chip](#which-graphics-chips).
+user) and which packages you want, nothing is preselected.
+
+- The terminal has Nerd Font icons. Long press to select and copy
+- Every Linux window gets its own card in Android's recent apps
+- One finger is the mouse, two or more reach the app as fingers, so you can pinch
+- GTK apps take the colors of your theme
+- A button in the notification keeps Linux awake while the screen is off
+- Sound comes out of your phone's speaker or headphones, and goes quiet when you take a call or start music somewhere else.
+  Programs that only know ALSA need `pacman -S pulseaudio-alsa` first. Linux doesn't get the microphone
+- 3D on the graphics chip is an experimental switch, [see below](#which-graphics-chips)
+
+If you already use Termux, kittylauncher can run commands and agents there too.
+
+### purr
 
 Inside Linux, the `purr` command talks to the phone: battery, notifications, clipboard, files, location, calendar and more.
-With `purr screen` an agent can read the screen, tap and type, either only in apps you pick or in all of them. A
-banner with a stop button stays on top while it does. Passwords, Android's settings and kittylauncher itself are
-always off limits.
 
 ```sh
 purr notify "done" "the build is finished"
 purr get Camera/cat.jpg .
 ```
 
-If you already use Termux, kittylauncher can run commands and agents there too.
+With `purr screen` an agent can read the screen, tap and type, either only in apps you pick or in all of them. A banner
+with a stop button stays on top while it does. Passwords, Android's settings and kittylauncher itself are always off
+limits.
 
-### Icon packs
+### Backup, languages, keyboard
 
-Settings → colors and icons lists the icon packs on your phone, the same ones Nova, ADW and Lawnchair use. Linux apps get
-icons from the pack too, matched by name. You can also show any pack in the colors of your theme.
-Three pixel art sets are built in: simple shapes, shaded, and pixel cats.
-Three pixel sets are built in: plain, shaded and cats. More come from the icon store on the same page. You can draw your own in any text editor and send them in.
+The backup in the settings saves your settings, widgets, notes, cats and pixel icon packs to one file, and brings them back
+on a new phone. Passwords, permissions and the files inside Linux are not in it. The file is not encrypted, so keep it
+somewhere private.
 
-### Widgets
+The app speaks English and German. You can switch on the first welcome screen or in the settings under look.
 
-The song that's playing with its cover, calendar, a sticky note, battery, clock, weather, 2048 and pacman updates are
-built in, and a real terminal you can put on the home screen. The widgets of your other Android apps work too. There is also a pixel pet, one of twelve animals. You can stroke it, feed it and throw
-a ball, and it never gets sick or sad when you forget it. To-do lists, dice, an initiative tracker, GitHub squares, Snake and more are in the
-[widget store](https://github.com/FaeArtz/kittylauncher-widgets). They are small text files in OWL, the widget language
-from Omalauncher, and can draw images, shaders and 3D scenes. If you use Claude Code in Linux, three widgets show your
-limits and which agents are working or waiting for you. They change nothing in Claude Code until you tap "connect", and
-removing them takes it out again. Before you add one, you see which commands it runs and which servers it talks to.
-
-You can also describe a widget and let your agent build it. You see a preview and what it may do, and it only runs once you
-add it.
+With a keyboard or gamepad, the settings list the shortcuts.
 
 ## Which graphics chips
 
@@ -119,9 +151,10 @@ restarts, leave it off. Like everything here it comes without warranty.
 
 - Every `purr` area is off until you switch it on
 - Phone files are off too. You can share single folders, or give Linux the whole storage. **Whatever you share, every
-  program in Linux can read, change and delete. That includes the agents**
-- No ads, no tracking, no account. The app itself connects to GitHub (updates, widget store), archlinuxarm.org (Linux
-  setup), huggingface.co (only if you download a speech model) and your Nextcloud if you share the cats. Widgets, agents and Linux programs make their own connections
+  program in Linux can read, change and delete. That includes the agents.**
+- No ads, no tracking, no account. The app itself connects to GitHub (updates, widget and icon store), archlinuxarm.org
+  (Linux setup), huggingface.co (only if you download a speech model) and your Nextcloud if you share the cats
+- Widgets, agents and Linux programs make their own connections. The built-in weather widget uses wttr.in
 
 ## Known problems
 
