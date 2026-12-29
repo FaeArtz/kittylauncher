@@ -173,6 +173,9 @@ object Purr {
 
     /** Wohin die Anleitung für die Agents geht, relativ zum Home. */
     val AGENT_FILES = listOf(".claude/CLAUDE.md", ".config/opencode/AGENTS.md", ".codex/AGENTS.md")
+
+    /** Dasselbe für die übrigen, aber nur, wenn ihr Ordner schon da ist: wer sie nicht benutzt, bekommt keine Ordner davon. */
+    val AGENT_FILES_IF_USED = listOf(".copilot/copilot-instructions.md", ".gemini/GEMINI.md", ".qwen/QWEN.md", ".config/crush/CRUSH.md")
 }
 
 /** Kleines JSON ohne org.json (das gibt es in Unit-Tests nicht). */

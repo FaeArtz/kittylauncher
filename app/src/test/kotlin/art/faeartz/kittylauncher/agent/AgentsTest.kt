@@ -14,6 +14,10 @@ class AgentsTest {
         assertEquals("claude 'räum /tmp auf'", Agent.Claude.command("räum /tmp auf"))
         assertEquals("opencode --prompt 'hi'", Agent.OpenCode.command(" hi "))
         assertEquals("codex", Agent.Codex.command(""))
+        for (a in listOf(Agent.Copilot, Agent.Gemini, Agent.Qwen)) assertEquals("${a.binary} -i 'it'\\''s'", a.command("it's"))
+        // --prompt heißt bei Crush etwas anderes (eingebaute Vorlage ersetzen), "crush run" fragt nicht nach Erlaubnis
+        assertEquals("crush", Agent.Crush.command("hi"))
+        assertEquals(Agent.entries.size, Agent.entries.map { it.id }.toSet().size)
     }
 
     @Test fun installiertBeiBedarf() {

@@ -370,6 +370,10 @@ class AppRepository(private val context: Context) {
         }
 
     fun ask(from: Context, agent: Agent, prompt: String) {
+        if (!agent.takesPrompt && prompt.isNotBlank()) {
+            app.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("question", prompt.trim()))
+            toast("${agent.label} can't take a question at the start. it's copied, paste it there")
+        }
         if (app.prefs.agentBackend == "termux") {
             val run = agent.command(prompt)
             val cmd = art.faeartz.kittylauncher.termux.TermuxIntents.agentCommand(agent.binary, agent.npmPackage, agent.label, run)

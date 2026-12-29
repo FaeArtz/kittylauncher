@@ -5,7 +5,7 @@ import art.faeartz.kittylauncher.linux.Proot
 import java.io.File
 
 /**
- * Sagt den Agents (Claude Code, opencode, Codex) Bescheid, dass es `purr` gibt: ein verwalteter Block in
+ * Sagt den Agents (Claude Code, opencode, Codex und die anderen) Bescheid, dass es `purr` gibt: ein verwalteter Block in
  * ihren globalen Anleitungsdateien, für root und den eigenen Benutzer. Was sonst in den Dateien steht, bleibt.
  */
 object PurrAgents {
@@ -16,7 +16,8 @@ object PurrAgents {
 
     /** Die Dateien können Links sein (Dotfiles-Repo), auch absolute: die meinen Linux, nicht Android. */
     fun writeHome(rootfs: File, home: String) {
-        for (rel in Purr.AGENT_FILES) runCatching {
+        val used = Purr.AGENT_FILES_IF_USED.filter { GuestFs.resolve(rootfs, "$home/${it.substringBeforeLast('/')}")?.isDirectory == true }
+        for (rel in Purr.AGENT_FILES + used) runCatching {
             val f = GuestFs.resolve(rootfs, "$home/$rel") ?: return@runCatching
             // Dort hängt im laufenden Linux der Handy-Speicher; im Rootfs läge die Datei unsichtbar darunter
             if (f.startsWith(File(rootfs, "sdcard"))) return@runCatching
