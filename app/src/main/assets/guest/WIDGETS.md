@@ -124,7 +124,7 @@ computer). Nothing is read from the network unless you set that up.
 
 To fetch the same JSON from an https address instead, copy the widget and swap its `extra` source, keeping the name:
 
-```owl
+```
 source extra = http("https://example.org/agents.json") every 30s
 ```
 
