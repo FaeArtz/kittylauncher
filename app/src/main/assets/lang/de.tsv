@@ -277,7 +277,7 @@ restore	zurückholen
 this replaces your settings, favorites and widgets{}. the launcher restarts and closes running linux programs. you can go back afterwards.	das ersetzt deine Einstellungen, Favoriten und Widgets{}. Der Launcher startet neu und beendet laufende Linux-Programme. Du kannst danach zurück.
 , and your cats	, und deine Katzen
 restoring …	hole zurück …
-one file with your settings, favorites, widgets, notes, cats and background picture. it is not encrypted, so keep it somewhere private.	eine Datei mit deinen Einstellungen, Favoriten, Widgets, Notizen, Katzen und Hintergrundbild. Sie ist nicht verschlüsselt, heb sie also privat auf.
+one file with your settings, favorites, widgets, notes, cats, pixel icon packs and background picture. it is not encrypted, so keep it somewhere private.	eine Datei mit deinen Einstellungen, Favoriten, Widgets, Notizen, Katzen, Pixel-Icon-Packs und Hintergrundbild. Sie ist nicht verschlüsselt, heb sie also privat auf.
 not in it: passwords, what you allowed linux and agents to do, and the files inside linux.	nicht drin: Passwörter, was du Linux und Agents erlaubt hast, und die Dateien in Linux.
 save a backup	Sicherung speichern
 no app for files found	keine App für Dateien gefunden
@@ -1169,3 +1169,5 @@ style is plain, shaded or cat, not {}	style ist plain, shaded oder cat, nicht {}
 the icon store needs a newer kittylauncher	der Icon-Store braucht ein neueres kittylauncher
 the file does not match its checksum	die Datei passt nicht zu ihrer Prüfsumme
 the name needs letters from a to z or numbers	der Name braucht Buchstaben von a bis z oder Zahlen
+icon packs	Icon-Packs
+no pack	kein Pack

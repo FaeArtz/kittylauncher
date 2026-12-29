@@ -82,7 +82,7 @@ If you already use Termux, kittylauncher can run commands and agents there too.
 Settings → colors and icons lists the icon packs on your phone, the same ones Nova, ADW and Lawnchair use. Linux apps get
 icons from the pack too, matched by name. You can also show any pack in the colors of your theme.
 Three pixel art sets are built in: simple shapes, shaded, and pixel cats.
-More come from the icon store in the settings. You can draw your own in any text editor and send them in.
+Three pixel sets are built in: plain, shaded and cats. More come from the icon store on the same page. You can draw your own in any text editor and send them in.
 
 ### Widgets
 

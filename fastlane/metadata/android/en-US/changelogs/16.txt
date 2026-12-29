@@ -1,0 +1,5 @@
+- pixel icons for your apps, in three styles: plain, shaded and cats
+- an icon store with packs people made, and you can use your own icon file
+- the agent room has up to twelve desks and can show agents from your other computers
+- the built-in widgets speak german too
+- icon packs are part of the backup

@@ -58,7 +58,7 @@ fun BackupSection(app: KittyApp, section: @Composable (String) -> Unit, toggle: 
         val b = o.backup
         Note(tr("saved {} with kittylauncher {}", at(b.created), b.app), Palette.lilac)
         Note(listOfNotNull(tr("settings and favorites"), count(b.placements.size, tr("widget"), tr("widgets")), b.cats.takeIf { it > 0 }?.let { count(it, tr("cat"), tr("cats")) },
-            tr("background picture").takeIf { Backup.PICTURE in b.files }).joinToString(" · "), Palette.foreground)
+            tr("background picture").takeIf { Backup.PICTURE in b.files }, tr("icon packs").takeIf { b.files.keys.any { it.startsWith("icons/") } }).joinToString(" · "), Palette.foreground)
         // Startet erst auf Antippen, soll aber vorher zu sehen sein
         val commands = b.placements.filter { it.widget == art.faeartz.kittylauncher.terminal.TileTerminals.WIDGET }.mapNotNull { p ->
             (b.prefs["owl"]?.get("values:${p.instance}") as? String)?.let { org.json.JSONObject(it).optString("command") }?.ifBlank { null }
@@ -76,7 +76,7 @@ fun BackupSection(app: KittyApp, section: @Composable (String) -> Unit, toggle: 
             OutlineButton(tr("cancel"), Palette.dim) { if (!busy) { opened = null; said = null } }
         }
     } else {
-        Note(tr("one file with your settings, favorites, widgets, notes, cats and background picture. it is not encrypted, so keep it somewhere private."))
+        Note(tr("one file with your settings, favorites, widgets, notes, cats, pixel icon packs and background picture. it is not encrypted, so keep it somewhere private."))
         Note(tr("not in it: passwords, what you allowed linux and agents to do, and the files inside linux."))
         // Bricht um, statt auf schmalen Bildschirmen abzuschneiden
         FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

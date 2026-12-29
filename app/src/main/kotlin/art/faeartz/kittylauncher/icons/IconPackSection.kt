@@ -46,7 +46,7 @@ fun IconPackSection(app: KittyApp, seen: Int, choice: @Composable (String, Strin
     }
     fun choose(id: String?) { app.prefs.chooseIconPack(id); scope.launch(Dispatchers.IO) { app.apps.refreshIcons() } }
     val now = app.prefs.iconPack
-    choice("none", tr("the icons your apps come with"), now == null) { choose(null) }
+    choice(tr("no pack"), tr("the icons your apps come with"), now == null) { choose(null) }
     for (s in PixelStyle.entries) choice(tr(s.label), tr(s.about), now == s.id) { choose(s.id) }
     IconStoreSection(app, ::choose, choice, link)
     packs?.let { list ->
