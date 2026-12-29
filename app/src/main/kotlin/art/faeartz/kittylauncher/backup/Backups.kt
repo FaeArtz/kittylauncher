@@ -122,7 +122,7 @@ class Backups(private val app: KittyApp) {
                     is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
                 }
                 // Aus der Begrüßung heraus: weiter mit dem nächsten Schritt statt noch einmal "hello"
-                if (file == "kitty" && !own && !sp.getBoolean("welcomed", false)) e.putString("welcomeStep", WelcomeStep.entries[1].name)
+                if (file == "kitty" && !own && !sp.getBoolean("welcomed", false)) e.putString("welcomeStep", WelcomeStep.entries[1].name).putBoolean("welcomeRestored", true)
                 check(e.commit()) { "could not save $file" }
             }
         }

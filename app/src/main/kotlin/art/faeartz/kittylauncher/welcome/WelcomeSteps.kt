@@ -10,11 +10,13 @@ enum class WelcomeStep(val title: String) {
     Linux("linux"),
     ;
 
-    val next: WelcomeStep? get() = entries.getOrNull(ordinal + 1)
-    val previous: WelcomeStep? get() = entries.getOrNull(ordinal - 1)
-    val isLast: Boolean get() = next == null
+    fun next(restored: Boolean = false): WelcomeStep? = steps(restored).firstOrNull { it.ordinal > ordinal }
+    fun previous(restored: Boolean = false): WelcomeStep? = steps(restored).lastOrNull { it.ordinal < ordinal }
 
     companion object {
+        /** Nach einer Wiederherstellung sind Aussehen und Agent schon beantwortet; was an diesem Handy hängt, fehlt noch. */
+        fun steps(restored: Boolean): List<WelcomeStep> = entries.filter { !restored || it != Look && it != Agent }
+
         fun byName(name: String?): WelcomeStep = entries.firstOrNull { it.name == name } ?: Hello
 
         /** Befehl, der Androids Phantom-Process-Killer abschaltet (braucht adb oder die Entwickleroptionen). */

@@ -139,9 +139,11 @@ class Prefs(context: Context) {
         if (welcomed || sp.contains("welcomeStep")) return
         if (linuxInstalled || sp.contains("agent") || sp.contains("favorites")) finishWelcome()
     }
-    fun finishWelcome() { welcomed = true; sp.edit().putBoolean("welcomed", true).remove("welcomeStep").apply() }
+    fun finishWelcome() { welcomed = true; sp.edit().putBoolean("welcomed", true).remove("welcomeStep").remove("welcomeRestored").apply() }
+    /** Die Begrüßung läuft nach einer Wiederherstellung weiter, siehe Backups. */
+    val welcomeRestored get() = sp.getBoolean("welcomeRestored", false)
     // welcomeStep gesetzt lassen: sonst hielte skipWelcomeForExisting die Begrüßung gleich wieder für erledigt
-    fun showWelcomeAgain() { welcomed = false; sp.edit().putBoolean("welcomed", false).putString("welcomeStep", "Hello").apply() }
+    fun showWelcomeAgain() { welcomed = false; sp.edit().putBoolean("welcomed", false).remove("welcomeRestored").putString("welcomeStep", "Hello").apply() }
     /** Wo die Begrüßung steht: Android startet den Launcher neu, wenn er Standard wird, dann geht es hier weiter. */
     var welcomeStep: String?
         get() = sp.getString("welcomeStep", null)

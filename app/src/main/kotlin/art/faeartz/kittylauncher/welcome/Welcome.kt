@@ -46,6 +46,8 @@ import art.faeartz.kittylauncher.ui.Palette
 fun Welcome(app: KittyApp, onDone: () -> Unit) {
     var step by rememberSaveable { mutableStateOf(WelcomeStep.byName(app.prefs.welcomeStep)) }
     LaunchedEffect(step) { app.prefs.welcomeStep = step.name }
+    val restored = remember { app.prefs.welcomeRestored }
+    val next = step.next(restored)
     val context = LocalContext.current
     // Zustand, der sich außerhalb ändert (Rollen-Dialog, Systemeinstellungen): bei jedem Zurückkommen neu lesen
     var status by remember { mutableStateOf(SystemStatus.read(context)) }
@@ -58,12 +60,13 @@ fun Welcome(app: KittyApp, onDone: () -> Unit) {
         Modifier.fillMaxSize().background(Palette.background).systemBarsPadding()
             .padding(horizontal = 24.dp, vertical = 20.dp),
     ) {
-        Dots(step)
+        Dots(step, restored)
         Spacer(Modifier.height(24.dp))
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
             if (step != WelcomeStep.Hello) {
                 Text(step.title, color = Palette.lilac, fontFamily = Mono, fontSize = 24.sp)
                 Spacer(Modifier.height(12.dp))
+                if (restored && step == WelcomeStep.steps(true)[1]) Body("your backup is back. a few things belong to this phone and are still missing.")
             }
             when (step) {
                 WelcomeStep.Hello -> Hello()
@@ -76,13 +79,13 @@ fun Welcome(app: KittyApp, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            step.previous?.let { p -> OutlineButton("back", Palette.dim) { step = p } }
+            step.previous(restored)?.let { p -> OutlineButton("back", Palette.dim) { step = p } }
             Spacer(Modifier.weight(1f))
-            if (step.isLast) OutlineButton("done") { onDone() }
+            if (next == null) OutlineButton("done") { onDone() }
             else {
                 if (step != WelcomeStep.Hello) Text("skip", color = Palette.dim, fontFamily = Mono, fontSize = 14.sp,
-                    modifier = Modifier.clickable { step = step.next!! }.padding(8.dp))
-                OutlineButton(if (step == WelcomeStep.Hello) "go" else "next") { step = step.next!! }
+                    modifier = Modifier.clickable { step = next }.padding(8.dp))
+                OutlineButton(if (step == WelcomeStep.Hello) "go" else "next") { step = next }
             }
         }
     }
@@ -103,9 +106,9 @@ data class SystemStatus(val isHome: Boolean, val notifications: Boolean, val bat
 }
 
 @Composable
-private fun Dots(step: WelcomeStep) {
+private fun Dots(step: WelcomeStep, restored: Boolean) {
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (s in WelcomeStep.entries) {
+        for (s in WelcomeStep.steps(restored)) {
             Box(Modifier.size(if (s == step) 10.dp else 7.dp).clip(CircleShape)
                 .background(if (s.ordinal <= step.ordinal) Palette.pink else Palette.surfaceHigh))
         }
