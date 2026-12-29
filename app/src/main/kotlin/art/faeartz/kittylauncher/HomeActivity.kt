@@ -70,6 +70,7 @@ import art.faeartz.kittylauncher.keys.Shortcut
 import art.faeartz.kittylauncher.keys.ShortcutAction
 import art.faeartz.kittylauncher.voice.Voice
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import art.faeartz.kittylauncher.ui.KittyUi
@@ -563,16 +564,31 @@ class HomeActivity : KittyActivity() {
                 Column(Modifier.weight(1f)) {
                     val style = TextStyle(fontFamily = Mono, fontSize = size, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
                         shadow = if (pixel) androidx.compose.ui.graphics.Shadow(Palette.pink.copy(alpha = 0.7f), androidx.compose.ui.geometry.Offset(10f, 10f), 0.1f) else null)
-                    Text(now.format(clockFormat()), color = if (pixel) Palette.foreground else Palette.lilac, style = style, maxLines = 1, softWrap = false)
-                    Text(now.format(dateFormat("EEE d MMMM")).lowercase(), color = if (pixel) Palette.foreground else Palette.pink, fontFamily = Mono, fontSize = if (compact) 12.sp else 15.sp,
-                        style = if (pixel) TextStyle(shadow = androidx.compose.ui.graphics.Shadow(Palette.background, androidx.compose.ui.geometry.Offset(4f, 4f), 6f)) else TextStyle.Default)
+                    val date = now.format(dateFormat("EEE d MMMM")).lowercase()
+                    val dateStyle = TextStyle(fontFamily = Mono, fontSize = if (compact) 12.sp else 15.sp)
+                    if (pixel) {
+                        Outlined(now.format(clockFormat()), Palette.foreground, style, 5.dp)
+                        Outlined(date, Palette.foreground, dateStyle, 4.dp)
+                    } else {
+                        Text(now.format(clockFormat()), color = Palette.lilac, style = style, maxLines = 1, softWrap = false)
+                        Text(date, color = Palette.pink, style = dateStyle)
+                    }
                 }
-                art.faeartz.kittylauncher.ui.PetView(app.prefs.pet, if (compact) 56.dp else if (pixel) 120.dp else 96.dp, awake = seen)
+                art.faeartz.kittylauncher.ui.PetView(app.prefs.pet, if (compact) 56.dp else if (pixel) 120.dp else 96.dp, awake = seen, outline = pixel)
             }
         }
         if (pixel) { if (!compact) Spacer(Modifier.height(28.dp)); body() }
         else art.faeartz.kittylauncher.ui.Tile(tr("clock"), Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(if (compact) 84.dp else 150.dp),
             info = tr("week {}", now.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)), strong = true) { Box(Modifier.align(Alignment.Center)) { body() } }
+    }
+
+    /** Schrift mit dunkler Kontur, auch um ihren Schatten: lesbar, egal welche Farbe dahinter liegt. */
+    @Composable
+    private fun Outlined(text: String, color: androidx.compose.ui.graphics.Color, style: TextStyle, width: androidx.compose.ui.unit.Dp) = Box {
+        val stroke = androidx.compose.ui.graphics.drawscope.Stroke(with(androidx.compose.ui.platform.LocalDensity.current) { width.toPx() }, join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        Text(text, color = Palette.background, style = style.copy(drawStyle = stroke, shadow = style.shadow?.copy(color = Palette.background)), maxLines = 1, softWrap = false,
+            modifier = Modifier.clearAndSetSemantics {})
+        Text(text, color = color, style = style, maxLines = 1, softWrap = false)
     }
 
     @Composable

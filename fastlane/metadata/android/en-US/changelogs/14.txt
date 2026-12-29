@@ -1,0 +1,8 @@
+- moving backgrounds: jellyfish, northern lights, stars, a forest, or your own gif
+- any widget can fill a whole page
+- describe a widget and your agent builds it, you decide if it gets added
+- german as a second language
+- four more agents: copilot, gemini, qwen code, crush
+- pixel art widgets and moving backgrounds work on android 10 to 12 too
+- a page that lists every android permission and why
+- the clock in the pixel look is readable in every theme

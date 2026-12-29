@@ -119,7 +119,7 @@ enum class Pet(val id: String, val label: String, sprite: String, second: String
 
 /** Das Tier in [width] Breite. Blinzelt ab und zu, solange [awake] (Seite zu sehen); sonst kostet es nichts. */
 @Composable
-fun PetView(pet: Pet, width: Dp, modifier: Modifier = Modifier, awake: Boolean = false) {
+fun PetView(pet: Pet, width: Dp, modifier: Modifier = Modifier, awake: Boolean = false, outline: Boolean = false) {
     var blink by remember { mutableStateOf(false) }
     LaunchedEffect(awake) {
         blink = false
@@ -134,6 +134,10 @@ fun PetView(pet: Pet, width: Dp, modifier: Modifier = Modifier, awake: Boolean =
         // Mit dem Flügelschlag nach unten geht es ein Pixel nach oben
         val top = ((size.height / p - rows.size) / 2).toInt().coerceAtLeast(0) - if (frame == 1) 1 else 0
         val left = ((size.width / p - rows[0].length) / 2).toInt().coerceAtLeast(0)
+        // Dunkle Kontur: vor der Pixel-Stadt kann das Fell genau die Farbe des Himmels haben
+        if (outline) rows.forEachIndexed { y, row ->
+            row.forEachIndexed { x, c -> if (c != '.' && c != ' ') drawRect(Palette.background, Offset((left + x - 0.5f) * p, (top + y - 0.5f) * p), Size(p * 2, p * 2)) }
+        }
         rows.forEachIndexed { y, row ->
             row.forEachIndexed { x, c ->
                 val color = when (c) {

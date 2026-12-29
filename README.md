@@ -29,13 +29,14 @@ want, icons get a dot when there is a new notification. Swipe down for your noti
 press an empty spot on the home screen to change how it looks. Up to six favorites stay on the home screen. You can show icons or a plain text list.
 There are four looks (classic, terminal, night sky and pixel) and several color themes, or the colors come from your
 wallpaper. You can also mix your own theme with four sliders, make the background completely black, and change the corners
-and transparency of the tiles. The background can be your own picture, and in two of the looks a pixel cat, fox, bunny, bat, frog or ghost
+and transparency of the tiles. The background can be your own picture, a gif or one of four moving scenes. They slow down when
+you leave the phone alone and stop after a minute. In two of the looks a pixel cat, fox, bunny, bat, frog or ghost
 sits next to the clock.
 On a Galaxy Z Flip, add the kittylauncher widget to the cover screen, a tap opens the launcher out there.
 
 The bar at the bottom opens apps after a few letters, even with a typo. It also calculates (`80 + 19%`) and converts units
 (`5 km in mi`). Whole sentences go to a coding agent if you set one up: Claude
-Code, opencode or Codex. The microphone takes dictation, with the speech recognition of your phone or offline with
+Code, opencode, Codex, Copilot, Gemini, Qwen Code or Crush. The microphone takes dictation, with the speech recognition of your phone or offline with
 Whisper. If you make kittylauncher your assistant app (settings → agent), holding the power button opens the same bar over
 any other app. It doesn't read what's on your screen. With a keyboard or gamepad, the settings list the shortcuts.
 
@@ -43,7 +44,9 @@ Settings → backup saves your settings, widgets, notes and cats to one file, an
 permissions and the files inside Linux are not in it.
 
 Long press a tile and pull its edges to resize it. In the settings you choose what swiping down and double tapping do, and
-how the tiles look: gap, frame and frosted glass.
+how the tiles look: gap, frame and frosted glass. "Whole page" in the menu of a tile gives a widget a page of its own.
+
+The app speaks English and German. Switch under settings → look, or on the first welcome screen.
 
 ### Cats
 
@@ -88,6 +91,9 @@ a ball, and it never gets sick or sad when you forget it. To-do lists, dice, an 
 from Omalauncher, and can draw images, shaders and 3D scenes. If you use Claude Code in Linux, three widgets show your
 limits and which agents are working or waiting for you. They change nothing in Claude Code until you tap "connect", and
 removing them takes it out again. Before you add one, you see which commands it runs and which servers it talks to.
+
+You can also describe a widget and let your agent build it. You see a preview and what it may do, and it only runs once you
+add it.
 
 ## Which graphics chips
 
