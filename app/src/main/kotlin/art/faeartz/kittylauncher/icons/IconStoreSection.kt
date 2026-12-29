@@ -19,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import art.faeartz.kittylauncher.KittyApp
+import art.faeartz.kittylauncher.apps.openElsewhere
 import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.Palette
 import art.faeartz.kittylauncher.ui.tr
@@ -34,6 +35,7 @@ fun IconStoreSection(app: KittyApp, choose: (String?) -> Unit, choice: @Composab
     val store = app.apps.iconStore
     val scope = rememberCoroutineScope()
     var saved by remember { mutableStateOf<List<IconStore.Saved>>(emptyList()) }
+    var read by remember { mutableStateOf(false) }
     var shelf by remember { mutableStateOf<List<IconEntry>?>(null) }
     val loaded = remember { mutableStateMapOf<String, Pair<String, PixelPack>>() }
     var open by remember { mutableStateOf(false) }
@@ -62,6 +64,11 @@ fun IconStoreSection(app: KittyApp, choose: (String?) -> Unit, choice: @Composab
         }
     }
     LaunchedEffect(Unit) { work {} }
+    LaunchedEffect(saved) { if (saved.isNotEmpty()) read = true else { kotlinx.coroutines.delay(500); read = true } }
+    // Gewählt, aber nicht mehr da: sonst stünde hier gar nichts als gewählt
+    app.prefs.iconPack?.takeIf { read && it.startsWith(IconStore.PREFIX) }?.removePrefix(IconStore.PREFIX)?.let { id ->
+        if (saved.none { it.id == id }) choice(id.removePrefix(IconStore.OWN), tr("not installed right now"), true) {}
+    }
 
     for (s in saved) {
         choice(s.pack.name, if (s.own) tr("{} pixel icons, from your phone", s.pack.size) else tr("{} pixel icons", s.pack.size), app.prefs.iconPack == IconStore.PREFIX + s.id) { use(s.id) }
@@ -69,7 +76,7 @@ fun IconStoreSection(app: KittyApp, choose: (String?) -> Unit, choice: @Composab
             if (s.own) Small(tr("send to the store")) {
                 store.text(s.id)?.let { context.getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText(s.pack.name, it)) }
                 note = tr("copied. paste it into the page that opens, github does the rest.")
-                runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(IconStore.upload(s.id)))) }
+                context.openElsewhere(Intent(Intent.ACTION_VIEW, Uri.parse(IconStore.upload(s.id))))
             }
             Small(tr("remove")) { remove(s.id) }
         }
@@ -94,7 +101,7 @@ fun IconStoreSection(app: KittyApp, choose: (String?) -> Unit, choice: @Composab
     }
     if (open && shelf?.isEmpty() == true) Text(tr("nothing here yet."), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
     link(tr("use my own icon file")) { runCatching { pick.launch("text/*") }.onFailure { note = tr("no app here can pick a file") } }
-    link(tr("how to draw your own")) { runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(IconStore.HELP))) } }
+    link(tr("how to draw your own")) { context.openElsewhere(Intent(Intent.ACTION_VIEW, Uri.parse(IconStore.HELP))) }
     note?.let { Text(it, color = Palette.pink, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp)) }
 }
 

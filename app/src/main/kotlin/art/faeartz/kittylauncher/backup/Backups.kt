@@ -35,7 +35,7 @@ class Backups(private val app: KittyApp) {
             if (f.isFile && f.length() in 1..Backup.limit(path)) files[path] = f.readBytes()
         }
         take(Backup.CATS); take(Backup.PICTURE); take(Backup.MOTION)
-        for (dir in WIDGETS) File(app.filesDir, dir).list().orEmpty().sorted().forEach { take("$dir/$it") }
+        for (dir in WIDGETS + ICONS) File(app.filesDir, dir).list().orEmpty().sorted().forEach { take("$dir/$it") }
         return Backup(System.currentTimeMillis(), app.updates.current, prefs, files)
     }
 
@@ -94,6 +94,7 @@ class Backups(private val app: KittyApp) {
         private const val STAGED = "restore.zip"
         private const val STAGED_OWN = "restore-own.zip"
         private val WIDGETS = listOf("widgets", "widgets/store")
+        private const val ICONS = "icons"
 
         /** Beim Start, vor allem anderen. Geht etwas schief, startet der Launcher trotzdem. */
         fun applyStaged(context: Context) {
@@ -108,7 +109,8 @@ class Backups(private val app: KittyApp) {
         }
 
         private fun apply(context: Context, b: Backup, own: Boolean) {
-            for (dir in WIDGETS) File(context.filesDir, dir).listFiles().orEmpty().filter { it.isFile && Backup.limit("$dir/${it.name}") > 0 }.forEach { it.delete() }
+            // Eine ältere Sicherung kennt keine Icon-Packs, selbst gezeichnete bleiben dann liegen
+            for (dir in if (own) WIDGETS + ICONS else WIDGETS) File(context.filesDir, dir).listFiles().orEmpty().filter { it.isFile && Backup.limit("$dir/${it.name}") > 0 }.forEach { it.delete() }
             // Katzen und Bild fehlen in der Sicherung: die vom Handy behalten, außer beim Rückgängigmachen
             if (own) for (n in listOf(Backup.CATS, Backup.PICTURE, Backup.MOTION)) if (n !in b.files) File(context.filesDir, n).delete()
             for ((path, data) in b.files) File(context.filesDir, path).apply { parentFile?.mkdirs() }.writeBytes(data)

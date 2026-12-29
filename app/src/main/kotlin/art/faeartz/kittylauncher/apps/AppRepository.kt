@@ -195,7 +195,7 @@ class AppRepository(private val context: Context) {
         val now = set
         val key = now.key(item.key)
         icons.get(key)?.let { return it }
-        val bmp = now.pixel?.let { pixelIcon(it, item, now.drawn) } ?: packed(now.pack, item) ?: plainIcon(item)?.let { b -> now.pack?.dress(b, item.key, iconPx) ?: b } ?: return null
+        val bmp = now.pixel?.let { pixelIcon(it, item, now.drawn) }?.let { badged(it, item) } ?: packed(now.pack, item) ?: plainIcon(item)?.let { b -> now.pack?.dress(b, item.key, iconPx) ?: b } ?: return null
         bmp.prepareToDraw() // gleich auf die Grafikkarte, nicht erst beim ersten Zeichnen
         return bmp.asImageBitmap().also { icons.put(key, it) }
     }
@@ -230,6 +230,11 @@ class AppRepository(private val context: Context) {
         drawn?.find(null, group)?.let { return scaled(it.draw(style, item.group)) }
         return pixelSet.of(group)?.let { scaled(PixelArt.draw(it, style, item.group)) }
     }
+
+    /** Apps aus dem Arbeitsprofil bleiben auch als Pixel-Icon zu erkennen. */
+    private fun badged(b: Bitmap, item: LaunchItem): Bitmap =
+        if (item !is LaunchItem.AndroidApp || item.user == 0L) b
+        else runCatching { pm.getUserBadgedIcon(android.graphics.drawable.BitmapDrawable(context.resources, b), handle(item)).toBitmap(iconPx, iconPx) }.getOrDefault(b)
 
     /** Vergrößert um eine ganze Zahl, damit alle Kästchen gleich groß bleiben. */
     private fun scaled(p: art.faeartz.kittylauncher.icons.PixelPicture): Bitmap {

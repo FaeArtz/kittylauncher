@@ -144,6 +144,10 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
                 SearchField(query) { query = it }
                 Text(tr("→ widgets from your android apps"), color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { query = ""; apps = true }.padding(vertical = 6.dp))
                 Text(tr("→ describe one, your agent builds it"), color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { describe = true }.padding(vertical = 6.dp))
+                if (activity != null) Text(tr("→ pixel icons for your apps"), color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable {
+                    onDone(null)
+                    activity.startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(activity, art.faeartz.kittylauncher.apps.SettingsPage.COLORS))
+                }.padding(vertical = 6.dp))
                 val filters = remember(shelf) { Shelf.filters(shelf) }
                 if (filter !in filters) filter = Shelf.ALL
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

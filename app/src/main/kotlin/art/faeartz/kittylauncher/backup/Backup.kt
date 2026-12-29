@@ -52,11 +52,14 @@ class Backup(val created: Long, val app: String, val prefs: Map<String, Map<Stri
         private val OWN = Regex("^widgets/[A-Za-z0-9_-][A-Za-z0-9._-]{0,120}\\.owl$")
         private val STORE = Regex("^widgets/store/[a-z0-9][a-z0-9-]{0,39}\\.(owl|json)$")
 
+        private val ICONS = Regex("^icons/(own_)?[a-z0-9][a-z0-9-]{0,39}\\.txt$")
+
         /** So viele Bytes darf die Datei haben; 0 = gehört nicht in eine Sicherung. */
         fun limit(path: String): Int = when {
             path == HEAD || path == CATS -> 8 shl 20
             path == PICTURE || path == MOTION -> 32 shl 20
             OWN.matches(path) || STORE.matches(path) -> StoreCatalog.MAX_WIDGET
+            ICONS.matches(path) -> art.faeartz.kittylauncher.icons.PixelPack.MAX_BYTES
             else -> 0
         }
 

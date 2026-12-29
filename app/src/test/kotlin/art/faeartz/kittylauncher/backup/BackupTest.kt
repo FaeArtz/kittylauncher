@@ -89,4 +89,9 @@ class BackupTest {
             "columns" to "5", "favoriteNames" to false, "swipeDown" to false, "hidden" to setOf("a:x/y"))
         assertEquals(all, Fields.clean("kitty", all))
     }
+
+    @Test fun `icon packs kommen mit, andere dateien daneben nicht`() {
+        for (ok in listOf("icons/candy.txt", "icons/own_my-icons.txt")) assertTrue(ok, Backup.limit(ok) > 0)
+        for (no in listOf("icons/../kitty.txt", "icons/a/b.txt", "icons/candy.part", "icons/own_.txt", "icons.txt")) assertEquals(no, 0, Backup.limit(no))
+    }
 }
