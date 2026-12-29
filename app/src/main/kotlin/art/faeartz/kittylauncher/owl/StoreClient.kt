@@ -23,6 +23,11 @@ class StoreClient(private val context: Context) {
         get() = prefs.getString("storeUrl", null) ?: DEFAULT_URL
         set(v) { prefs.edit().putString("storeUrl", v.trim().let { if (it.endsWith("/")) it else "$it/" }).apply() }
 
+    /** Was beim letzten Besuch im Store stand; null vor dem ersten. */
+    var seen: Set<String>?
+        get() = prefs.getStringSet("storeSeen", null)?.toSet()
+        set(v) { prefs.edit().putStringSet("storeSeen", v).apply() }
+
     /** Debug-Builds lesen aus files/store-test/, wenn es den Ordner gibt: so lässt sich der Store testen, solange das Repo privat ist. */
     private val testDir: File? get() = File(context.filesDir, "store-test").takeIf {
         it.isDirectory && (context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0

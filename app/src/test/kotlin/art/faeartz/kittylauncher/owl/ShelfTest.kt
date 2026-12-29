@@ -63,4 +63,23 @@ class ShelfTest {
         fun of(c: String) = StoreCatalog.parse("""{"format":1,"widgets":[{"id":"a","path":"widgets/a/widget.owl","sha256":"${"a".repeat(64)}","bytes":9,"category":"$c"}]}""").single().category
         assertEquals("pen & paper", of("pen & paper")); assertEquals("", of("<b>")); assertEquals("", of("x".repeat(40)))
     }
+
+    @Test fun `neu ist, was beim letzten besuch noch nicht da war`() {
+        val all = listOf(store("dice"), store("snake"), store("koi"))
+        fun fresh(seen: Set<String>?) = Shelf.of(emptyList(), all, seen = seen) { if (it == "koi") "neu" else null }.filter { it.fresh }.map { it.name }
+        assertEquals(emptyList<String>(), fresh(null))
+        assertEquals(listOf("snake"), fresh(setOf("dice")))
+        val items = Shelf.of(emptyList(), all, seen = setOf("dice", "koi")) { null }
+        assertEquals(listOf("all", "new"), Shelf.filters(items)); assertEquals(listOf("snake"), Shelf.find(items, "", Shelf.FRESH).map { it.name })
+    }
+
+    @Test fun `ohne linux blendet befehle und dateien aus, netz bleibt`() {
+        fun r(s: String) = JSONObject(s)
+        assertTrue(Shelf.needsLinux(r("""{"commands":["df"]}"""))); assertTrue(Shelf.needsLinux(r("""{"files":["~/x"]}"""))); assertTrue(Shelf.needsLinux(r("""{"actions":["terminal"]}""")))
+        assertTrue(!Shelf.needsLinux(r("""{"hosts":["archlinux.org"],"android":["battery"],"actions":["url"]}""")))
+        val items = Shelf.of(listOf(local("asset:system.owl", "system", bundled = true), local("asset:uhr.owl", "clock", bundled = true), local(NativeWidget.ALL.first { it.commands.isNotEmpty() }.id, "terminal", bundled = true)),
+            emptyList(), linux = setOf("asset:system.owl")) { null }
+        assertEquals(listOf("clock"), Shelf.find(items, "", Shelf.ALL, noLinux = true).map { it.name })
+        assertEquals(3, Shelf.find(items, "", Shelf.ALL).size)
+    }
 }

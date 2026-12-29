@@ -1,5 +1,7 @@
 package art.faeartz.kittylauncher.owl
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.activity.compose.BackHandler
@@ -77,9 +79,18 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
     val pictures = remember { mutableStateMapOf<String, ImageBitmap>() }
     // Auch nach einem Import: der läuft in der Dateiauswahl, während das Regal offen bleibt
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { refresh++ }
-    LaunchedEffect(refresh) { entries = withContext(Dispatchers.IO) { widgets.catalog.entries() } }
+    var linux by remember { mutableStateOf(emptySet<String>()) }
+    // Vor dem Merken gelesen: neu bleibt neu, bis man das Regal schließt
+    val seen = remember { client.seen }
+    var noLinux by rememberSaveable { mutableStateOf(!app.proot.installed) }
+    LaunchedEffect(refresh) {
+        val all = withContext(Dispatchers.IO) { widgets.catalog.entries() }
+        linux = all.filter { it.source.isNotEmpty() && Shelf.needsLinux(widgets.rights(it.source)) }.map { it.id }.toSet()
+        entries = all
+    }
     LaunchedEffect(Unit) { store = client.catalog() }
-    LaunchedEffect(query, filter) { scroll.scrollToItem(0) }
+    LaunchedEffect(store) { store?.takeIf { !it.offline && it.entries.isNotEmpty() }?.let { r -> client.seen = r.entries.map { it.id }.toSet() } }
+    LaunchedEffect(query, filter, noLinux) { scroll.scrollToItem(0) }
     LaunchedEffect(pick) {
         source = null; rights = null; added = null; problem = null
         when (val p = pick) {
@@ -96,9 +107,9 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
             }
         }
     }
-    val shelf = remember(entries, store, refresh) { 
+    val shelf = remember(entries, store, refresh, linux) {
         // Erst mit den eingebauten: kämen sie nach denen aus dem Store, stünde das Regal mitten in der Liste
-        entries?.let { Shelf.of(it, store?.entries.orEmpty(), client::installedSha) }.orEmpty()
+        entries?.let { Shelf.of(it, store?.entries.orEmpty(), linux, seen, client::installedSha) }.orEmpty()
     }
     var apps by remember { mutableStateOf(false) }
     val activity = LocalContext.current.activity()
@@ -127,11 +138,14 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
                 val filters = remember(shelf) { Shelf.filters(shelf) }
                 if (filter !in filters) filter = Shelf.ALL
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (f in filters) Text(f, color = if (f == filter) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 13.sp,
+                    if (shelf.any { it.needsLinux }) Text((if (noLinux) "✓ " else "") + "without linux", color = if (noLinux) Palette.background else Palette.cyan, fontFamily = Mono, fontSize = 13.sp,
+                        modifier = Modifier.background(if (noLinux) Palette.cyan else Palette.surfaceHigh, RoundedCornerShape(8.dp))
+                            .toggleable(noLinux, role = androidx.compose.ui.semantics.Role.Switch) { noLinux = it }.padding(horizontal = 12.dp, vertical = 7.dp))
+                    for (f in filters) Text("$f ${Shelf.find(shelf, "", f, noLinux).size}", color = if (f == filter) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 13.sp,
                         modifier = Modifier.background(if (f == filter) Palette.pink else Palette.surfaceHigh, RoundedCornerShape(8.dp))
                             .clickable { filter = f }.padding(horizontal = 12.dp, vertical = 7.dp))
                 }
-                val shown = remember(shelf, query, filter) { Shelf.find(shelf, query, filter) }
+                val shown = remember(shelf, query, filter, noLinux) { Shelf.find(shelf, query, filter, noLinux) }
                 LazyVerticalStaggeredGrid(StaggeredGridCells.Adaptive(150.dp), Modifier.weight(1f).fillMaxWidth(), state = scroll,
                     horizontalArrangement = Arrangement.spacedBy(12.dp), verticalItemSpacing = 16.dp, contentPadding = PaddingValues(vertical = 4.dp)) {
                     items(shown, key = { it.key }) { item ->
@@ -262,6 +276,7 @@ private fun ShelfCard(item: ShelfItem, client: StoreClient, pictures: MutableMap
         Picture(item, client, pictures, Modifier.fillMaxWidth())
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(item.name, color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+            if (item.fresh) Text("new ", color = Palette.pink, fontFamily = Mono, fontSize = 10.sp)
             when (item.state) {
                 ShelfItem.State.UPDATE -> Text("update", color = Palette.pink, fontFamily = Mono, fontSize = 10.sp)
                 ShelfItem.State.INSTALLED -> Text("installed", color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)

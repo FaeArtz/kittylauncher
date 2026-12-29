@@ -27,6 +27,10 @@ data class NativeWidget(val id: String, val title: String, val category: String,
 data class ShelfItem(
     val key: String, val name: String, val about: String, val w: Int, val h: Int, val category: String, val state: State,
     val local: CatalogEntry? = null, val store: StoreEntry? = null,
+    /** Tut ohne eingerichtetes Linux nichts Sinnvolles. */
+    val needsLinux: Boolean = false,
+    /** Seit dem letzten Besuch im Store dazugekommen. */
+    val fresh: Boolean = false,
 ) {
     enum class State { BUILT_IN, IMPORTED, NEW, INSTALLED, UPDATE }
 }
@@ -36,6 +40,7 @@ object Shelf {
     const val ALL = "all"
     const val UPDATES = "updates"
     const val MINE = "mine"
+    const val FRESH = "new"
     /** Reihenfolge der bekannten Kategorien; andere aus dem Store kommen dahinter. */
     private val ORDER = listOf("daily", "time", "music & art", "linux", "games", "pen & paper")
     private val BUILT_IN = mapOf(
@@ -45,19 +50,25 @@ object Shelf {
         "asset:claude-potion.owl" to "linux", "asset:claude-rings.owl" to "linux", "asset:agent-room.owl" to "linux", "asset:2048.owl" to "games",
     )
 
-    fun of(local: List<CatalogEntry>, store: List<StoreEntry>, installedSha: (String) -> String?): List<ShelfItem> {
+    private val LINUX_RIGHTS = setOf(RightKinds.SHELL, RightKinds.FILES)
+    fun needsLinux(rights: org.json.JSONObject) = RightKinds.used(rights).any { it in LINUX_RIGHTS }
+
+    /** [linux]: IDs der eigenen Widgets, die Linux brauchen. [seen]: Store-IDs vom letzten Besuch, null = erster Besuch, dann ist nichts neu. */
+    fun of(local: List<CatalogEntry>, store: List<StoreEntry>, linux: Set<String> = emptySet(), seen: Set<String>? = null, installedSha: (String) -> String?): List<ShelfItem> {
         val inStore = store.map { "store:${it.id}" }.toSet()
         // Installierte stehen als Store-Eintrag da; nur ohne Store (offline, dort entfernt) aus dem eigenen Bestand
         val own = local.filter { it.id !in inStore }.map { e ->
             val n = NativeWidget.of(e.id)
             val (w, h) = if (n != null) n.w to n.h else size(e.source)
             ShelfItem(e.id, e.title, n?.about ?: about(e.source), w, h, n?.category ?: BUILT_IN[e.id].orEmpty(),
-                if (e.bundled) ShelfItem.State.BUILT_IN else if (e.fromStore) ShelfItem.State.INSTALLED else ShelfItem.State.IMPORTED, local = e)
+                if (e.bundled) ShelfItem.State.BUILT_IN else if (e.fromStore) ShelfItem.State.INSTALLED else ShelfItem.State.IMPORTED, local = e,
+                needsLinux = e.id in linux || n?.commands?.isNotEmpty() == true)
         }
         return own + store.map { e ->
             val sha = installedSha(e.id)
             ShelfItem("store:${e.id}", e.name, e.description, e.w, e.h, e.category,
-                if (sha == null) ShelfItem.State.NEW else if (sha != e.sha256) ShelfItem.State.UPDATE else ShelfItem.State.INSTALLED, store = e)
+                if (sha == null) ShelfItem.State.NEW else if (sha != e.sha256) ShelfItem.State.UPDATE else ShelfItem.State.INSTALLED, store = e,
+                needsLinux = needsLinux(e.rights), fresh = sha == null && seen != null && e.id !in seen)
         }
     }
 
@@ -67,16 +78,17 @@ object Shelf {
     fun filters(items: List<ShelfItem>): List<String> = buildList {
         add(ALL)
         if (items.any { it.state == ShelfItem.State.UPDATE }) add(UPDATES)
+        if (items.any { it.fresh }) add(FRESH)
         if (items.any(::mine)) add(MINE)
         val used = items.map { it.category }.filter { it.isNotEmpty() }.toSet()
         addAll(ORDER.filter { it in used }); addAll((used - ORDER.toSet()).sorted())
     }
 
     /** Alle Wörter müssen vorkommen; Treffer im Namen stehen vorn. */
-    fun find(items: List<ShelfItem>, query: String, filter: String): List<ShelfItem> {
+    fun find(items: List<ShelfItem>, query: String, filter: String, noLinux: Boolean = false): List<ShelfItem> {
         val words = query.lowercase().split(' ').filter { it.isNotEmpty() }
         return items.filter { i ->
-            when (filter) { ALL -> true; UPDATES -> i.state == ShelfItem.State.UPDATE; MINE -> mine(i); else -> i.category == filter } &&
+            !(noLinux && i.needsLinux) && when (filter) { ALL -> true; FRESH -> i.fresh; UPDATES -> i.state == ShelfItem.State.UPDATE; MINE -> mine(i); else -> i.category == filter } &&
                 words.all { it in "${i.name} ${i.about} ${i.category}".lowercase() }
         }.sortedBy { i -> if (words.isNotEmpty() && words.all { it in i.name.lowercase() }) 0 else 1 }
     }
