@@ -56,6 +56,8 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
         when (cmd) {
             "help", "--help", "-h" -> return Reply.Ok(Purr.usage(prefs.areas).trimEnd())
             "version" -> return version()
+            // Ohne Bereich: es zeigt dem Menschen nur etwas zum Entscheiden
+            "widget" -> return widget(inDir)
         }
         val area = Area.of(cmd) ?: return Reply.Usage("unknown command '$cmd'\n\n" + Purr.usage(prefs.areas))
         if (!prefs.allowed(area)) return Reply.Denied("area ${area.label} is off: kittylauncher → settings → purr")
@@ -251,6 +253,13 @@ class PurrCommands(private val app: KittyApp, private val bridge: PurrBridge) {
             folders.copyOut(e, File(outDir, PurrFolders.safe(e.name)))
         }
         return Reply.Ok()
+    }
+
+    private suspend fun widget(inDir: File): Reply {
+        val f = inDir.listFiles()?.singleOrNull { it.isFile && it.extension == "owl" } ?: return Reply.Usage("usage: purr widget <file.owl>")
+        if (f.length() > art.faeartz.kittylauncher.owl.Drafts.MAX) return Reply.Error("${f.name} is too big (${art.faeartz.kittylauncher.owl.Drafts.MAX shr 10} KB at most)")
+        val problem = withContext(Dispatchers.IO) { app.widgets.drafts.offer(f.name, f.readText()) }
+        return if (problem != null) Reply.Error("${f.name}: $problem") else Reply.Ok("ok. the preview is waiting on the home screen, the user decides there")
     }
 
     private fun put(args: List<String>, inDir: File): Reply {

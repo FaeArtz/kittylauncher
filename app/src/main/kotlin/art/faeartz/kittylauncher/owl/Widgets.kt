@@ -42,6 +42,13 @@ class Widgets(private val app: KittyApp) {
         return WidgetHost(app, app.proot, app.scope, p.instance, p.widget, src, store, permissions, actions).also { hosts[p.instance] = it }
     }
 
+    val drafts by lazy { Drafts(app) }
+
+    /** Läuft neben den Kacheln und hinterlässt nichts, siehe [endPreview]. */
+    fun preview(d: Draft) = WidgetHost(app, app.proot, app.scope, "draft-" + UUID.randomUUID(), d.id, d.source, store, permissions, actions, quiet = true)
+
+    fun endPreview(h: WidgetHost) { app.scope.launch { h.close(); store.forget(h.instance) } }
+
     /** Neue Quelle (Store-Update): laufende Kacheln dieses Widgets schließen, sie laden beim nächsten Zeigen neu. */
     fun reload(widget: String) {
         val stale = _placements.value.filter { it.widget == widget }.mapNotNull { hosts.remove(it.instance) }

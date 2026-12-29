@@ -60,7 +60,7 @@ private sealed interface Pick {
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDone: (Placement?) -> Unit) {
+fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk: (String) -> Unit, onDone: (Placement?) -> Unit) {
     val widgets = app.widgets
     val client = widgets.storeClient
     val scope = rememberCoroutineScope()
@@ -112,15 +112,22 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
         entries?.let { Shelf.of(it, store?.entries.orEmpty(), linux, seen, client::installedSha) }.orEmpty()
     }
     var apps by remember { mutableStateOf(false) }
+    var describe by rememberSaveable { mutableStateOf(false) }
     val activity = LocalContext.current.activity()
-    BackHandler { if (apps) apps = false else if (pick != null) pick = null else onDone(null) }
+    BackHandler { if (describe) describe = false else if (apps) apps = false else if (pick != null) pick = null else onDone(null) }
     // Kein Dialog: dessen Fenster sitzt unter der Statusleiste und ragt dafür unten aus dem Bild
     Box(Modifier.fillMaxSize().background(Palette.background).pointerInput(Unit) { detectTapGestures {} }) {
         Column(Modifier.fillMaxSize().systemBarsPadding().displayCutoutPadding().imePadding().padding(horizontal = 16.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
             val p = pick
             val r = rights
-            if (apps) {
+            if (describe) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "back" }.clickable { describe = false }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
+                    Text("a new widget", color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
+                }
+                DescribeWidget(app, Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { onAsk(it) }
+            } else if (apps) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "back" }.clickable { apps = false }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
                     Text("from your apps", color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
@@ -135,6 +142,7 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onDon
                 }
                 SearchField(query) { query = it }
                 Text("→ widgets from your android apps", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { query = ""; apps = true }.padding(vertical = 6.dp))
+                Text("→ describe one, your agent builds it", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { describe = true }.padding(vertical = 6.dp))
                 val filters = remember(shelf) { Shelf.filters(shelf) }
                 if (filter !in filters) filter = Shelf.ALL
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -304,7 +312,7 @@ private fun Picture(item: ShelfItem, client: StoreClient, pictures: MutableMap<S
 
 /** Was das Widget darf, in Klartext. Leer = es zeigt nur an. */
 @Composable
-private fun Rights(r: JSONObject) {
+internal fun Rights(r: JSONObject) {
     fun list(k: String): List<String> = r.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     val groups = listOf(
         "runs in Arch" to list("commands"),

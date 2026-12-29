@@ -230,6 +230,7 @@ class HomeActivity : KittyActivity() {
         var reload by remember { mutableIntStateOf(0) }
         var firstRows by remember { mutableIntStateOf(0) }
         var addOnPage by remember { mutableStateOf<Int?>(null) }
+        val drag = remember { art.faeartz.kittylauncher.owl.TileDrag(app.widgets) }
         // Langes Drücken auf eine freie Stelle; die Seite, auf der es war
         var homeMenu by remember { mutableStateOf<Int?>(null) }
         var resumed by remember { mutableStateOf(true) }
@@ -383,7 +384,6 @@ class HomeActivity : KittyActivity() {
                     if (chips) PageChips(pages, pager.currentPage, onPage = { scope.launch { pager.animateScrollToPage(it) } }, onSettings = settings) { sheet.go(true) }
                     // Unter dem Widget-Regal und einem aufgeklappten Terminal ruhen alle Kacheln
                     val covered = addOnPage != null || app.terminals.open != null
-                    val drag = remember { art.faeartz.kittylauncher.owl.TileDrag(app.widgets) }
                     LaunchedEffect(homePresses) { if (homePresses > 0) { drag.cancel(); drag.menu = null } }
                     // Kacheln auf der ersten Seite: außer im schlichten Look immer angeboten, dort nur, wenn welche da sind
                     val grid = !compact && (prefs.look != Look.CLASSIC || placements.any { it.page == 0 })
@@ -445,7 +445,16 @@ class HomeActivity : KittyActivity() {
         addOnPage?.let { page ->
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                 val rows = if (page == 0 && firstRows > 0) firstRows else art.faeartz.kittylauncher.owl.gridRows(maxWidth.value, maxHeight.value * 0.8f)
-                art.faeartz.kittylauncher.owl.WidgetShelf(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }) { addOnPage = null }
+                art.faeartz.kittylauncher.owl.WidgetShelf(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }, onAsk = { addOnPage = null; ask(it) }) { addOnPage = null }
+            }
+        }
+        // Was ein Agent vorgelegt hat; "later" gilt, bis man das nächste Mal nach Hause kommt
+        val draft by app.widgets.drafts.waiting.collectAsState()
+        var later by remember { mutableStateOf<art.faeartz.kittylauncher.owl.Draft?>(null) }
+        LifecycleEventEffect(Lifecycle.Event.ON_STOP) { later = null }
+        draft?.takeIf { it != later && addOnPage == null && app.terminals.open == null }?.let { d ->
+            androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                art.faeartz.kittylauncher.owl.DraftReview(app, d, 1, art.faeartz.kittylauncher.owl.gridRows(maxWidth.value, maxHeight.value * 0.8f), onLater = { later = d }) { new -> new?.let { drag.goTo = it.page } }
             }
         }
         app.terminals.open?.let { art.faeartz.kittylauncher.terminal.OpenTileTerminal(app, it) }

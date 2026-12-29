@@ -137,7 +137,7 @@ private fun Missing(p: Placement, onMenu: () -> Unit) {
 }
 
 @Composable
-private fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, height: Dp, visible: Boolean, onHold: ((() -> Unit)?) -> Unit) {
+internal fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp, height: Dp, visible: Boolean, onHold: ((() -> Unit)?) -> Unit) {
     val tree by host.tree.collectAsState()
     val error by host.error.collectAsState()
     val renders = host.renders.collectAsState()

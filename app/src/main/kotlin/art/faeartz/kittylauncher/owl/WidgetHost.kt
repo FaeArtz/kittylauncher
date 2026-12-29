@@ -35,6 +35,8 @@ class WidgetHost(
     private val store: WidgetStore,
     private val permissions: Permissions,
     private val actions: ActionRunner,
+    /** Vorschau: kein Recht, keine Aktion. */
+    private val quiet: Boolean = false,
 ) {
     private var id = 0L
     private val _tree = MutableStateFlow<JSONObject?>(null)
@@ -252,7 +254,7 @@ class WidgetHost(
             lastArg[name] = arg ?: ""
             // Recht entzogen: die Quelle bekommt einen Fehler statt eines Werts, die Kachel zeigt warum
             val cat = RightKinds.ofSource(kind)
-            if (!permissions.allowed(widget, cat)) {
+            if (!allowed(cat)) {
                 sourceErrors[name] = "$name: permission revoked (${RightKinds.label(cat!!)})"
                 if (kind.startsWith("android.")) {
                     handle(Owl.call("setValue", id, JSONObject().put("name", name).put("value", JSONObject.NULL)))
@@ -349,6 +351,7 @@ class WidgetHost(
     }
 
     private suspend fun act(list: JSONArray) {
+        if (quiet) return
         for (i in 0 until list.length()) {
             val a = list.getJSONObject(i)
             val into = if (a.isNull("into")) null else a.optString("into")
@@ -361,7 +364,7 @@ class WidgetHost(
     }
 
     /** Darf das Widget das noch? Für Aktionen ([ActionRunner]). */
-    fun allowed(cat: String?): Boolean = permissions.allowed(widget, cat)
+    fun allowed(cat: String?): Boolean = if (quiet) cat == null else permissions.allowed(widget, cat)
 
     /** Rechte geändert: alle Quellen gleich neu abfragen, damit Fehler kommen oder gehen. */
     fun rightsChanged() {

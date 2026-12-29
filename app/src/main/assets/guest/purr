@@ -39,6 +39,9 @@ case "$cmd" in
     [ $# -ge 1 ] || die 2 "usage: purr share <file>..."
     stage "$@"
     wait=60 ;;
+  widget)
+    [ $# -eq 1 ] || die 2 "usage: purr widget <file.owl>"
+    stage "$1" ;;
   open)
     [ $# -eq 1 ] || die 2 "usage: purr open <url|file>"
     if [ -e "$1" ]; then stage "$1"; args=("file"); else args=("url" "$1"); fi ;;
