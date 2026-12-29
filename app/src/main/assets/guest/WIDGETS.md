@@ -97,3 +97,36 @@ startsWith pad fixed`. Lists: `range map filter find any all count sum sort sort
 
 `time` counts the seconds, and whatever reads it is drawn 30 times a second. Put `fps: 15` in the widget if that is enough, it
 saves battery. Leave `time` out if nothing moves.
+
+## Feeding the agent room
+
+The built-in widget `agent room` shows the Claude Code sessions of the phone. It also shows agents from anywhere else, if
+something writes them to `~/.local/state/kittylauncher/agents-feed.json` in Arch (a sync tool, a script, `scp` from your
+computer). Nothing is read from the network unless you set that up.
+
+```json
+{
+  "v": 1,
+  "at": 1800000000,
+  "agents": [
+    { "name": "fix-login", "state": "work", "since": 1799999000 },
+    { "name": "laptop", "state": "wait", "since": 1799999500, "at": 1799999990 }
+  ],
+  "stats": [ { "name": "queued", "value": 7 }, { "name": "week", "value": 40, "max": 100 } ]
+}
+```
+
+- `state` is `work`, `wait` (it needs the user) or `done` (asleep). Anything else counts as `done`.
+- Times are in seconds since 1970. `since` sorts the desks. `at` is the last sign of life, per agent or once for the whole
+  file: after 30 minutes without one a cat falls asleep, after 12 hours it leaves. So write the file again from time to time.
+- `stats` is optional, up to four short numbers shown in the corner.
+- There are twelve desks. With more agents, those who wait come first, then those who work.
+
+To fetch the same JSON from an https address instead, copy the widget and swap its `extra` source, keeping the name:
+
+```owl
+source extra = http("https://example.org/agents.json") every 30s
+```
+
+A second value of `http` sends headers, for example `{ "Authorization": "Bearer …" }`. The widget then holds your secret,
+so do not pass that copy on.

@@ -1,18 +1,44 @@
 widget "agent room" {
   size: 4x2
   padding: 0
-  meta { owl: 10; description: "Every running agent is a cat at its desk. It waves when it waits for you"; version: "1.0"; license: "MIT"; author: "FaeArtz" }
+  meta { owl: 10; description: "Every running agent is a cat at its desk. It waves when it waits for you"; version: "1.1"; license: "MIT"; author: "FaeArtz" }
   state said = ""
   source link = file("~/.local/state/kittylauncher/claude-link") every 3s
   source raw = file("~/.local/state/kittylauncher/claude-agents.json") every 2s
+  // agents from anywhere else: whoever writes this file gets cats too (format: WIDGETS.md, "Feeding the agent room")
+  source extra = file("~/.local/state/kittylauncher/agents-feed.json") every 5s
   source now = clock every 1m
 
-  // a session that was killed can't say goodbye: after half an hour without a sign it sleeps, after half a day it is gone
   let found = raw == null || raw == "" ? null : parseJson(raw)
-  let awake = sortBy(filter(found ?? [], a => now - a.at < 43200), a => a.since)
-  let agents = map(awake, a => { name: a.name, state: a.state != "done" && now - a.at > 1800 ? "done" : a.state })
-  let kinds = map(range(4), i => i < len(agents) ? (agents[i].state == "work" ? 1 : agents[i].state == "wait" ? 2 : 0) : 0)
-  if link == null || trim(link) != "on" {
+  let feed = extra == null || extra == "" ? null : parseJson(extra)
+  let outside = map(take(feed == null ? [] : (feed.agents ?? []), 100), a => { name: str(a.name ?? "agent"), state: a.state == "work" || a.state == "wait" ? a.state : "done", since: num(a.since) ?? 0, at: num(a.at) ?? num(feed.at) ?? 0 })
+  // a session that was killed can't say goodbye: after half an hour without a sign it sleeps, after half a day it is gone
+  let awake = sortBy(filter(flatten([found ?? [], outside]), a => now - a.at < 43200), a => a.since)
+  let all = map(awake, a => { name: a.name, since: a.since, state: a.state != "done" && now - a.at > 1800 ? "done" : a.state })
+  // twelve desks: who waits comes first, then who works
+  let agents = len(all) <= 12 ? all : sortBy(take(sortBy(all, a => a.state == "wait" ? 0 : a.state == "work" ? 1 : 2), 12), a => a.since)
+  let n = len(agents)
+  let tall = (tileHeight ?? 0) > (tileWidth ?? 1) * 0.75
+  let cols = tall ? (n <= 3 ? 1 : n <= 8 ? 2 : 3) : (n <= 4 ? max(1, n) : ceil(n / 2))
+  let rows = max(1, ceil(n / cols))
+  let kinds = map(range(12), i => i < n ? (agents[i].state == "work" ? 1 : agents[i].state == "wait" ? 2 : 0) : 0)
+  let note = feed == null && len(all) <= 4 ? "" : "${count(all, a => a.state == "work")} working · ${count(all, a => a.state == "wait")} waiting · ${count(all, a => a.state == "done")} asleep"
+  let numbers = join(map(take(feed == null ? [] : (feed.stats ?? []), 4), x => "${x.name ?? ""} ${x.value ?? "?"}${x.max != null ? "/${x.max}" : ""}"), " · ")
+  let hidden = len(all) - n
+  let extraNote = hidden > 0 ? "+${hidden}" : ""
+  // with several rows of desks the numbers get their own strip above the rooms, so they never cover a cat
+  let stacked = rows > 1 || tall
+  let pillText = tall ? 12 : (tileHeight ?? 160) * (stacked ? 0.058 : 0.066)
+  let states = join(filter([note, extraNote], x => x != ""), " · ")
+  // one line when it fits, else the counts on top and the numbers of the feed below
+  let both = join(filter([states, numbers], x => x != ""), " · ")
+  let oneLine = stacked && len(both) * pillText * 0.62 < (tileWidth ?? 300) - 16
+  let pills = filter(oneLine ? [both] : [states, numbers], x => x != "")
+  let strip = stacked && len(pills) > 0 ? len(pills) * (pillText + 5) + 3 : 0
+  let band = strip / max(1, tileHeight ?? 160)
+  // height of the pixel picture: enough rows of desks, and every desk at least 58 pixels wide
+  let grid = !stacked ? 112 : ceil(max(rows * (tall ? 110 : 100) / (1 - band), (tall ? max(2, cols) : cols) * 62 * (tileHeight ?? 1) / max(1, tileWidth ?? 1)))
+  if (link == null || trim(link) != "on") && feed == null {
     Column {
       fill: true
       padding: 10
@@ -27,11 +53,11 @@ widget "agent room" {
     fill: true
     Shader {
       fill: true
-      pixels: 112
-      uniforms: { ink: background, deep: blue, water: cyan, leaf: purple, rose: magenta, pale: bright_magenta, white: bright_foreground, gold: bright_yellow, kind: kinds, count: min(4, len(agents)) }
+      pixels: grid
+      uniforms: { ink: background, deep: blue, water: cyan, leaf: purple, rose: magenta, pale: bright_magenta, white: bright_foreground, gold: bright_yellow, kind: take(kinds, 4), kind2: take(drop(kinds, 4), 4), kind3: drop(kinds, 8), count: n, cols: cols, rows: rows, band: band }
       code: """
 uniform float4 ink; uniform float4 deep; uniform float4 water; uniform float4 leaf; uniform float4 rose; uniform float4 pale; uniform float4 white; uniform float4 gold;
-uniform float4 kind; uniform float count;
+uniform float4 kind; uniform float4 kind2; uniform float4 kind3; uniform float count; uniform float cols; uniform float rows; uniform float band;
 float bayer(float2 a) { a = floor(a); float2 b = floor(a * 0.5); return fract(a.x * 0.5 + a.y * a.y * 0.75) + 0.25 * fract(b.x * 0.5 + b.y * b.y * 0.75); }
 float rnd(float n) { return fract(sin(n * 91.7) * 4375.85); }
 float oval(float2 q, float2 r) { return (length(q / r) - 1.0) * min(r.x, r.y); }
@@ -41,11 +67,18 @@ float ear(float2 q, float s) {
   return max(max(max(dot(q - float2(1.2, -4.0), float2(-0.93, -0.36)), dot(q - float2(10.0, -4.0), float2(0.99, -0.10))), dot(q - float2(8.8, -13.6), float2(-0.45, -0.89))), q.y + 2.0);
 }
 half4 main(float2 p) {
-  float u = max(1.0, floor(size.y / 112.0 + 0.5));
+  float high = rows > 1.5 || size.y > size.x * 0.75 ? size.y : 112.0;
+  float u = max(1.0, floor(size.y / high + 0.5));
   float2 c = floor(p / u) + 0.5;
   float2 S = floor(size / u);
   float t = time;
   float d = bayer(c) - 0.47;
+  // one room for every row of desks, on top of each other
+  float top = floor(S.y * band);
+  float rh = floor((S.y - top) / rows);
+  float row = clamp(floor((c.y - top) / rh), 0.0, rows - 1.0);
+  c.y -= top + row * rh;
+  S.y = rh;
   float floorY = S.y - 30.0;
   float glow = exp(-pow((c.y - 20.0) / 34.0, 2.0)) * 0.10;
   float3 col = mix(ink.rgb, leaf.rgb, floor((0.15 + glow + 0.05 * c.y / S.y) * 26.0 + d + 0.5) / 26.0);
@@ -97,12 +130,16 @@ half4 main(float2 p) {
     if (c.y < floorY + 1.5) { col = mix(ink.rgb, leaf.rgb, 0.52); }
     if (mod(c.y - floorY, 7.0) < 1.0 && c.y > floorY + 3.0) { col = mix(col, ink.rgb, 0.30); }
   }
-  if (count < 0.5) { return half4(half3(col), 1.0); }
-  float cw = S.x / count;
-  float id = clamp(floor(c.x / cw), 0.0, count - 1.0);
-  float me = id < 1.0 ? kind.x : id < 2.0 ? kind.y : id < 3.0 ? kind.z : kind.w;
-  float2 q = c - float2(floor((id + 0.5) * cw), S.y - 33.0);
-  float3 fur = id < 1.0 ? leaf.rgb : id < 2.0 ? white.rgb : id < 3.0 ? mix(deep.rgb, ink.rgb, 0.15) : gold.rgb;
+  float here = min(cols, count - row * cols);
+  if (here < 0.5) { return half4(half3(col), 1.0); }
+  float cw = S.x / here;
+  float seat = clamp(floor(c.x / cw), 0.0, here - 1.0);
+  float id = row * cols + seat;
+  float4 four = id < 4.0 ? kind : id < 8.0 ? kind2 : kind3;
+  float in4 = mod(id, 4.0);
+  float me = in4 < 1.0 ? four.x : in4 < 2.0 ? four.y : in4 < 3.0 ? four.z : four.w;
+  float2 q = c - float2(floor((seat + 0.5) * cw), S.y - 33.0);
+  float3 fur = in4 < 1.0 ? leaf.rgb : in4 < 2.0 ? white.rgb : in4 < 3.0 ? mix(deep.rgb, ink.rgb, 0.15) : gold.rgb;
   float3 dark = mix(fur, mix(deep.rgb, ink.rgb, 0.45), 0.45);
   bool work = me > 0.5 && me < 1.5;
   bool wait = me > 1.5;
@@ -129,7 +166,7 @@ half4 main(float2 p) {
     float mx = abs(h.x);
     if (min(ear(h - float2(0.0, 2.2), 1.0), ear(h - float2(0.0, 2.2), -1.0)) < -1.4 && head > -0.6) { col = mix(rose.rgb, fur, 0.15); }
     if (h.y < -4.6 && h.y > -9.0 && (mx < 0.7 || (abs(mx - 3.0) < 0.7 && h.y < -5.8))) { col = dark; }
-    if (id == 1.0 && h.x > 2.5 && h.y < 1.0 && head < 0.5 && oval(h - float2(8.0, -4.5), float2(6.0, 6.0)) < 0.0) { col = mix(rose.rgb, gold.rgb, 0.45); }
+    if (in4 == 1.0 && h.x > 2.5 && h.y < 1.0 && head < 0.5 && oval(h - float2(8.0, -4.5), float2(6.0, 6.0)) < 0.0) { col = mix(rose.rgb, gold.rgb, 0.45); }
     if (oval(float2(mx - 2.0, h.y - 5.0), float2(2.9, 2.3)) < 0.0) { col = mix(white.rgb, fur, 0.22); }
     if (oval(float2(mx - 8.3, h.y - 4.2), float2(2.0, 1.3)) < 0.0) { col = mix(col, rose.rgb, 0.60); }
     float2 e = float2(mx - 5.2, h.y);
@@ -202,10 +239,21 @@ half4 main(float2 p) {
     }
     Canvas {
       fill: true
-      let w = width / max(1, min(4, len(agents)))
-      if len(agents) == 0 { text("nobody is working", width / 2, height * 0.6, size: height * 0.085, align: center, color: muted) }
-      if len(agents) > 4 { text("+${len(agents) - 4}", width * 0.97, height * 0.12, size: height * 0.08, align: end, color: foreground) }
-      for a, i in take(agents, 4) { text(len(a.name) > 14 ? "${sub(a.name, 0, 13)}…" : a.name, w * (i + 0.5), height * 0.93, size: height * 0.072, align: center, color: a.state == "wait" ? magenta : a.state == "work" ? foreground : muted) }
+      let rowHeight = (height - strip) / rows
+      let fontSize = stacked ? min(rowHeight * 0.13, width / cols * 0.16, 13) : height * 0.072
+      let longest = stacked ? max(4, floor(width / cols / (fontSize * 0.62)) - 1) : max(4, min(14, floor(width / cols / (fontSize * 0.62))))
+      if n == 0 { text("nobody is working", width / 2, height * 0.6, size: height * (tall ? 0.03 : 0.085), align: center, color: muted) }
+      for a, i in agents {
+        let row = floor(i / cols)
+        let here = min(cols, n - row * cols)
+        text(len(a.name) > longest ? "${sub(a.name, 0, longest - 1)}…" : a.name, width / here * (i - row * cols + 0.5), strip + rowHeight * (row + 0.93), size: fontSize, align: center, color: a.state == "wait" ? magenta : a.state == "work" ? foreground : muted)
+      }
+      for line, i in pills {
+        let long = min(len(line), floor((width - 16) / (pillText * 0.62)))
+        let wide = long * pillText * 0.62 + 10
+        rect(width - wide - 3, 3 + i * (pillText + 5), wide, pillText + 4, fill: alpha(background, 0.75), radius: 3)
+        text(long < len(line) ? "${sub(line, 0, long - 1)}…" : line, width - 8, 3 + i * (pillText + 5) + (pillText + 4) / 2, size: pillText, align: end, color: foreground)
+      }
     }
   }
   }
