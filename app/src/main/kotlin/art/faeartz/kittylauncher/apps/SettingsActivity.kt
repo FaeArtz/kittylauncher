@@ -80,7 +80,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                                 Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = tr("back") }.padding(end = 14.dp))
                                 Text(now.label, color = Palette.lilac, fontFamily = Mono, fontSize = 22.sp)
                             }
-                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { Page(now, app) }
+                            Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp)) { Page(now, app) { page = it } }
                         }
                     }
                 }
@@ -139,7 +139,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
 
     private fun gpuPossible(app: KittyApp) = app.gpuVersion != null && art.faeartz.kittylauncher.linux.Gpu.possible()
 
-    @Composable private fun Page(page: SettingsPage, app: KittyApp) {
+    @Composable private fun Page(page: SettingsPage, app: KittyApp, go: (SettingsPage) -> Unit) {
         val p = app.prefs
         when (page) {
             SettingsPage.LOOK -> {
@@ -248,9 +248,9 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             SettingsPage.PURR -> PurrSection(app)
             SettingsPage.UPDATES -> UpdateSection(app)
             SettingsPage.BACKUP -> art.faeartz.kittylauncher.backup.BackupSection(app, { Section(it) }) { label, hint, on, set -> Toggle(label, hint, on, set) }
-            SettingsPage.PERMISSIONS -> { @Suppress("UNUSED_EXPRESSION") termuxTick; PermissionSection(app, this) }
+            SettingsPage.PERMISSIONS -> { @Suppress("UNUSED_EXPRESSION") termuxTick; PermissionSection(app, this, go) }
             SettingsPage.LAUNCHER -> {
-                Link(tr("choose default launcher")) { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                Link(tr("choose default launcher")) { openAndroid(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS)) }
                 Link(tr("show the welcome screens again")) {
                     p.showWelcomeAgain()
                     startActivity(Intent(this@SettingsActivity, art.faeartz.kittylauncher.HomeActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP))
@@ -357,7 +357,8 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         termuxTick // nach dem Umweg über Androids Einstellungen neu nachsehen
         if (p.locks && !LockService.ready) {
             Link(tr("allow the lock gesture")) {
-                runCatching { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                LockService.setAvailable(app, true)
+                openAndroid(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
             Text(tr("android only lets an accessibility service lock the screen. pick \"kittylauncher lock gesture\" there. it can't read anything."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         }
@@ -528,10 +529,10 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             if (running) Status(true, tr("on in android"), "")
             else {
                 Text(tr("one more step: switch on \"kittylauncher screen control\" in android's accessibility settings."), color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                Link(tr("open accessibility settings")) { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                Link(tr("open accessibility settings")) { openAndroid(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
                 if (android.os.Build.VERSION.SDK_INT >= 33) {
                     Text(tr("if android calls it a restricted setting: app info → ⋮ → allow restricted settings."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
-                    Link(tr("open app info")) { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) }
+                    Link(tr("open app info")) { openAndroid(appInfo()) }
                 }
             }
             Choice(tr("only apps i pick"), tr("everything else stays invisible, also in screenshots"), !sp.allApps) { sp.chooseAll(false) }
@@ -591,9 +592,9 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             h.mode == art.faeartz.kittylauncher.files.StorageMode.ALL) {
             h.choose(art.faeartz.kittylauncher.files.StorageMode.ALL)
             if (!h.allFilesGranted()) {
-                if (android.os.Build.VERSION.SDK_INT >= 30) runCatching {
-                    startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")))
-                }.onFailure { startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)) }
+                if (android.os.Build.VERSION.SDK_INT >= 30) openAndroid(
+                    Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")),
+                    Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), appInfo())
                 else askLegacyStorage.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
             }
         }

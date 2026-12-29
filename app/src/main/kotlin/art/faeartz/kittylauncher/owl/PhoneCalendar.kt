@@ -10,6 +10,8 @@ import android.provider.CalendarContract
 import android.provider.Settings
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import art.faeartz.kittylauncher.apps.appInfo
+import art.faeartz.kittylauncher.apps.openAndroid
 import art.faeartz.kittylauncher.KittyApp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -63,7 +65,7 @@ object PhoneCalendar {
         val a = (c.applicationContext as KittyApp).wayland.foreground?.get() ?: return
         val sp = c.getSharedPreferences("owl-asked", Context.MODE_PRIVATE)
         if (sp.getBoolean("calendar", false) && !a.shouldShowRequestPermissionRationale(Manifest.permission.READ_CALENDAR)) {
-            a.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}")))
+            a.openAndroid(a.appInfo())
         } else {
             sp.edit().putBoolean("calendar", true).apply()
             ActivityCompat.requestPermissions(a, arrayOf(Manifest.permission.READ_CALENDAR), 71)

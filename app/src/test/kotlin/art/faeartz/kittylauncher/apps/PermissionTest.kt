@@ -9,4 +9,22 @@ class PermissionTest {
         val manifest = Regex("""<uses-permission\s+android:name="[\w.]+\.(\w+)"""").findAll(File("src/main/AndroidManifest.xml").readText()).map { it.groupValues[1] }.toSet()
         assertEquals(manifest, Permission.entries.flatMap { it.names.toList() }.toSet() + Permission.QUIET.keys)
     }
+
+    @Test fun `dienste, die android noch nicht zeigt, fuehren erst zum schalter dafuer`() {
+        assertEquals(SettingsPage.HOME, Permission.LOCK.firstStep(lockGesture = false, screenArea = true))
+        assertEquals(null, Permission.LOCK.firstStep(lockGesture = true, screenArea = false))
+        assertEquals(SettingsPage.PURR, Permission.SCREEN.firstStep(lockGesture = true, screenArea = false))
+        assertEquals(null, Permission.SCREEN.firstStep(lockGesture = false, screenArea = true))
+        // Ein neuer ausgeschalteter Bedienungshilfe-Dienst im Manifest braucht hier auch einen ersten Schritt
+        val hidden = Regex("""<service\b[^>]*>""").findAll(File("src/main/AndroidManifest.xml").readText())
+            .count { "android:enabled=\"false\"" in it.value && "BIND_ACCESSIBILITY_SERVICE" in it.value }
+        assertEquals(hidden, Permission.entries.count { it.firstStep(lockGesture = false, screenArea = false) != null })
+    }
+
+    @Test fun `seiten von android werden nur abgesichert geoeffnet`() {
+        val bare = File("src/main/kotlin").walk().filter { it.extension == "kt" }.flatMap { f ->
+            f.readLines().filter { Regex("""startActivity\(\s*Intent\((android\.provider\.)?Settings\.""").containsMatchIn(it) && "runCatching" !in it }.map { "${f.name}: ${it.trim()}" }
+        }.toList()
+        assertEquals(emptyList<String>(), bare)
+    }
 }

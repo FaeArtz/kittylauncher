@@ -25,6 +25,16 @@ enum class Permission(label: String, why: String, vararg val names: String) {
     private val whyEnglish = why
     val why: String get() = tr(whyEnglish)
 
+    /**
+     * Seite, auf der man es zuerst einschalten muss, sonst null. Androids Bedienungshilfen zeigen diese beiden Dienste
+     * nur, solange sie gebraucht werden: vorher dorthin zu schicken endet vor einer Liste ohne Eintrag.
+     */
+    fun firstStep(lockGesture: Boolean, screenArea: Boolean): SettingsPage? = when (this) {
+        LOCK -> SettingsPage.HOME.takeIf { !lockGesture }
+        SCREEN -> SettingsPage.PURR.takeIf { !screenArea }
+        else -> null
+    }
+
     companion object {
         /** Erteilt Android ohne Rückfrage: Name im Manifest und wofür. */
         val QUIET = linkedMapOf(

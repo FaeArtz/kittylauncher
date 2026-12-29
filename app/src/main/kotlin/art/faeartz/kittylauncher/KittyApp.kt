@@ -77,6 +77,8 @@ class KittyApp : Application() {
         purr.start()
         // Erinnerungen neu stellen: nach einem Absturz oder erzwungenen Stopp sind die Wecker weg
         scope.launch { cats.sync() }
+        // Die Geste kann aus einem Backup kommen, dann hat noch niemand den Dienst dazu eingeschaltet
+        scope.launch { art.faeartz.kittylauncher.gesture.LockService.setAvailable(this@KittyApp, prefs.locks) }
         // "Linux" im Teilen-Menü nur, solange Linux eingerichtet ist
         scope.launch {
             bootstrap.state.collect { art.faeartz.kittylauncher.files.ShareToLinuxActivity.setEnabled(this@KittyApp, it is Bootstrap.State.Done) }

@@ -24,6 +24,7 @@ import art.faeartz.kittylauncher.BuildConfig
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.gesture.LockService
 import art.faeartz.kittylauncher.owl.Media
+import art.faeartz.kittylauncher.purr.Area
 import art.faeartz.kittylauncher.screen.ScreenService
 import art.faeartz.kittylauncher.termux.Termux
 import art.faeartz.kittylauncher.ui.Mono
@@ -58,24 +59,29 @@ private fun Permission.open(from: Activity) {
         Permission.STORAGE -> if (Build.VERSION.SDK_INT >= 30) Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, pkg) else null
         Permission.INSTALL -> Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, pkg)
         Permission.READ_NOTIFICATIONS -> return Media.askAccess(from)
-        Permission.LOCK, Permission.SCREEN -> Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
+        Permission.LOCK -> { LockService.setAvailable(from, true); Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
+        Permission.SCREEN -> { ScreenService.setAvailable(from, true); Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS) }
         else -> null
     }
-    val details = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
-    runCatching { from.startActivity(page ?: details) }.onFailure { runCatching { from.startActivity(details) } }
+    from.openAndroid(*listOfNotNull(page, from.appInfo()).toTypedArray())
 }
 
 @Composable
-internal fun PermissionSection(app: KittyApp, from: Activity) {
+internal fun PermissionSection(app: KittyApp, from: Activity, go: (SettingsPage) -> Unit) {
     Text(tr("what kittylauncher may do on your phone. it asks when you use something that needs it, never before. tap one to change it in android."),
         color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
     val all = Permission.entries.map { it to it.granted(app) }.filter { it.second != null }
-    for ((p, on) in all) Row(Modifier.fillMaxWidth().clickable { p.open(from) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f).padding(end = 10.dp)) {
-            Text(p.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
-            Text(p.why, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+    for ((p, on) in all) {
+        val first = if (on == true) null else p.firstStep(app.prefs.locks, app.purrPrefs.allowed(Area.SCREEN))
+        Row(Modifier.fillMaxWidth().clickable { if (first != null) go(first) else p.open(from) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 10.dp)) {
+                Text(p.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
+                Text(p.why, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                if (first != null) Text(if (p == Permission.LOCK) tr("first pick \"lock the screen\" for a gesture, tap to go there") else tr("first switch on \"screen\" under purr, tap to go there"),
+                    color = Palette.lilac, fontFamily = Mono, fontSize = 11.sp)
+            }
+            Text(if (on == true) tr("allowed") else tr("no"), color = if (on == true) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
         }
-        Text(if (on == true) tr("allowed") else tr("no"), color = if (on == true) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
     }
     Text(tr("android gives these without asking"), color = Palette.pink, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp, bottom = 6.dp))
     for (why in Permission.QUIET.values.distinct()) Text("· $why", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))

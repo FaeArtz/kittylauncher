@@ -879,6 +879,9 @@ only if you use termux	nur, wenn du Termux benutzt
 read notifications	Benachrichtigungen lesen
 what is playing for the song widget, and dots on app icons	was gerade läuft fürs Song-Widget, und Punkte an App-Icons
 only if a gesture should lock the phone. it can't read the screen	nur, wenn eine Geste das Handy sperren soll. Kann den Bildschirm nicht lesen
+first pick "lock the screen" for a gesture, tap to go there	wähle zuerst "Bildschirm sperren" bei einer Geste, tippe hier, um dorthin zu kommen
+first switch on "screen" under purr, tap to go there	schalte zuerst "Bildschirm" unter purr ein, tippe hier, um dorthin zu kommen
+your phone doesn't have this page	dein Handy hat diese Seite nicht
 screen control	Bildschirm-Steuerung
 lets agents read and tap, only in what you allow under purr	lässt Agents lesen und tippen, nur in dem, was du unter purr erlaubst
 updates, widget store, linux setup, widgets that load something	Updates, Widget-Store, Linux-Einrichtung, Widgets, die etwas laden

@@ -1,5 +1,7 @@
 package art.faeartz.kittylauncher.welcome
 
+import art.faeartz.kittylauncher.apps.appInfo
+import art.faeartz.kittylauncher.apps.openAndroid
 import art.faeartz.kittylauncher.ui.tr
 import art.faeartz.kittylauncher.ui.Lang
 import android.app.role.RoleManager
@@ -149,10 +151,10 @@ private fun LauncherStep(status: SystemStatus, refresh: () -> Unit) {
             // Nach zweimal Ablehnen zeigt Android den Dialog nicht mehr: dann die Systemseite
             val intent = roles?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }?.createRequestRoleIntent(RoleManager.ROLE_HOME)
             runCatching { request.launch(intent ?: Intent(Settings.ACTION_HOME_SETTINGS)) }
-                .onFailure { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+                .onFailure { context.openAndroid(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS)) }
         }
         Spacer(Modifier.height(8.dp))
-        Link(tr("nothing happens? open the system page")) { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        Link(tr("nothing happens? open the system page")) { context.openAndroid(Intent(Settings.ACTION_HOME_SETTINGS), Intent(Settings.ACTION_SETTINGS)) }
     }
 }
 
@@ -206,7 +208,7 @@ private fun PermissionsStep(status: SystemStatus, refresh: () -> Unit) {
         OutlineButton(tr("allow exception")) {
             @Suppress("BatteryLife")
             val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
-            runCatching { askBattery.launch(i) }.onFailure { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
+            runCatching { askBattery.launch(i) }.onFailure { context.openAndroid(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), context.appInfo()) }
         }
     }
 

@@ -29,10 +29,10 @@ class LockService : AccessibilityService() {
         /** In den Bedienungshilfen steht er nur, solange ihn eine Geste braucht. */
         fun setAvailable(context: Context, on: Boolean) {
             if (!on) instance?.disableSelf()
-            context.packageManager.setComponentEnabledSetting(
-                ComponentName(context, LockService::class.java),
-                if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                PackageManager.DONT_KILL_APP)
+            val c = ComponentName(context, LockService::class.java)
+            val want = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
+            if (context.packageManager.getComponentEnabledSetting(c) != want)
+                context.packageManager.setComponentEnabledSetting(c, want, PackageManager.DONT_KILL_APP)
         }
     }
 }

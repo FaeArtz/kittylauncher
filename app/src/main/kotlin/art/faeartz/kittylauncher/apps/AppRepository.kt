@@ -113,7 +113,7 @@ class AppRepository(private val context: Context) {
 
     fun showInfo(from: Context, item: LaunchItem.AndroidApp) {
         if (item.user != 0L) runCatching { launcher.startAppDetailsActivity(ComponentName(item.packageName, item.activity), handle(item), null, null) }
-        else from.startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${item.packageName}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        else from.openAndroid(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:${item.packageName}")))
     }
 
     /** Android fragt selbst noch einmal nach. */
