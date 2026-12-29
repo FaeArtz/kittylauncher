@@ -190,4 +190,4 @@ if the file has not changed since it was read (ETag). Test against a real Nextcl
   it up (`SmallShader.kt`). `tilt: true` fills `uniform float2 tilt` with the direction of gravity, 0, 0 is upright
   (`Tilt.kt`). `state sway = true persist // switch: text` shows a switch in the tile menu (`Switches.kt`).
 - `cargo run --example tap-probe -p kitty-core -- file.owl 60 700 200 860 390` taps a widget and prints errors in its handler.
-- OWL features that need Android 13 (shaders) should have a `fallback` in the widget.
+- Shaders run on every phone: AGSL from Android 13 on, before that translated to OpenGL (owl/GlPicture.kt). Only shaders that take pictures (`uniform shader`) still need Android 13 and should have a `fallback`.

@@ -45,6 +45,7 @@ class Backup(val created: Long, val app: String, val prefs: Map<String, Map<Stri
         const val HEAD = "backup.json"
         const val CATS = "cats.json"
         const val PICTURE = "background.jpg"
+        const val MOTION = "background.anim"
         private const val MAX_FILES = 500
         private const val MAX_TOTAL = 64 shl 20
         private val OWN = Regex("^widgets/[A-Za-z0-9_-][A-Za-z0-9._-]{0,120}\\.owl$")
@@ -53,7 +54,7 @@ class Backup(val created: Long, val app: String, val prefs: Map<String, Map<Stri
         /** So viele Bytes darf die Datei haben; 0 = gehört nicht in eine Sicherung. */
         fun limit(path: String): Int = when {
             path == HEAD || path == CATS -> 8 shl 20
-            path == PICTURE -> 32 shl 20
+            path == PICTURE || path == MOTION -> 32 shl 20
             OWN.matches(path) || STORE.matches(path) -> StoreCatalog.MAX_WIDGET
             else -> 0
         }

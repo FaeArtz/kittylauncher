@@ -5,10 +5,10 @@ import org.junit.Test
 
 class SmallShaderTest {
     @Test fun bildschirmpunkteJePixel() {
-        assertEquals(1, SmallShader.scale(900f, 0f))
-        assertEquals(1, SmallShader.scale(100f, 118f))
-        assertEquals(4, SmallShader.scale(436f, 118f))
-        assertEquals(16, SmallShader.scale(90000f, 10f))
+        assertEquals(1, pixelScale(900f, 0f))
+        assertEquals(1, pixelScale(100f, 118f))
+        assertEquals(4, pixelScale(436f, 118f))
+        assertEquals(16, pixelScale(90000f, 10f))
     }
 
     @Test fun plaetzeAufDemBlattUeberlappenNie() {

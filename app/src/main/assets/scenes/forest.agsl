@@ -1,0 +1,46 @@
+float firs(float2 c, float wide, float ground, float tall, float seed) {
+  float hit = 0.0;
+  float cell = floor(c.x / wide);
+  for (int n = -1; n < 2; n++) {
+    float id = cell + float(n);
+    float mid = floor((id + 0.25 + 0.5 * r1(id + seed)) * wide);
+    float high = tall * (0.6 + 0.4 * r1(id * 1.7 + seed + 4.0));
+    float down = c.y - (ground - high);
+    if (down < 0.0) { continue; }
+    float tier = high / 7.0;
+    float w = (down * 0.20 + 0.8) * (0.55 + 0.6 * fract(down / tier));
+    if (abs(c.x - mid) <= w || abs(c.x - mid) < 1.0) { hit = 1.0; }
+  }
+  return hit;
+}
+half4 main(float2 p) {
+  float2 c = floor(p); float t = time; float y = c.y / size.y;
+  float3 col = mix(ink.rgb * 0.7, mix(ink.rgb, deep.rgb, 0.42), steps(y * 1.5, 9.0, c));
+  col = mix(col, white.rgb, stars(c, 15.0, 0.3, t) * 0.55 * max(0.0, 1.0 - y * 2.0));
+  float2 m = c - floor(float2(size.x * 0.76, size.y * 0.27));
+  float dm = length(m);
+  float R = size.x * 0.075;
+  col += mix(lilac.rgb, white.rgb, 0.4) * steps(exp(-max(dm - R, 0.0) / (R * 2.2)) * 0.8, 8.0, c) * 0.30;
+  if (dm < R) { col = mix(white.rgb, lilac.rgb, 0.25 + 0.35 * step(0.62, soft(m / 5.0 + 40.0))); }
+  for (int k = 0; k < 4; k++) {
+    float f = float(k);
+    float ground = size.y * (0.56 + 0.145 * f);
+    float2 q = float2(c.x + floor(tilt.x * (2.0 + 4.0 * f)) + 400.0 * f, c.y);
+    float roll = ground + 5.0 * sin(q.x / 31.0 + f * 2.0);
+    float3 shade = mix(mix(ink.rgb, deep.rgb, 0.30 - 0.095 * f), ink.rgb * 0.45, f / 3.5);
+    if (c.y > roll || firs(q, 15.0 + 9.0 * f, roll + 3.0, size.y * (0.12 + 0.055 * f), f * 31.0) > 0.5) { col = shade; }
+    float fog = soft(float2(c.x / 38.0 + t * (0.06 + 0.02 * f), c.y / 15.0 + f * 9.0)) * exp(-abs(c.y - roll - 4.0) / 17.0);
+    col = mix(col, mix(deep.rgb, lilac.rgb, 0.35), steps(fog, 6.0, c) * (0.34 - 0.05 * f));
+  }
+  for (int k = 0; k < 16; k++) {
+    float f = float(k);
+    float2 at = float2(size.x * r1(f + 2.0) + 11.0 * sin(t * (0.13 + 0.1 * r1(f)) + f), size.y * (0.52 + 0.42 * r1(f + 11.0)) + 7.0 * sin(t * 0.21 + f * 2.3));
+    float2 d = c - floor(at);
+    if (abs(d.x) > 6.0 || abs(d.y) > 6.0) { continue; }
+    float on = smoothstep(0.1, 0.9, sin(t * (0.5 + 0.5 * r1(f + 6.0)) + f * 2.4));
+    float3 tone = mod(f, 3.0) < 0.5 ? cyan.rgb : pink.rgb;
+    col += tone * steps(exp(-length(d) / 2.1) * on, 6.0, c) * 0.5;
+    if (length(d) < 0.8) { col = mix(col, white.rgb, on); }
+  }
+  return half4(half3(min(col, float3(1.0))), 1.0);
+}

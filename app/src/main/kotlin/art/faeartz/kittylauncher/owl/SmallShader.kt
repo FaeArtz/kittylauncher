@@ -53,6 +53,9 @@ internal class SmallShader private constructor(val width: Int, val height: Int, 
         sheet.ask()
     }
 
+    /** Das letzte fertige Bild zum Weiterverarbeiten. */
+    fun copy(): Bitmap? = runCatching { sheet.latest(this)?.copy(Bitmap.Config.ARGB_8888, false)?.let { Bitmap.createBitmap(it, place.left, place.top, width, height) } }.getOrNull()
+
     fun close() = sheet.remove(this)
 
     companion object {
@@ -66,9 +69,10 @@ internal class SmallShader private constructor(val width: Int, val height: Int, 
             return SmallShader(width, height, sheet, Rect(at.first, at.second, at.first + width, at.second + height)).also(sheet::add)
         }
 
+        /** Auf einem eigenen Blatt, für etwas so Großes wie den Hintergrund. */
+        fun alone(width: Int, height: Int): SmallShader =
+            SmallShader(width, height, ShaderSheet(width, height, linger = 0) {}, Rect(0, 0, width, height)).also { it.sheet.add(it) }
 
-        /** Bildschirmpunkte je Pixel, damit die Höhe etwa [rows] Pixel hat; 1 = kleiner rechnen lohnt nicht. */
-        fun scale(height: Float, rows: Float): Int = if (rows <= 0) 1 else (height / rows + 0.5f).toInt().coerceIn(1, 16)
 
         /** Erste freie Stelle, oben links zuerst; ein Pixel Abstand. Rechtecke als links, oben, rechts, unten. */
         fun freeSpot(taken: List<IntArray>, w: Int, h: Int, width: Int, height: Int): Pair<Int, Int>? {
@@ -88,9 +92,9 @@ internal class SmallShader private constructor(val width: Int, val height: Int, 
  * sieht man die 33 ms nicht.
  */
 @RequiresApi(33)
-internal class ShaderSheet(private val onClosed: () -> Unit) {
-    private val reader = ImageReader.newInstance(WIDTH, HEIGHT, PixelFormat.RGBA_8888, KEPT + 3, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
-    private val root = RenderNode("shader sheet").also { it.setPosition(0, 0, WIDTH, HEIGHT) }
+internal class ShaderSheet(private val width: Int = WIDTH, private val height: Int = HEIGHT, private val linger: Long = 3000, private val onClosed: () -> Unit) {
+    private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, KEPT + 3, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_GPU_COLOR_OUTPUT)
+    private val root = RenderNode("shader sheet").also { it.setPosition(0, 0, width, height) }
     private val renderer = HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(root); isOpaque = false }
     private val main = Handler(Looper.getMainLooper())
     private val spots = ArrayList<SmallShader>()
@@ -114,7 +118,7 @@ internal class ShaderSheet(private val onClosed: () -> Unit) {
         changed = true
         s.drew = null
         // Beim Blättern kommt gleich das nächste Widget
-        if (spots.isEmpty()) main.postDelayed(end, 3000)
+        if (spots.isEmpty()) main.postDelayed(end, linger)
     }
 
     /** Alle Widgets eines Bildes bestellen erst, dann wird einmal gerechnet. */
@@ -174,3 +178,6 @@ internal class ShaderSheet(private val onClosed: () -> Unit) {
 
     companion object { const val WIDTH = 800; const val HEIGHT = 512; private const val KEPT = 4 }
 }
+
+/** Bildschirmpunkte je Pixel, damit die Höhe etwa [rows] Pixel hat; 1 = kleiner rechnen lohnt nicht. */
+internal fun pixelScale(height: Float, rows: Float): Int = if (rows <= 0) 1 else (height / rows + 0.5f).toInt().coerceIn(1, 16)

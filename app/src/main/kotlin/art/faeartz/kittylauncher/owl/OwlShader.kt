@@ -58,7 +58,7 @@ internal fun ImageBitmap.unitShader(): BitmapShader = BitmapShader(asAndroidBitm
 @Composable
 fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     val fallback = n.color("fallback") ?: Palette.surface
-    if (Build.VERSION.SDK_INT < 33) { Box(modifier.background(fallback)); return }
+    if (Build.VERSION.SDK_INT < 33) { OlderShader(n, ctx, modifier, fallback); return }
     val code = n.props.optString("code")
     val guard = ShaderGuard.of(LocalContext.current)
     val id = remember(code) { StoreCatalog.sha256(code.toByteArray()).take(16) }
@@ -100,7 +100,7 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
         drawIntoCanvas {
             val c = it.nativeCanvas
             fun draws(w: Float, h: Float) = runCatching { shader.setFloatUniform("size", w, h); shader.setFloatUniform("time", ctx.seconds()) }
-            val u = SmallShader.scale(size.height, rows)
+            val u = pixelScale(size.height, rows)
             val done = u > 1 && c.isHardwareAccelerated && runCatching {
                 val w = kotlin.math.ceil(size.width / u).toInt()
                 val h = kotlin.math.ceil(size.height / u).toInt()
@@ -118,6 +118,71 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
             if (!done) { draws(size.width, size.height); c.drawRect(0f, 0f, size.width, size.height, paint) }
         }
     }
+}
+
+/** Vor Android 13: über OpenGL, siehe [GlPicture]. */
+@Composable
+private fun OlderShader(n: OwlNode, ctx: OwlContext, modifier: Modifier, fallback: androidx.compose.ui.graphics.Color) {
+    val code = n.props.optString("code")
+    val context = LocalContext.current
+    val guard = ShaderGuard.of(context)
+    val id = remember(code) { StoreCatalog.sha256(code.toByteArray()).take(16) }
+    val full = remember(code) { "uniform float2 size;\nuniform float time;\n$code" }
+    val problem = remember(code) {
+        if (guard.bad(id)) "this shader crashed the launcher on this phone, so it stays off"
+        else runCatching { GlslText.of(full) }.exceptionOrNull()?.message
+    }
+    LaunchedEffect(problem) { problem?.let { ctx.problem("shader: $it") } }
+    if (problem != null) { Box(modifier.background(fallback)); return }
+    LaunchedEffect(id) { delay(3000); guard.survived(id) }
+    val rows = (OwlValues.num(n.props.opt("pixels")) ?: 0.0).toFloat()
+    val slot = remember(id) { arrayOfNulls<GlPicture>(1) }
+    DisposableEffect(id) { onDispose { slot[0]?.close(); slot[0] = null } }
+    val wantsTilt = TILT.containsMatchIn(code) && n.bool("tilt")
+    val tilt = remember(wantsTilt) { if (wantsTilt) Tilt(context.applicationContext, androidx.core.content.ContextCompat.getDisplayOrDefault(context)) else null }
+    val seen = ctx.visible.value
+    DisposableEffect(tilt, seen) {
+        if (seen) tilt?.start()
+        onDispose { tilt?.stop() }
+    }
+    Canvas(modifier) {
+        if (size.width < 1 || size.height < 1) return@Canvas
+        val tick = if (TIME.containsMatchIn(code)) ctx.frame.value else 0L
+        val u = if (rows > 0) pixelScale(size.height, rows) else pixelScaleFor(size.width, size.height)
+        val w = kotlin.math.ceil(size.width / u).toInt()
+        val h = kotlin.math.ceil(size.height / u).toInt()
+        val g = slot[0]?.takeIf { it.width == w && it.height == h }
+            ?: GlPicture(w, h, full) { ctx.problem("shader: $it") }.also { slot[0]?.close(); slot[0] = it }
+        g.nudge.longValue
+        val values = floats(n.props.optJSONObject("uniforms"))
+        // Gezeichnet wird auch, weil ein Bild fertig ist: dann nur zeigen, sonst liefe es ohne Pause
+        val key = tick * 31 + values.values.fold(7) { a, b -> a * 31 + b.contentHashCode() }
+        if (g.ordered != key) {
+            g.ordered = key
+            guard.trying(id)
+            values["size"] = floatArrayOf(w.toFloat(), h.toFloat())
+            values["time"] = floatArrayOf(ctx.seconds().toFloat())
+            values["tilt"] = tilt?.now() ?: floatArrayOf(0f, 0f)
+            g.order(values)
+        }
+        var there = false
+        drawIntoCanvas { there = g.show(it.nativeCanvas, w * u.toFloat(), h * u.toFloat(), smooth = rows <= 0) }
+        if (!there) drawRect(fallback)
+    }
+}
+
+private fun floats(u: JSONObject?): HashMap<String, FloatArray> {
+    val out = HashMap<String, FloatArray>()
+    for (name in u?.keys() ?: return out) {
+        val v = u.opt(name)
+        val c = OwlValues.color(v)
+        out[name] = when {
+            c != null -> floatArrayOf(c.red, c.green, c.blue, c.alpha)
+            v is JSONArray -> ArrayList<Float>().also { flat(v, it) }.toFloatArray()
+            else -> floatArrayOf((OwlValues.num(v) ?: 0.0).toFloat())
+        }
+    }
+    return out
 }
 
 private val TILT = Regex("""\buniform\s+float2\s+tilt\b""")

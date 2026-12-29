@@ -344,7 +344,7 @@ class HomeActivity : KittyActivity() {
         val pull = remember { art.faeartz.kittylauncher.ui.PullDown(64 * density) }
         val compact = art.faeartz.kittylauncher.ui.Compact.now()
         val settings = { open(LaunchItem.Settings) }
-        art.faeartz.kittylauncher.ui.Backdrop.View(this, prefs.backdrop)
+        art.faeartz.kittylauncher.ui.Backdrop.View(this, prefs.backdrop) { resumed && sheet.progress < 1f && app.terminals.open == null }
         art.faeartz.kittylauncher.ui.Backdrop.Veil { if (query.isNotBlank()) 1f else sheet.progress }
         Column(
             // displayCutout: außen am Flip ragen die Kameras ins Bild

@@ -1,0 +1,33 @@
+half4 main(float2 p) {
+  float2 c = floor(p); float t = time;
+  float3 col = ink.rgb * 0.45;
+  float band = (c.x - size.x * 0.5) * 0.86 + (c.y - size.y * 0.45) * 0.5;
+  float cloud = exp(-band * band / (size.x * size.x * 0.10)) * (0.35 + 0.65 * soft(c / 24.0)) * (0.4 + 0.6 * soft(c / 9.0 + 30.0));
+  col += mix(deep.rgb, pink.rgb, soft(c / 40.0 + 9.0) * 0.6) * steps(cloud, 9.0, c) * 0.26;
+  float2 far = c + floor(float2(tilt.x * 3.0, 0.0));
+  float2 near = c + floor(float2(tilt.x * 8.0, 0.0));
+  col = mix(col, lilac.rgb, stars(far, 7.0, 0.16 + 0.45 * cloud, t) * 0.55);
+  col = mix(col, white.rgb, stars(far + 3.0, 19.0, 0.55, t) * 0.8);
+  float2 g = floor(near / 47.0); float k = r2(g + 71.0);
+  if (k < 0.4) {
+    float2 d = abs(near - g * 47.0 - floor(8.0 + 30.0 * float2(r2(g + 3.0), r2(g + 5.0))));
+    float lit = 0.4 + 0.6 * abs(sin(t * (0.4 + k) + k * 50.0));
+    if (d.x + d.y < 0.5) { col = white.rgb; } else if (min(d.x, d.y) < 0.5 && d.x + d.y < 1.0 + 2.5 * lit) { col = mix(col, k < 0.2 ? cyan.rgb : pink.rgb, lit * 0.75); }
+  }
+  for (int n = 0; n < 2; n++) {
+    float every = 9.0 + 5.0 * float(n);
+    float turn = floor(t / every + 0.4 * float(n)); float go = (fract(t / every + 0.4 * float(n))) * every / 1.3;
+    if (go < 1.0) {
+      float id = turn * 3.0 + float(n);
+      float2 way = normalize(float2(r1(id) > 0.5 ? 1.0 : -1.0, 0.45 + 0.4 * r1(id + 2.0)));
+      float2 head = float2(size.x * (0.2 + 0.6 * r1(id + 4.0)), size.y * (0.05 + 0.4 * r1(id + 6.0))) + way * (go - 0.4) * size.x * 0.9;
+      float2 d = c - head; float back = -dot(d, way); float side = abs(d.x * way.y - d.y * way.x);
+      float tail = size.x * 0.32;
+      if (back > -1.0 && back < tail && side < 1.2 - back / tail) {
+        float lit = steps((1.0 - back / tail) * sin(go * 3.1416), 7.0, c);
+        col = mix(col, back < 3.0 ? white.rgb : mix(lilac.rgb, white.rgb, 0.4), lit);
+      }
+    }
+  }
+  return half4(half3(min(col, float3(1.0))), 1.0);
+}

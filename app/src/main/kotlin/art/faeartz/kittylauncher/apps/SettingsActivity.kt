@@ -110,7 +110,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         purrTick; termuxTick // nach dem Zurückkommen aus Androids Einstellungen neu lesen
         return when (page) {
             SettingsPage.LOOK -> listOfNotNull(p.look.label, p.pet.label.takeIf { p.look.hasPet },
-                when (p.backdrop) { Backdrop.PICTURE -> "your picture"; Backdrop.NONE -> "plain background"; else -> null }).joinToString(" · ")
+                when (p.backdrop) { Backdrop.PICTURE -> "your picture"; Backdrop.NONE -> "plain background"; art.faeartz.kittylauncher.ui.OwnMotion.CHOICE -> "your animation"; else -> art.faeartz.kittylauncher.ui.Scene.of(p.backdrop)?.label }).joinToString(" · ")
             SettingsPage.COLORS -> (if (p.theme == Themes.WALLPAPER) "from wallpaper" else if (p.theme == Themes.OWN) "your own" else Themes.byId(p.theme)?.label ?: p.theme) + " · " +
                 if (!p.showIcons) "no app icons" else (if (p.iconPack != null) "icon pack" else "app icons") + if (p.monoIcons) " in one color" else ""
             SettingsPage.HOME -> listOfNotNull(if (p.clock12) "12 hour clock" else "24 hour clock", "${p.columns} columns", p.hiddenApps.size.takeIf { it > 0 }?.let { "$it hidden" }).joinToString(" · ")
@@ -300,6 +300,22 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             if (Backdrop.file(app).isFile) p.chooseBackdrop(Backdrop.PICTURE) else choose()
         }
         if (p.backdrop == Backdrop.PICTURE) Link("choose another picture") { choose() }
+        Section("moving backgrounds")
+        Text("they use more battery than a picture. they slow down after 20 seconds without a touch, stop after a minute, and stand still in power saving mode.",
+            color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
+        val motion = art.faeartz.kittylauncher.ui.OwnMotion
+        for (s in art.faeartz.kittylauncher.ui.Scene.entries) Choice(s.label, s.about, p.backdrop == s.id) { p.chooseBackdrop(s.id) }
+        val clip = androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri != null) scope.launch {
+                error = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { runCatching { motion.take(app, uri) } }.exceptionOrNull()?.let { "that animation did not work: ${it.message}" }
+                if (error == null) p.chooseBackdrop(motion.CHOICE)
+            }
+        }
+        fun chooseClip() { runCatching { clip.launch(arrayOf("image/gif", "image/webp")) }.onFailure { error = "this phone has no app to pick files" } }
+        Choice("your animation", "a gif or an animated webp, darkened a little so text stays readable", p.backdrop == motion.CHOICE) {
+            if (motion.file(app).isFile) p.chooseBackdrop(motion.CHOICE) else chooseClip()
+        }
+        if (p.backdrop == motion.CHOICE) Link("choose another animation") { chooseClip() }
         error?.let { Text(it, color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp) }
     }
 

@@ -1,0 +1,21 @@
+half4 main(float2 p) {
+  float2 c = floor(p); float x = c.x / size.x; float y = c.y / size.y; float t = time;
+  float3 col = mix(ink.rgb * 0.7, mix(ink.rgb, deep.rgb, 0.16), steps(y, 6.0, c));
+  float s = max(stars(c, 13.0, 0.35, t), stars(c + 5.0, 29.0, 0.5, t) * 1.3);
+  col = mix(col, white.rgb, min(1.0, s) * 0.6 * (1.0 - y));
+  for (int k = 0; k < 3; k++) {
+    float f = float(k);
+    float edge = 0.30 + 0.13 * f + 0.055 * sin(x * (3.1 + f) + t * (0.10 + 0.03 * f) + f * 2.0) + 0.07 * (soft(float2(x * 3.0 + t * 0.06, f * 9.0 + t * 0.04)) - 0.5);
+    float d = edge - y;
+    float glow = d > 0.0 ? exp(-d * (7.0 + 1.5 * f)) : exp(d * 60.0);
+    float rays = 0.35 + 0.65 * soft(float2(x * 22.0 + 2.0 * sin(t * 0.09 + f), f * 5.0 + t * 0.22));
+    float there = smoothstep(0.15, 0.75, soft(float2(x * 1.8 - t * 0.05, f * 13.0 + t * 0.03)));
+    float v = steps(glow * rays * there * 0.95, 9.0, c);
+    float3 tone = mix(cyan.rgb, lilac.rgb, smoothstep(0.0, 0.10, d));
+    tone = mix(tone, pink.rgb, smoothstep(0.10, 0.30, d));
+    col += tone * v * 0.55 * (1.0 - 0.18 * f);
+  }
+  float hill = 0.93 - 0.05 * soft(float2(x * 3.0, 2.0)) - 0.02 * soft(float2(x * 13.0, 8.0));
+  if (y > hill) { col = ink.rgb * 0.55; }
+  return half4(half3(min(col, float3(1.0))), 1.0);
+}

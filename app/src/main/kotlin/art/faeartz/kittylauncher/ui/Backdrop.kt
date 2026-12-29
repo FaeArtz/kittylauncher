@@ -24,6 +24,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Random
@@ -63,10 +64,14 @@ object Backdrop {
     fun sample(w: Int, h: Int): Int { var s = 1; while (minOf(w, h) / (s * 2) >= 1080) s *= 2; return s }
 
     @Composable
-    fun View(context: Context, choice: String) {
+    fun View(context: Context, choice: String, moving: () -> Boolean) {
+        val scene = Scene.of(choice)
+        val live = scene != null || choice == OwnMotion.CHOICE
         val look = Style.look
         val theme = Palette.theme
         LaunchedEffect(choice, look, theme, area, picked) {
+            // Bewegte Hintergründe melden ihr Standbild selbst, siehe [still]
+            if (live) { images = null; return@LaunchedEffect }
             if (area.width == 0 || area.height == 0) return@LaunchedEffect
             images = withContext(Dispatchers.Default) {
                 runCatching {
@@ -82,8 +87,13 @@ object Backdrop {
         }
         androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().onSizeChanged { area = it }.drawBehind {
             drawRect(Palette.background)
-            images?.let { draw(it.sharp, Offset.Zero, if (it.pixels) FilterQuality.None else FilterQuality.Low) }
-        })
+            if (!live) images?.let { draw(it.sharp, Offset.Zero, if (it.pixels) FilterQuality.None else FilterQuality.Low) }
+        }) {
+            val scope = rememberCoroutineScope()
+            fun still(b: Bitmap) { scope.launch { images = withContext(Dispatchers.Default) { Images(b.asImageBitmap(), soften(b).asImageBitmap(), scene != null) } } }
+            if (scene != null) SceneView(scene, moving, ::still)
+            else if (choice == OwnMotion.CHOICE) OwnMotionView(area, moving, ::still)
+        }
     }
 
     /** Weich und dunkel über dem Hintergrund, solange App-Liste oder Treffer davor stehen. */

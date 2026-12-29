@@ -33,7 +33,7 @@ class Backups(private val app: KittyApp) {
             val f = File(app.filesDir, path)
             if (f.isFile && f.length() in 1..Backup.limit(path)) files[path] = f.readBytes()
         }
-        take(Backup.CATS); take(Backup.PICTURE)
+        take(Backup.CATS); take(Backup.PICTURE); take(Backup.MOTION)
         for (dir in WIDGETS) File(app.filesDir, dir).list().orEmpty().sorted().forEach { take("$dir/$it") }
         return Backup(System.currentTimeMillis(), app.updates.current, prefs, files)
     }
@@ -109,7 +109,7 @@ class Backups(private val app: KittyApp) {
         private fun apply(context: Context, b: Backup, own: Boolean) {
             for (dir in WIDGETS) File(context.filesDir, dir).listFiles().orEmpty().filter { it.isFile && Backup.limit("$dir/${it.name}") > 0 }.forEach { it.delete() }
             // Katzen und Bild fehlen in der Sicherung: die vom Handy behalten, außer beim Rückgängigmachen
-            if (own) for (n in listOf(Backup.CATS, Backup.PICTURE)) if (n !in b.files) File(context.filesDir, n).delete()
+            if (own) for (n in listOf(Backup.CATS, Backup.PICTURE, Backup.MOTION)) if (n !in b.files) File(context.filesDir, n).delete()
             for ((path, data) in b.files) File(context.filesDir, path).apply { parentFile?.mkdirs() }.writeBytes(data)
             for ((file, values) in b.prefs) {
                 val sp = context.getSharedPreferences(file, Context.MODE_PRIVATE)

@@ -51,18 +51,6 @@ class Sources(private val context: Context, private val proot: Proot) {
         }
     }
 
-    /** Höchstens [max] Bytes; readNBytes gibt es erst ab Android 13. */
-    private fun readCapped(input: java.io.InputStream, max: Int): ByteArray {
-        val out = java.io.ByteArrayOutputStream()
-        val buf = ByteArray(8192)
-        while (out.size() < max) {
-            val n = input.read(buf, 0, minOf(buf.size, max - out.size()))
-            if (n < 0) break
-            out.write(buf, 0, n)
-        }
-        return out.toByteArray()
-    }
-
     /** `http("https://…")`, höchstens 1 MB. Nur https: die Rust-Seite prüft feste URLs schon beim Laden. */
     fun http(url: String, headers: JSONObject?, timeoutSec: Double): SourceOutput {
         if (!url.startsWith("https://")) return SourceOutput("", "only https:// addresses are fetched", 0)
@@ -137,4 +125,16 @@ class Sources(private val context: Context, private val proot: Proot) {
         /** Quellen, die kittylauncher schon kann; andere bleiben null. */
         val SUPPORTED = setOf("cmd", "http", "file", "clock", "android.battery", "android.media", "android.calendar", "android.modes")
     }
+}
+
+/** Höchstens [max] Bytes; readNBytes gibt es erst ab Android 13. */
+internal fun readCapped(input: java.io.InputStream, max: Int): ByteArray {
+    val out = java.io.ByteArrayOutputStream()
+    val buf = ByteArray(8192)
+    while (out.size() < max) {
+        val n = input.read(buf, 0, minOf(buf.size, max - out.size()))
+        if (n < 0) break
+        out.write(buf, 0, n)
+    }
+    return out.toByteArray()
 }
