@@ -47,9 +47,11 @@ fun IconPackSection(app: KittyApp, seen: Int, choice: @Composable (String, Strin
     fun choose(id: String?) { app.prefs.chooseIconPack(id); scope.launch(Dispatchers.IO) { app.apps.refreshIcons() } }
     val now = app.prefs.iconPack
     choice("none", tr("the icons your apps come with"), now == null) { choose(null) }
+    for (s in PixelStyle.entries) choice(tr(s.label), tr(s.about), now == s.id) { choose(s.id) }
+    IconStoreSection(app, ::choose, choice, link)
     packs?.let { list ->
         for (p in list) choice(p.label, about[p.id] ?: "…", now == p.id) { choose(p.id) }
-        if (now != null && list.none { it.id == now }) choice(now, tr("not installed right now"), true) {}
+        if (now != null && PixelStyle.of(now) == null && !now.startsWith(IconStore.PREFIX) && list.none { it.id == now }) choice(now, tr("not installed right now"), true) {}
         if (list.isEmpty()) Text(tr("no icon pack installed yet. packs made for nova, adw or lawnchair work here too."), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
         link(tr("look for icon packs on f-droid")) {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://search.f-droid.org/?q=icon+pack"))) }

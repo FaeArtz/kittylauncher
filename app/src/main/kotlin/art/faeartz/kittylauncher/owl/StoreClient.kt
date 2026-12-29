@@ -91,7 +91,8 @@ class StoreClient(private val context: Context) {
         id to (runCatching { JSONObject(File(dir, "$id.json").readText()).optString("name") }.getOrNull()?.ifBlank { null } ?: id)
     }
 
-    private fun fetch(path: String, max: Int): ByteArray {
+    /** Eine Datei aus dem Store; auch die Pixel-Packs kommen hier durch (IO). */
+    fun fetch(path: String, max: Int): ByteArray {
         testDir?.let { t ->
             val f = File(t, path).canonicalFile
             check(f.path.startsWith(t.canonicalPath + File.separator)) { tr("path outside the store") }

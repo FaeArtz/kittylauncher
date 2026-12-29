@@ -50,7 +50,7 @@ class LangTest {
         val packages = Packages.parse(File("src/main/assets/packages.json").readText())
         val texts = Gesture.entries.map { it.label } + Care.entries.flatMap { listOf(it.label, it.done) } + Mode.entries.map { it.label } + Pose.entries.map { it.label } +
             Pattern.entries.map { it.label } + Model.entries.flatMap { listOf(it.label, it.about) } + Look.entries.flatMap { listOf(it.label, it.about) } +
-            Corners.entries.map { it.label } + Scene.entries.flatMap { listOf(it.label, it.about) } + SettingsPage.entries.flatMap { listOf(it.label, it.group) } +
+            Corners.entries.map { it.label } + art.faeartz.kittylauncher.icons.PixelStyle.entries.flatMap { listOf(it.label, it.about) } + Scene.entries.flatMap { listOf(it.label, it.about) } + SettingsPage.entries.flatMap { listOf(it.label, it.group) } +
             Permission.entries.flatMap { listOf(it.label, it.why) } + Group.entries.map { it.label } + Agent.entries.map { it.about } + ShortcutAction.entries.map { it.label } +
             WelcomeStep.entries.map { it.title } + Side.entries.map { it.label } + Area.entries.flatMap { listOf(it.label, it.about) } +
             art.faeartz.kittylauncher.linux.GuestLook.entries.flatMap { listOf(it.label, it.about) } + Pet.entries.map { it.label } +

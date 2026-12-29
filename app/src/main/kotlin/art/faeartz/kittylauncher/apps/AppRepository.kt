@@ -24,6 +24,11 @@ import androidx.core.graphics.drawable.toBitmap
 import art.faeartz.kittylauncher.KittyApp
 import art.faeartz.kittylauncher.agent.Agent
 import art.faeartz.kittylauncher.icons.IconPack
+import art.faeartz.kittylauncher.icons.PixelApps
+import art.faeartz.kittylauncher.icons.PixelArt
+import art.faeartz.kittylauncher.icons.PixelPack
+import art.faeartz.kittylauncher.icons.PixelStyle
+import art.faeartz.kittylauncher.icons.IconStore
 import art.faeartz.kittylauncher.linux.DesktopEntry
 import art.faeartz.kittylauncher.linux.GuestFs
 import art.faeartz.kittylauncher.linux.LinuxIcons
@@ -42,14 +47,19 @@ class AppRepository(private val context: Context) {
     private val iconPx = (48 * context.resources.displayMetrics.density).toInt()
 
     /** Pack und Name des Satzes gehören zusammen: wer ein Icon lädt, nimmt beides auf einmal, sonst mischt es sich beim Wechseln. */
-    private class IconSet(val name: String, val pack: IconPack?) { fun key(k: String) = "$name|$k" }
+    private class IconSet(val name: String, val pack: IconPack?, val pixel: PixelStyle? = null, val drawn: PixelPack? = null) { fun key(k: String) = "$name|$k" }
     @Volatile private var set = IconSet("", null)
+
+    /** Pixel-Packs aus dem Store und eigene. */
+    val iconStore by lazy { IconStore(context, app.widgets.storeClient) }
 
     /** Prüft, ob noch das richtige Icon-Pack geladen ist: anderes gewählt, aktualisiert, entfernt, neuer Tag (IO). */
     @Synchronized fun refreshIcons() {
         val id = app.prefs.iconPack
-        val stamp = id?.let { runCatching { pm.getPackageInfo(it, 0).lastUpdateTime }.getOrNull() }
-        set = if (id == null || stamp == null) IconSet("", null) else {
+        val pixel = PixelStyle.of(id)
+        iconStore.open(id)?.let { (name, p) -> set = IconSet(name, null, p.style, p); Style.iconSet = name; return }
+        val stamp = id?.takeIf { pixel == null }?.let { runCatching { pm.getPackageInfo(it, 0).lastUpdateTime }.getOrNull() }
+        set = if (pixel != null) IconSet(pixel.id, null, pixel) else if (id == null || stamp == null) IconSet("", null) else {
             val name = "$id@$stamp"
             val p = set.pack.takeIf { set.name.substringBefore('#') == name } ?: IconPack.open(context, id)
             if (p == null) IconSet("", null) else IconSet(if (p.filter.dated) "$name#${java.time.LocalDate.now()}" else name, p)
@@ -185,10 +195,52 @@ class AppRepository(private val context: Context) {
         val now = set
         val key = now.key(item.key)
         icons.get(key)?.let { return it }
-        val bmp = packed(now.pack, item) ?: plainIcon(item)?.let { b -> now.pack?.dress(b, item.key, iconPx) ?: b } ?: return null
+        val bmp = now.pixel?.let { pixelIcon(it, item, now.drawn) } ?: packed(now.pack, item) ?: plainIcon(item)?.let { b -> now.pack?.dress(b, item.key, iconPx) ?: b } ?: return null
         bmp.prepareToDraw() // gleich auf die Grafikkarte, nicht erst beim ersten Zeichnen
         return bmp.asImageBitmap().also { icons.put(key, it) }
     }
+
+    /** Die eingebauten Pixel-Symbole, erst gelesen, wenn jemand sie wählt. */
+    private val pixelSet = object {
+        private val all by lazy { PixelArt.parse(context.assets.open("pixel-icons.txt").use { it.bufferedReader().readText() }) }
+        fun of(name: String?) = name?.let(all::get)
+    }
+
+    /** Pixel-Icon: das eigene Symbol, sonst das verkleinerte Zeichen der App, sonst das Symbol für ihre Art (IO). */
+    private fun pixelIcon(style: PixelStyle, item: LaunchItem, drawn: PixelPack?): Bitmap? {
+        val known = when (item) {
+            is LaunchItem.AndroidApp -> PixelApps.android(item.packageName, item.activity)
+            is LaunchItem.LinuxApp -> PixelApps.named(item.entry.icon, item.entry.id, item.entry.name)
+            LaunchItem.Files -> "files"
+            LaunchItem.Settings -> "settings"
+            LaunchItem.Terminal, LaunchItem.TermuxApp, is LaunchItem.TermuxShortcut -> "terminal"
+        }
+        drawn?.find((item as? LaunchItem.AndroidApp)?.packageName, known)?.let { return scaled(it.draw(style, item.group)) }
+        val group = PixelApps.group(item.group)
+        pixelSet.of(known)?.let { return scaled(PixelArt.draw(it, style, item.group)) }
+        if (style != PixelStyle.PLAIN) {
+            val small = plainIcon(item)?.let { b -> readable(b).let { PixelArt.shrink(pixels(it), it.width, it.height) } }
+            if (small != null && small.count { it != 0 } >= 14) return scaled(PixelArt.drawColors(small, style, item.group))
+        } else {
+            val sign = runCatching { ownIcon(item)?.let(::glyph) }.getOrNull() ?: plainIcon(item)?.let { fit(stencil(it, ::painted)) }
+            // [fit] lässt ringsum ein Zehntel frei, das fehlt sonst an Kästchen
+            sign?.let { b -> (iconPx / 10).let { e -> Bitmap.createBitmap(b, e, e, b.width - 2 * e, b.height - 2 * e) } }
+                ?.let { PixelArt.glyphOf(pixels(it), it.width, it.height) }?.let { return scaled(PixelArt.draw(it, style, item.group)) }
+        }
+        drawn?.find(null, group)?.let { return scaled(it.draw(style, item.group)) }
+        return pixelSet.of(group)?.let { scaled(PixelArt.draw(it, style, item.group)) }
+    }
+
+    /** Vergrößert um eine ganze Zahl, damit alle Kästchen gleich groß bleiben. */
+    private fun scaled(p: art.faeartz.kittylauncher.icons.PixelPicture): Bitmap {
+        val out = Bitmap.createBitmap(iconPx, iconPx, Bitmap.Config.ARGB_8888)
+        val side = p.size * (iconPx / p.size).coerceAtLeast(1)
+        val edge = (iconPx - side) / 2
+        Canvas(out).drawBitmap(Bitmap.createBitmap(p.px, p.size, p.size, Bitmap.Config.ARGB_8888), null, android.graphics.Rect(edge, edge, edge + side, edge + side), Paint().apply { isFilterBitmap = false })
+        return out
+    }
+
+    private fun readable(b: Bitmap) = if (b.config == Bitmap.Config.HARDWARE) b.copy(Bitmap.Config.ARGB_8888, false) else b
 
     /** Das Icon, das die App selbst mitbringt. */
     private fun plainIcon(item: LaunchItem): Bitmap? = runCatching {
@@ -209,7 +261,8 @@ class AppRepository(private val context: Context) {
         icons.get(key)?.let { return it }
         val fromPack = packed(now.pack, item)
         // Icons aus einem Pack haben schon alle dieselbe Größe
-        val bmp = if (fromPack != null) stencil(fromPack) { px, w, h -> MonoIcon.mask(px, w, h) } else runCatching { ownIcon(item)?.let(::glyph) }.getOrNull() ?: plainIcon(item)?.let { fit(stencil(it, ::painted)) }
+        val pixel = now.pixel?.let { pixelIcon(it, item, now.drawn) }
+        val bmp = if (pixel != null) stencil(pixel) { px, _, _ -> MonoIcon.shape(px) } else if (fromPack != null) stencil(fromPack) { px, w, h -> MonoIcon.mask(px, w, h) } else runCatching { ownIcon(item)?.let(::glyph) }.getOrNull() ?: plainIcon(item)?.let { fit(stencil(it, ::painted)) }
         return bmp?.asImageBitmap()?.also { icons.put(key, it) }
     }
 
@@ -250,7 +303,7 @@ class AppRepository(private val context: Context) {
     private fun pixels(b: Bitmap) = IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }
 
     private fun stencil(icon: Bitmap, of: (IntArray, Int, Int) -> IntArray): Bitmap {
-        val b = if (icon.config == Bitmap.Config.HARDWARE) icon.copy(Bitmap.Config.ARGB_8888, false) else icon
+        val b = readable(icon)
         return Bitmap.createBitmap(of(pixels(b), b.width, b.height), b.width, b.height, Bitmap.Config.ARGB_8888)
     }
 
@@ -269,7 +322,8 @@ class AppRepository(private val context: Context) {
         val now = set
         val key = now.key("pkg:$pkg")
         icons.get(key)?.let { return it }
-        val bmp = now.pack?.app(pkg, null, iconPx) ?: runCatching { pm.getApplicationIcon(pkg).toBitmap(iconPx, iconPx) }.getOrNull() ?: return null
+        val bmp = now.drawn?.find(pkg, PixelApps.android(pkg))?.let { scaled(it.draw(now.drawn.style, Group.Other)) }
+            ?: now.pixel?.let { s -> pixelSet.of(PixelApps.android(pkg))?.let { scaled(PixelArt.draw(it, s)) } } ?: now.pack?.app(pkg, null, iconPx) ?: runCatching { pm.getApplicationIcon(pkg).toBitmap(iconPx, iconPx) }.getOrNull() ?: return null
         return bmp.asImageBitmap().also { icons.put(key, it) }
     }
 

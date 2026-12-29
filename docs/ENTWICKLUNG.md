@@ -33,6 +33,13 @@ Icon packs (`icons/`): `AppFilter` reads the ADW `appfilter.xml`, `IconPack` dra
 overlay around icons it doesn't know. `AppRepository` keeps the pack and the name of its icon set together, so switching never
 mixes old and new icons in the cache.
 
+Pixel icons (`icons/PixelArt.kt`, `icons/PixelApps.kt`) are built in and come in three styles. The symbols are 12x12 text
+pictures in `assets/pixel-icons.txt`, so you can draw new ones in any editor. `PixelApps` says which app gets which symbol.
+Other apps keep their own icon, shrunk to 12x12. If nothing recognizable is left, they get the symbol of their group.
+More pixel icons come from the widget store repo: `icons.json` + `icons/<id>/icons.txt`, text files too, checked against their
+SHA-256. `PixelPack` reads them, `IconStore` loads and keeps them in `files/icons/`. The settings store the choice as
+`iconstore:<id>`, packs opened from the phone get `own_` in front of the id.
+
 Widgets: hold a tile and drag it, the screen edge turns the page, tiles in the way move aside (`owl/TileDrag.kt`,
 `owl/Arrange.kt`). Holding it still opens its menu, or runs the widget's own `onLongPress` when you let go. A removed tile
 can be brought back for 8 seconds, its saved values are deleted after that.

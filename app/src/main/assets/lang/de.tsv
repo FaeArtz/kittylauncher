@@ -492,6 +492,26 @@ the icons your apps come with	die Icons, die deine Apps mitbringen
 not installed right now	gerade nicht installiert
 no icon pack installed yet. packs made for nova, adw or lawnchair work here too.	noch kein Icon-Pack installiert. Packs für Nova, ADW oder Lawnchair gehen hier auch.
 look for icon packs on f-droid	Icon-Packs auf F-Droid suchen
+# icons/PixelArt.kt, icons/IconStoreSection.kt
+simple shapes in one color	einfache Formen in einer Farbe
+pixel, shaded	Pixel, schattiert
+with light, shadow and an outline	mit Licht, Schatten und Rand
+pixel cats	Pixel-Katzen
+every app sits on a little cat head	jede App sitzt auf einem kleinen Katzenkopf
+{} pixel icons, from your phone	{} Pixel-Icons, von deinem Handy
+{} pixel icons	{} Pixel-Icons
+send to the store	in den Store schicken
+copied. paste it into the page that opens, github does the rest.	kopiert. füge es auf der Seite ein, die aufgeht, den Rest macht GitHub.
+close the icon store	Icon-Store schließen
+icon store: pixel icons people made	Icon-Store: Pixel-Icons von anderen
+{} icons	{} Icons
+get	laden
+update to {}	auf {} aktualisieren
+you have this one	hast du schon
+nothing here yet.	noch nichts da.
+use my own icon file	eigene Icon-Datei nehmen
+no app here can pick a file	keine App hier kann eine Datei auswählen
+how to draw your own	so malst du eigene
 # linux/Bootstrap.kt
 Fork test	Fork-Test
 Setting up keys	Schlüssel einrichten
