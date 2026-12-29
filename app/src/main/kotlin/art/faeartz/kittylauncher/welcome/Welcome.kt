@@ -1,6 +1,7 @@
 package art.faeartz.kittylauncher.welcome
 
 import art.faeartz.kittylauncher.apps.appInfo
+import art.faeartz.kittylauncher.apps.notificationPage
 import art.faeartz.kittylauncher.apps.openAndroid
 import art.faeartz.kittylauncher.ui.tr
 import art.faeartz.kittylauncher.ui.Lang
@@ -101,8 +102,7 @@ data class SystemStatus(val isHome: Boolean, val notifications: Boolean, val bat
         fun read(context: Context): SystemStatus {
             val roles = context.getSystemService(RoleManager::class.java)
             val home = roles != null && roles.isRoleAvailable(RoleManager.ROLE_HOME) && roles.isRoleHeld(RoleManager.ROLE_HOME)
-            val notify = Build.VERSION.SDK_INT < 33 ||
-                context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            val notify = context.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
             val battery = context.getSystemService(PowerManager::class.java)?.isIgnoringBatteryOptimizations(context.packageName) == true
             return SystemStatus(home, notify, battery)
         }
@@ -189,15 +189,22 @@ private fun AgentStep(app: KittyApp) {
 @Composable
 private fun PermissionsStep(status: SystemStatus, refresh: () -> Unit) {
     val context = LocalContext.current
-    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) (context as? android.app.Activity)?.let { art.faeartz.kittylauncher.apps.PermissionAsk.refused(it, android.Manifest.permission.POST_NOTIFICATIONS) }
+        refresh()
+    }
     val askBattery = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
 
     Section(tr("notifications"))
     Body(tr("for \"linux is running\" and when a linux window wants to open from the background."), dim = true)
     State(status.notifications, tr("allowed"), tr("not allowed"))
-    if (!status.notifications && Build.VERSION.SDK_INT >= 33) {
+    if (!status.notifications) {
         Spacer(Modifier.height(8.dp))
-        OutlineButton(tr("allow")) { askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        OutlineButton(tr("allow")) {
+            // Vor Android 13 gibt es dafür keinen Dialog, nur die Seite
+            if (Build.VERSION.SDK_INT >= 33) art.faeartz.kittylauncher.apps.PermissionAsk.launch(askNotify, android.Manifest.permission.POST_NOTIFICATIONS)
+            else context.openAndroid(context.notificationPage(), context.appInfo())
+        }
     }
 
     Section(tr("battery"))

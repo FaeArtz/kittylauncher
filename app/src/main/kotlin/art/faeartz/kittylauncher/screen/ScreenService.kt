@@ -4,10 +4,8 @@ import art.faeartz.kittylauncher.ui.tr
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Path
@@ -179,10 +177,7 @@ class ScreenService : AccessibilityService() {
         fun Rect.box() = Box(left, top, right, bottom)
 
         /** Der Dienst taucht in den Bedienungshilfen nur auf, solange der Bereich an ist. */
-        fun setAvailable(context: Context, on: Boolean) = context.packageManager.setComponentEnabledSetting(
-            ComponentName(context, ScreenService::class.java),
-            if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-            PackageManager.DONT_KILL_APP)
+        fun setAvailable(context: Context, on: Boolean) = art.faeartz.kittylauncher.apps.HiddenService.show(context, ScreenService::class.java, on)
 
         fun turnOff(app: KittyApp) {
             app.purrPrefs.setArea(Area.SCREEN, false)

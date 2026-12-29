@@ -93,7 +93,10 @@ class KittyApp : Application() {
             override fun onActivityCreated(activity: Activity, savedInstanceState: Bundle?) {}
             private var started = 0
             override fun onActivityStarted(activity: Activity) = art.faeartz.kittylauncher.linux.LiveProcWriter.setShown(++started > 0)
-            override fun onActivityStopped(activity: Activity) = art.faeartz.kittylauncher.linux.LiveProcWriter.setShown(--started > 0)
+            override fun onActivityStopped(activity: Activity) {
+                art.faeartz.kittylauncher.linux.LiveProcWriter.setShown(--started > 0)
+                if (started == 0) art.faeartz.kittylauncher.owl.ShaderGuard.left()
+            }
             override fun onActivitySaveInstanceState(activity: Activity, outState: Bundle) {}
             override fun onActivityDestroyed(activity: Activity) {}
         })

@@ -1,0 +1,5 @@
+- locking the screen with a gesture can be allowed again, also on android 10
+- buttons for permissions open android's settings when android doesn't ask anymore
+- cat reminders tell you when android blocks them
+- links in widgets no longer crash when no app can open them
+- shader widgets are no longer switched off by mistake

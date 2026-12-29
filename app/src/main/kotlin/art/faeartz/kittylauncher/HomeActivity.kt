@@ -151,13 +151,13 @@ class HomeActivity : KittyActivity() {
     private val askMic = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) micGranted?.invoke()
         // Fragt Android nicht mehr (zweimal abgelehnt), passiert sonst sichtbar nichts
-        else android.widget.Toast.makeText(this, tr("microphone permission missing: app info → permissions"), android.widget.Toast.LENGTH_LONG).show()
+        else if (!art.faeartz.kittylauncher.apps.PermissionAsk.refused(this, android.Manifest.permission.RECORD_AUDIO)) android.widget.Toast.makeText(this, tr("microphone permission missing: app info → permissions"), android.widget.Toast.LENGTH_LONG).show()
         micGranted = null
     }
 
     private fun withMic(go: () -> Unit) {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) go()
-        else { micGranted = go; askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
+        else { micGranted = go; art.faeartz.kittylauncher.apps.PermissionAsk.launch(askMic, android.Manifest.permission.RECORD_AUDIO) }
     }
 
     override fun onStop() {
@@ -449,7 +449,7 @@ class HomeActivity : KittyActivity() {
         addOnPage?.let { page ->
             androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
                 val rows = if (page == 0 && firstRows > 0) firstRows else art.faeartz.kittylauncher.owl.gridRows(maxWidth.value, maxHeight.value * 0.8f)
-                art.faeartz.kittylauncher.owl.WidgetShelf(app, page, rows, onImport = { importWidget.launch(arrayOf("*/*")) }, onAsk = { addOnPage = null; ask(it) }) { addOnPage = null }
+                art.faeartz.kittylauncher.owl.WidgetShelf(app, page, rows, onImport = { runCatching { importWidget.launch(arrayOf("*/*")) }.onFailure { android.widget.Toast.makeText(this@HomeActivity, tr("this phone has no app to pick files"), android.widget.Toast.LENGTH_LONG).show() } }, onAsk = { addOnPage = null; ask(it) }) { addOnPage = null }
             }
         }
         // Was ein Agent vorgelegt hat; "later" gilt, bis man das nächste Mal nach Hause kommt

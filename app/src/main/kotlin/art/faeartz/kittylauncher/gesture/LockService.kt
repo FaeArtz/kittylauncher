@@ -1,10 +1,8 @@
 package art.faeartz.kittylauncher.gesture
 
 import android.accessibilityservice.AccessibilityService
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.view.accessibility.AccessibilityEvent
 
 /**
@@ -26,13 +24,10 @@ class LockService : AccessibilityService() {
         /** false: der Dienst ist in den Bedienungshilfen noch aus. */
         fun lock(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false
 
-        /** In den Bedienungshilfen steht er nur, solange ihn eine Geste braucht. */
+        /** In den Bedienungshilfen steht er nur, solange ihn eine Geste braucht (vor Android 14 immer). */
         fun setAvailable(context: Context, on: Boolean) {
             if (!on) instance?.disableSelf()
-            val c = ComponentName(context, LockService::class.java)
-            val want = if (on) PackageManager.COMPONENT_ENABLED_STATE_ENABLED else PackageManager.COMPONENT_ENABLED_STATE_DISABLED
-            if (context.packageManager.getComponentEnabledSetting(c) != want)
-                context.packageManager.setComponentEnabledSetting(c, want, PackageManager.DONT_KILL_APP)
+            art.faeartz.kittylauncher.apps.HiddenService.show(context, LockService::class.java, on)
         }
     }
 }

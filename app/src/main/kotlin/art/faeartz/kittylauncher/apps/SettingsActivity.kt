@@ -361,6 +361,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 openAndroid(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             }
             Text(tr("android only lets an accessibility service lock the screen. pick \"kittylauncher lock gesture\" there. it can't read anything."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            if (HiddenService.always(this)) Text(tr("not in the list? restart your phone once."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         }
     }
 
@@ -461,7 +462,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             // Basis geht auch ohne Benachrichtigungen, nur "purr notify" dann nicht
             if (granted || it == art.faeartz.kittylauncher.purr.Area.BASIS) (application as KittyApp).purrPrefs.setArea(it, true)
             // Fragt Android nicht mehr (zweimal abgelehnt), passiert sonst sichtbar nichts
-            if (!granted) android.widget.Toast.makeText(this, tr("android permission missing: app info → permissions"), android.widget.Toast.LENGTH_LONG).show()
+            if (!granted && purrPermission(it)?.let { p -> PermissionAsk.refused(this, p) } != true) android.widget.Toast.makeText(this, tr("android permission missing: app info → permissions"), android.widget.Toast.LENGTH_LONG).show()
         }
         purrPending = null
         purrTick++
@@ -504,7 +505,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             }
             if (a == art.faeartz.kittylauncher.purr.Area.SCREEN) { ScreenControl(app, hint, on); continue }
             Toggle(tr(a.label), hint, on) { want ->
-                if (want && !granted && perm != null) { purrPending = a; askPurr.launch(perm) }
+                if (want && !granted && perm != null) { purrPending = a; PermissionAsk.launch(askPurr, perm) }
                 else pp.setArea(a, want)
             }
         }
@@ -529,7 +530,8 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             if (running) Status(true, tr("on in android"), "")
             else {
                 Text(tr("one more step: switch on \"kittylauncher screen control\" in android's accessibility settings."), color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-                Link(tr("open accessibility settings")) { openAndroid(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                Link(tr("open accessibility settings")) { ScreenService.setAvailable(this@SettingsActivity, true); openAndroid(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+                if (HiddenService.always(this@SettingsActivity)) Text(tr("not in the list? restart your phone once."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                 if (android.os.Build.VERSION.SDK_INT >= 33) {
                     Text(tr("if android calls it a restricted setting: app info → ⋮ → allow restricted settings."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                     Link(tr("open app info")) { openAndroid(appInfo()) }
@@ -561,7 +563,10 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         }
     }
 
-    private val askLegacyStorage = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { purrTick++; handyChanged() }
+    private val askLegacyStorage = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) PermissionAsk.refused(this, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        purrTick++; handyChanged()
+    }
 
     override fun onResume() {
         super.onResume()
@@ -595,7 +600,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 if (android.os.Build.VERSION.SDK_INT >= 30) openAndroid(
                     Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, android.net.Uri.parse("package:$packageName")),
                     Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION), appInfo())
-                else askLegacyStorage.launch(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                else PermissionAsk.launch(askLegacyStorage, android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
             }
         }
         if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS || pp.allowed(art.faeartz.kittylauncher.purr.Area.FILES)) {
@@ -611,7 +616,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 }
             }
             if (pp.folders.isEmpty()) Text(tr("no folder shared yet"), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
-            Box(Modifier.padding(start = 16.dp)) { Link(tr("share a folder")) { pickFolder.launch(null) } }
+            Box(Modifier.padding(start = 16.dp)) { Link(tr("share a folder")) { runCatching { pickFolder.launch(null) }.onFailure { android.widget.Toast.makeText(this@SettingsActivity, tr("this phone has no app to pick files"), android.widget.Toast.LENGTH_LONG).show() } } }
             if (h.mode == art.faeartz.kittylauncher.files.StorageMode.FOLDERS) {
                 Text(tr("removed folders: the copy in ~/phone stays, but is no longer synced."),
                     color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 16.dp))
@@ -635,7 +640,10 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     }
 
     private var termuxTick by mutableIntStateOf(0)
-    private val askTermux = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { termuxTick++ }
+    private val askTermux = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) PermissionAsk.refused(this, art.faeartz.kittylauncher.termux.Termux.PERMISSION)
+        termuxTick++
+    }
 
     /** Termux als zweites Linux: Status, Einrichtung, wo Agents laufen. Arch bleibt Standard. */
     @Composable private fun TermuxSection(app: KittyApp) {
@@ -651,7 +659,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         Status(installed, tr("termux is installed"), tr("termux is missing (best from f-droid or github, the play version is outdated)"))
         if (!installed) return
         Status(permitted, tr("may run commands in termux"), tr("permission missing"))
-        if (!permitted) OutlineButton(tr("grant permission")) { askTermux.launch(art.faeartz.kittylauncher.termux.Termux.PERMISSION) }
+        if (!permitted) OutlineButton(tr("grant permission")) { PermissionAsk.launch(askTermux, art.faeartz.kittylauncher.termux.Termux.PERMISSION) }
         Text(tr("run this once in termux so it accepts commands from kittylauncher:"), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
         Text(art.faeartz.kittylauncher.termux.Termux.SETUP_COMMAND, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 4.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

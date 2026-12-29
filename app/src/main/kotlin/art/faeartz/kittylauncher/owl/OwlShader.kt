@@ -1,6 +1,7 @@
 package art.faeartz.kittylauncher.owl
 
 import art.faeartz.kittylauncher.ui.tr
+import android.app.ApplicationExitInfo
 import android.content.Context
 import android.graphics.BitmapShader
 import android.graphics.Matrix
@@ -30,24 +31,53 @@ import org.json.JSONObject
 /**
  * Manche Grafiktreiber stürzen über einen Shader und reißen den Launcher mit, bei jedem Start wieder. Darum steht
  * er beim ersten Zeichnen als "versucht" da; war das zweimal das Letzte, bleibt er bis zum nächsten Systemupdate aus.
+ * Hat der Mensch oder ein Update den Launcher gleich nach dem Start beendet, war es nicht der Shader.
  */
 class ShaderGuard(context: Context) {
     private val sp = context.getSharedPreferences("shaders", Context.MODE_PRIVATE)
     private val seen = HashSet<String>()
 
     init {
-        if (sp.getString("system", null) != Build.FINGERPRINT) sp.edit().clear().putString("system", Build.FINGERPRINT).commit()
-        val died = sp.all.keys.filter { it.startsWith("trying:") }.map { it.removePrefix("trying:") }
-        sp.edit().apply { died.forEach { remove("trying:$it"); putInt("died:$it", sp.getInt("died:$it", 0) + 1) } }.commit()
+        // Auch nach einem Update des Launchers neu versuchen: vorher konnte ein Shader zu Unrecht hier landen
+        val system = Build.FINGERPRINT + "/" + art.faeartz.kittylauncher.BuildConfig.VERSION_CODE
+        if (sp.getString("system", null) != system) sp.edit().clear().putString("system", system).commit()
+        val tried = sp.all.filterKeys { it.startsWith("trying:") }
+        val end = if (tried.isEmpty() || Build.VERSION.SDK_INT < 30) null else runCatching {
+            context.getSystemService(android.app.ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 8)
+                .firstOrNull { it.processName == context.packageName }?.let { it.reason to it.timestamp }
+        }.getOrNull()
+        sp.edit().apply {
+            for ((key, at) in tried) {
+                remove(key)
+                val id = key.removePrefix("trying:")
+                if (!harmless(end?.first, (end?.second ?: 0) - (at as? Long ?: 0))) putInt("died:$id", sp.getInt("died:$id", 0) + 1)
+            }
+        }.commit()
     }
 
     fun bad(id: String) = sp.getInt("died:$id", 0) >= 2
     /** commit statt apply: es muss auf der Platte sein, bevor der Treiber drankommt. */
-    fun trying(id: String) { if (seen.add(id)) sp.edit().putBoolean("trying:$id", true).commit() }
+    fun trying(id: String) { if (seen.add(id)) sp.edit().putLong("trying:$id", System.currentTimeMillis()).commit() }
     fun survived(id: String) { sp.edit().remove("trying:$id").remove("died:$id").apply() }
 
     companion object {
+        /**
+         * Ob der Prozess ohne Zutun des Shaders endete. Hing der Launcher schon [lived] ms und wurde dann von Hand
+         * beendet, zählt es weiter: 3 s nach dem ersten Bild wäre der Shader sonst freigesprochen.
+         */
+        fun harmless(reason: Int?, lived: Long): Boolean = when (reason) {
+            null, ApplicationExitInfo.REASON_CRASH, ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR,
+            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE, ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_UNKNOWN -> false
+            else -> lived in 0..4000
+        }
+
         private var one: ShaderGuard? = null
+
+        /**
+         * Der Launcher ist nicht mehr zu sehen und läuft noch: was bis hierher gezeichnet hat, hat ihn nicht abstürzen
+         * lassen. Vor Android 11 verrät Android nicht, warum ein Prozess endete, da zählte sonst jedes Beenden.
+         */
+        fun left() { one?.run { val e = sp.edit(); sp.all.keys.filter { it.startsWith("trying:") }.forEach { e.remove(it) }; e.apply() } }
         fun of(c: Context) = one ?: ShaderGuard(c.applicationContext).also { one = it }
     }
 }

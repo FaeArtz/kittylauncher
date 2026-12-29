@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.apps.openElsewhere
 import art.faeartz.kittylauncher.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -34,12 +35,12 @@ class ActionRunner(private val context: Context) {
             "url", "open" -> main {
                 val uri = Uri.parse(s(0))
                 if (uri.scheme in setOf("https", "http", "mailto", "tel", "sms", "geo")) {
-                    context.startActivity(Intent(Intent.ACTION_VIEW, uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    context.openElsewhere(Intent(Intent.ACTION_VIEW, uri))
                 }
             }
             "androidApp" -> main {
                 val pkg = s(0).substringBefore('@')
-                context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.startActivity(it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                context.packageManager.getLaunchIntentForPackage(pkg)?.let { context.openElsewhere(it) } ?: Toast.makeText(context, tr("this app is not installed"), Toast.LENGTH_SHORT).show()
             }
             "copy" -> main {
                 val cm = context.getSystemService(ClipboardManager::class.java)

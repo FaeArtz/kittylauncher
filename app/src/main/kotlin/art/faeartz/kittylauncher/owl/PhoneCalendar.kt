@@ -12,6 +12,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import art.faeartz.kittylauncher.apps.appInfo
 import art.faeartz.kittylauncher.apps.openAndroid
+import art.faeartz.kittylauncher.apps.openElsewhere
 import art.faeartz.kittylauncher.KittyApp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -79,6 +80,6 @@ object PhoneCalendar {
         val eventId = id.substringBefore('@').toLongOrNull()
         val i = if (start != null && eventId != null) Intent(Intent.ACTION_VIEW, ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, eventId)).putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, start)
         else Intent(Intent.ACTION_VIEW, CalendarContract.CONTENT_URI.buildUpon().appendPath("time").also { ContentUris.appendId(it, System.currentTimeMillis()) }.build())
-        c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        c.openElsewhere(i)
     }
 }

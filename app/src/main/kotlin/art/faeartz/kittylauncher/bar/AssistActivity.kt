@@ -47,7 +47,7 @@ class AssistActivity : KittyActivity() {
     private var calls by mutableIntStateOf(0)
     private var micGranted: (() -> Unit)? = null
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) micGranted?.invoke() else toast(tr("microphone permission missing: app info → permissions"))
+        if (ok) micGranted?.invoke() else if (!art.faeartz.kittylauncher.apps.PermissionAsk.refused(this, android.Manifest.permission.RECORD_AUDIO)) toast(tr("microphone permission missing: app info → permissions"))
         micGranted = null
     }
 
@@ -55,7 +55,7 @@ class AssistActivity : KittyActivity() {
 
     private fun withMic(go: () -> Unit) {
         if (checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) == android.content.pm.PackageManager.PERMISSION_GRANTED) go()
-        else { micGranted = go; askMic.launch(android.Manifest.permission.RECORD_AUDIO) }
+        else { micGranted = go; art.faeartz.kittylauncher.apps.PermissionAsk.launch(askMic, android.Manifest.permission.RECORD_AUDIO) }
     }
 
     override fun onNewIntent(intent: Intent) {

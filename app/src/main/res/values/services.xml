@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Ob die Bedienungshilfen von Anfang an in Androids Liste stehen, siehe apps/HiddenService.kt -->
+<resources><bool name="accessibility_listed">true</bool></resources>

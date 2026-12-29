@@ -94,8 +94,11 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     override fun onResume() {
         super.onResume()
         // Für "Linux läuft" und neue Fenster aus dem Hintergrund; ohne läuft alles, nur still
-        if (android.os.Build.VERSION.SDK_INT >= 33 &&
+        // Nur einmal: nach einem Nein kommt onResume sofort wieder, das fragte gleich ein zweites Mal
+        val once = getSharedPreferences("asked", MODE_PRIVATE)
+        if (android.os.Build.VERSION.SDK_INT >= 33 && !once.getBoolean("notifications", false) &&
             checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            once.edit().putBoolean("notifications", true).apply()
             askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
         }
     }

@@ -198,7 +198,7 @@
         <!-- purr screen: gibt es erst, wenn der Mensch den Bereich einschaltet (ScreenService.setAvailable) -->
         <service
             android:name=".screen.ScreenService"
-            android:enabled="false"
+            android:enabled="@bool/accessibility_listed"
             android:exported="true"
             android:label="kittylauncher screen control"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
@@ -210,7 +210,7 @@
         <!-- Geste "lock the screen": gibt es erst, wenn eine Geste sie braucht (LockService.setAvailable) -->
         <service
             android:name=".gesture.LockService"
-            android:enabled="false"
+            android:enabled="@bool/accessibility_listed"
             android:exported="true"
             android:label="kittylauncher lock gesture"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">

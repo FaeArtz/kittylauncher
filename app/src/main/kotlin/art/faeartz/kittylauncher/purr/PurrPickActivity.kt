@@ -26,7 +26,7 @@ class PurrPickActivity : ComponentActivity() {
         key = intent.getIntExtra(EXTRA_KEY, -1)
         if (pending[key] == null) { finish(); return }
         // Nach dem Drehen läuft die Auswahl schon, nicht noch eine öffnen
-        if (savedInstanceState == null) pick.launch(arrayOf("*/*"))
+        if (savedInstanceState == null) runCatching { pick.launch(arrayOf("*/*")) }.onFailure { deliver(emptyList()) }
     }
 
     private fun deliver(uris: List<Uri>) {

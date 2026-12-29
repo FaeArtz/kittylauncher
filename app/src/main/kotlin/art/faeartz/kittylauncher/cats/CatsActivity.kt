@@ -45,6 +45,9 @@ import art.faeartz.kittylauncher.ui.Palette
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import art.faeartz.kittylauncher.apps.appInfo
+import art.faeartz.kittylauncher.apps.notificationPage
+import art.faeartz.kittylauncher.apps.openAndroid
 import java.time.ZoneId
 import java.util.UUID
 
@@ -58,7 +61,7 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
 
     private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) cats.update { it.copy(remind = true) }
-        else Toast.makeText(this, tr("i can't remind you without the permission"), Toast.LENGTH_LONG).show()
+        else if (!art.faeartz.kittylauncher.apps.PermissionAsk.refused(this, android.Manifest.permission.POST_NOTIFICATIONS)) Toast.makeText(this, tr("i can't remind you without the permission"), Toast.LENGTH_LONG).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -136,11 +139,18 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             when {
                 s.remind -> cats.update { it.copy(remind = false) }
                 Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
-                    askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    art.faeartz.kittylauncher.apps.PermissionAsk.launch(askNotify, android.Manifest.permission.POST_NOTIFICATIONS)
                 else -> cats.update { it.copy(remind = true) }
             }
         }
         if (s.remind) {
+            // Aus einem Backup oder nachträglich abgeschaltet: der Haken allein erinnert dann an nichts
+            var blocked by remember { mutableStateOf(false) }
+            androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+                blocked = !getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+                onPauseOrDispose {}
+            }
+            if (blocked) OutlineButton(tr("android blocks the reminders, tap to allow them")) { openAndroid(notificationPage(), appInfo()) }
             Hint(tr("quiet hours: whatever is due at night comes afterwards."))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 OutlineButton(tr("from {}", CatLogic.clock(s.quietFrom)), Palette.lilac) { pickTime(s.quietFrom) { m -> cats.update { it.copy(quietFrom = m) } } }
