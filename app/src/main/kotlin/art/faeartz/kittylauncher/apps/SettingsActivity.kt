@@ -127,6 +127,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             SettingsPage.PURR -> art.faeartz.kittylauncher.purr.Area.entries.filter { app.purrPrefs.allowed(it) }.let { on ->
                 if (on.isEmpty()) "linux may not use your phone" else "linux may use: " + on.joinToString(", ") { it.label }
             }
+            SettingsPage.PERMISSIONS -> Permission.entries.mapNotNull { it.granted(app) }.let { l -> "${l.count { it }} of ${l.size} allowed" }
             SettingsPage.UPDATES -> app.updates.available?.let { "${it.tag} is out" } ?: "installed: ${app.updates.current}"
             SettingsPage.BACKUP -> "save or restore settings and widgets"
             SettingsPage.LAUNCHER -> "default launcher, welcome screens, licenses"
@@ -242,6 +243,7 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             SettingsPage.PURR -> PurrSection(app)
             SettingsPage.UPDATES -> UpdateSection(app)
             SettingsPage.BACKUP -> art.faeartz.kittylauncher.backup.BackupSection(app, { Section(it) }) { label, hint, on, set -> Toggle(label, hint, on, set) }
+            SettingsPage.PERMISSIONS -> { @Suppress("UNUSED_EXPRESSION") termuxTick; PermissionSection(app, this) }
             SettingsPage.LAUNCHER -> {
                 Link("choose default launcher") { startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
                 Link("show the welcome screens again") {

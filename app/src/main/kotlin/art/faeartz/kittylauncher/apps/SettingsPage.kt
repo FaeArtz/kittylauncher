@@ -15,6 +15,7 @@ enum class SettingsPage(val id: String, val label: String, val group: String) {
     TERMUX("termux", "termux", "linux and phone"),
     FILES("files", "phone files", "linux and phone"),
     PURR("purr", "purr", "linux and phone"),
+    PERMISSIONS("permissions", "permissions", "kittylauncher"),
     UPDATES("updates", "updates", "kittylauncher"),
     BACKUP("backup", "backup", "kittylauncher"),
     LAUNCHER("launcher", "launcher", "kittylauncher");
