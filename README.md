@@ -3,7 +3,7 @@
 An Android home screen in black, purple and pink that looks like a terminal. It can run Arch Linux next to your apps
 without root, and it has pixel cats that get hungry when your real ones do.
 
-![Home screen with favorites, cat widget, app drawer with icons, pixel cat editor](docs/screenshots.png)
+![Three phones: widgets with a lava lamp, the home screen with clock and penguin, Arch running btop above three sleeping pixel cats](docs/screenshots.png)
 
 > **Beta.** I use it every day on my own phone, but things can still break. Keep your old launcher installed, and don't
 > keep the only copy of anything in the Linux part.
