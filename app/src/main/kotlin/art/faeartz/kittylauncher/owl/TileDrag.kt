@@ -35,6 +35,7 @@ import art.faeartz.kittylauncher.ui.Mono
 import art.faeartz.kittylauncher.ui.Palette
 import art.faeartz.kittylauncher.ui.Style
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlin.math.roundToInt
 
 /** Raster einer Seite, wie es gerade auf dem Schirm liegt. */
@@ -67,6 +68,8 @@ class TileDrag(private val widgets: Widgets) {
     /** Seite unter dem Finger, null während des Blätterns. */
     var page: Int? = null
         set(v) { field = v; aim() }
+    /** Dorthin soll geblättert werden. */
+    var goTo by mutableStateOf<Int?>(null)
     val grids = HashMap<Int, PageGrid>()
     var frame: LayoutCoordinates? = null
     private var tracking = false
@@ -82,6 +85,8 @@ class TileDrag(private val widgets: Widgets) {
 
     /** [own]: was das Widget selbst mit langem Drücken macht, statt des Menüs. */
     fun hold(p: Placement, own: (() -> Unit)? = null) {
+        // Eine ganze Seite zieht man nicht, da kommt gleich das Menü
+        if (p.full) { if (own != null) own() else { menu = p; more = true }; return }
         val from = grids[p.page]?.let { corner(it, p.col, p.row) }
         if (!tracking || from == null) { if (own != null) own() else menu = p; return }
         still = own
@@ -156,6 +161,13 @@ fun TileDragLayer(app: KittyApp, drag: TileDrag, pager: PagerState, firstPage: I
     val edge = with(density) { 28.dp.toPx() }
     LaunchedEffect(drag, pager) {
         snapshotFlow { if (pager.isScrollInProgress) null else pager.currentPage }.collect { drag.page = it }
+    }
+    LaunchedEffect(drag.goTo) {
+        val to = drag.goTo ?: return@LaunchedEffect
+        // Die Seite kann gerade erst entstehen
+        kotlinx.coroutines.withTimeoutOrNull(1000) { snapshotFlow { pager.pageCount }.first { it > to } }
+        if (to < pager.pageCount) pager.animateScrollToPage(to)
+        drag.goTo = null
     }
     LaunchedEffect(drag.held) { if (drag.held != null) haptic.performHapticFeedback(HapticFeedbackType.LongPress) }
     val side by remember { derivedStateOf { if (!drag.moving) 0 else if (drag.finger.x < edge) -1 else if (drag.finger.x > width - edge) 1 else 0 } }

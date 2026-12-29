@@ -134,6 +134,13 @@ class Widgets(private val app: KittyApp) {
         return true
     }
 
+    /** Ganze Seite an oder aus; gibt die Kachel zurück, wie sie jetzt liegt. */
+    fun whole(p: Placement, on: Boolean): Placement {
+        val to = if (on) Arrange.whole(_placements.value, p) else p.copy(full = false)
+        update(_placements.value.map { if (it.instance == p.instance) to else it })
+        return to
+    }
+
     /** Neue Anordnung nach dem Ziehen. */
     fun arrange(v: List<Placement>) = update(v)
 

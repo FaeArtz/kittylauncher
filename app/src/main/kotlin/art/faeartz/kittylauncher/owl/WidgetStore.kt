@@ -13,16 +13,17 @@ import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
 /** Wo ein Widget liegt: Seite, Zelle, Größe in Zellen, und welches Widget (Katalog-Name). */
-data class Placement(val instance: String, val widget: String, val page: Int, val col: Int, val row: Int, val w: Int, val h: Int) {
+/** [full]: füllt seine ganze Seite; Ort und Größe im Raster gelten wieder, wenn man das ausschaltet. */
+data class Placement(val instance: String, val widget: String, val page: Int, val col: Int, val row: Int, val w: Int, val h: Int, val full: Boolean = false) {
     fun json(): JSONObject = JSONObject().put("instance", instance).put("widget", widget).put("page", page)
-        .put("col", col).put("row", row).put("w", w).put("h", h)
+        .put("col", col).put("row", row).put("w", w).put("h", h).apply { if (full) put("full", true) }
 
-    fun overlaps(o: Placement) = page == o.page && col < o.col + o.w && o.col < col + w && row < o.row + o.h && o.row < row + h
+    fun overlaps(o: Placement) = page == o.page && (full || o.full || col < o.col + o.w && o.col < col + w && row < o.row + o.h && o.row < row + h)
 
     companion object {
         fun from(j: JSONObject) = Placement(
             j.getString("instance"), j.getString("widget"), j.getInt("page"),
-            j.getInt("col"), j.getInt("row"), j.getInt("w"), j.getInt("h"),
+            j.getInt("col"), j.getInt("row"), j.getInt("w"), j.getInt("h"), j.optBoolean("full"),
         )
     }
 }

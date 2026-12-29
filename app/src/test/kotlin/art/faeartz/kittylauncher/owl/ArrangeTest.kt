@@ -78,4 +78,16 @@ class ArrangeTest {
         assertEquals(p("a", 1, 1, 1, 2, 5), Arrange.stretch(a, Side.BOTTOM, 9, 4, 6))
         assertEquals(a, Arrange.stretch(a, Side.BOTTOM, 0, 4, 6))
     }
+
+    @Test fun ganzeSeite() {
+        val a = p("a", 1, 0, 0, 2, 2)
+        val b = p("b", 1, 2, 0, 2, 2)
+        val c = p("c", 2, 0, 0, 1, 1)
+        assertEquals("allein bleibt sie auf ihrer Seite", c.copy(full = true), Arrange.whole(listOf(a, b, c), c))
+        val whole = Arrange.whole(listOf(a, b, c), a)
+        assertEquals("sonst die naechste leere", a.copy(page = 3, full = true), whole)
+        assertNull("dort landet nichts mehr", Arrange.drop(listOf(whole, b), b.copy(page = 3, row = 4), 4, 6))
+        assertEquals(whole, Placement.from(whole.json()))
+        assertEquals(false, a.json().has("full"))
+    }
 }

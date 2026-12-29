@@ -10,6 +10,8 @@ object Arrange {
         if (!inside(to, cols, rows)) return null
         val from = all.firstOrNull { it.instance == to.instance } ?: return null
         val (hit, rest) = all.filter { it.instance != to.instance }.partition { it.overlaps(to) }
+        // Eine ganze Seite weicht niemandem
+        if (to.full || hit.any { it.full }) return null
         val placed = (rest + to).toMutableList()
         // Große zuerst, die finden am schwersten Platz
         for (p in hit.sortedByDescending { it.w * it.h }) {
@@ -18,6 +20,14 @@ object Arrange {
         }
         // Reihenfolge behalten, sonst baut die Seite unnötig um
         return all.map { old -> placed.first { it.instance == old.instance } }
+    }
+
+    /** [p] auf eine ganze Seite: auf der eigenen, wenn sonst nichts darauf liegt, sonst auf der ersten leeren danach. */
+    fun whole(all: List<Placement>, p: Placement): Placement {
+        val taken = all.filter { it.instance != p.instance }.map { it.page }.toSet()
+        var page = p.page
+        while (page in taken) page++
+        return p.copy(page = page, full = true)
     }
 
     /** [p] zurücklegen: an die alte Stelle, sonst daneben, sonst auf die nächste Seite mit Platz. */
