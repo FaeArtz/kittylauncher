@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.linux
 
+import art.faeartz.kittylauncher.ui.tr
 import art.faeartz.kittylauncher.ui.Theme
 import java.io.File
 import java.nio.file.Files
@@ -10,10 +11,14 @@ import java.nio.file.Files
  * Dunkel sagt GTK eine Datei in /etc (eine eigene settings.ini in ~/.config gewinnt), Farben stehen in ~/.config/gtk-*.
  * Beides wird nur angelegt, wo noch nichts liegt, und nur entfernt, was von hier kommt ([MARK]).
  */
-enum class GuestLook(val id: String, val label: String, val about: String) {
+enum class GuestLook(val id: String, label: String, about: String) {
     THEME("theme", "colors of your theme", "gtk apps like thunar match the launcher, others are dark"),
     DARK("dark", "dark", "the dark version every app brings along"),
     PLAIN("plain", "as they come", "mostly white");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+    private val aboutEnglish = about
+    val about: String get() = tr(aboutEnglish)
 
     /** Zusätzliche Umgebung; wer im Linux selbst etwas setzt, gewinnt. */
     fun env(): Map<String, String> = if (this == PLAIN) emptyMap() else mapOf(

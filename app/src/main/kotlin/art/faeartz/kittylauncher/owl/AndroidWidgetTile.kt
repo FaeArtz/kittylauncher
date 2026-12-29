@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -52,7 +53,7 @@ fun AndroidWidgetTile(app: KittyApp, p: Placement, onHold: () -> Unit) {
             // Aus einer Sicherung: die Nummer von früher gilt hier nicht. Sonst wurde die App entfernt.
             val fresh = widgets.id(p.instance) == null
             Tile("widget", Modifier.fillMaxSize().pointerInput(p) { detectTapGestures(onLongPress = { hold() }) { context.activity()?.let { widgets.forget(p.instance); widgets.again(it, p) } } }) {
-                Text(if (fresh) "tap to set this widget up again" else "its app is gone or changed\ntap to try again", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp,
+                Text(if (fresh) tr("tap to set this widget up again") else tr("its app is gone or changed\ntap to try again"), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp,
                     textAlign = TextAlign.Center, modifier = Modifier.align(Alignment.Center).padding(8.dp))
             }
         }
@@ -67,9 +68,9 @@ internal fun AndroidWidgetList(app: KittyApp, query: String, modifier: Modifier,
     val all by produceState<List<AndroidWidgets.Entry>?>(null) { value = withContext(Dispatchers.IO) { app.androidWidgets.entries(cell) } }
     val shown = remember(all, query) { all?.filter { e -> query.isBlank() || listOf(e.app, e.label).any { it.contains(query.trim(), ignoreCase = true) } } }
     LazyColumn(modifier) {
-        item { Text("they belong to their apps, so they look and act the way the app wants.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp)) }
+        item { Text(tr("they belong to their apps, so they look and act the way the app wants."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp)) }
         if (shown == null) item { Text("…", color = Palette.dim, fontFamily = Mono) }
-        else if (shown.isEmpty()) item { Text("nothing found", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp) }
+        else if (shown.isEmpty()) item { Text(tr("nothing found"), color = Palette.dim, fontFamily = Mono, fontSize = 13.sp) }
         else for ((name, list) in shown.groupBy { it.app }) {
             item(key = "h:$name") { Text(name.lowercase(), color = Palette.pink, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(top = 14.dp, bottom = 4.dp)) }
             items(list, key = { "${it.info.provider.flattenToString()}@${it.info.profile.hashCode()}" }) { e ->

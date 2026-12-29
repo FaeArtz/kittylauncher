@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -19,7 +20,7 @@ data class SourceOutput(val out: String, val err: String = "", val code: Int = 0
 class Sources(private val context: Context, private val proot: Proot) {
     /** `cmd("…")` im Arch; 124 = Zeit abgelaufen, wie `timeout`. */
     fun cmd(command: String, timeoutSec: Double): SourceOutput {
-        if (!proot.installed) return SourceOutput("", "Linux is not set up yet", 127)
+        if (!proot.installed) return SourceOutput("", tr("Linux is not set up yet"), 127)
         proot.prepare()
         val p = runCatching { proot.widgetProcess(command).start() }.getOrElse { return SourceOutput("", it.message ?: "start", 127) }
         p.outputStream.close()
@@ -33,10 +34,10 @@ class Sources(private val context: Context, private val proot: Proot) {
         if (!done) {
             p.destroyForcibly()
             readers.forEach { it.join(500) }
-            return SourceOutput(out.toString(), "timed out after ${timeoutSec.toInt()} s", 124)
+            return SourceOutput(out.toString(), tr("timed out after {} s", timeoutSec.toInt()), 124)
         }
         readers.forEach { it.join(2000) }
-        if (out.length >= MAX_OUT) return SourceOutput("", "the output is over 4 MB", 1)
+        if (out.length >= MAX_OUT) return SourceOutput("", tr("the output is over 4 MB"), 1)
         return SourceOutput(out.toString(), err.toString(), p.exitValue())
     }
 
@@ -53,7 +54,7 @@ class Sources(private val context: Context, private val proot: Proot) {
 
     /** `http("https://…")`, höchstens 1 MB. Nur https: die Rust-Seite prüft feste URLs schon beim Laden. */
     fun http(url: String, headers: JSONObject?, timeoutSec: Double): SourceOutput {
-        if (!url.startsWith("https://")) return SourceOutput("", "only https:// addresses are fetched", 0)
+        if (!url.startsWith("https://")) return SourceOutput("", tr("only https:// addresses are fetched"), 0)
         return runCatching {
             val c = URL(url).openConnection() as HttpURLConnection
             c.connectTimeout = (timeoutSec * 1000).toInt()
@@ -70,13 +71,13 @@ class Sources(private val context: Context, private val proot: Proot) {
                     val n = s.read(buf)
                     if (n < 0) break
                     out.write(buf, 0, n)
-                    if (out.size() > MAX_HTTP) error("the response is over 1 MB")
+                    if (out.size() > MAX_HTTP) error(tr("the response is over 1 MB"))
                 }
                 out.toByteArray()
             } ?: ByteArray(0)
             c.disconnect()
             SourceOutput(String(bytes, Charsets.UTF_8), if (code in 200..299) "" else "HTTP $code", code)
-        }.getOrElse { SourceOutput("", it.message ?: "fetch failed", 0) }
+        }.getOrElse { SourceOutput("", it.message ?: tr("fetch failed"), 0) }
     }
 
     /** `file("~/…")` im Arch; fehlend = "". */

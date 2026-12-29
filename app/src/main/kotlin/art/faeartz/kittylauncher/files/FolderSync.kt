@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.files
 
+import art.faeartz.kittylauncher.ui.tr
 import java.io.File
 
 /**
@@ -149,7 +150,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
                     l != null && r != null -> {
                         if (l.dir || r.dir) {
                             if (l.dir && r.dir) next[p] = l to r
-                            else { conflicts += p; errors += "$p: a folder on one side, a file on the other" }
+                            else { conflicts += p; errors += tr("{}: a folder on one side, a file on the other", p) }
                             continue
                         }
                         val changedL = o == null || !same(l, o.first)
@@ -195,7 +196,7 @@ class FolderSync(private val local: File, private val remote: Remote, private va
             if (f.isDirectory && !f.list().isNullOrEmpty()) continue
             // Während dieses Durchlaufs geändert: nicht löschen, beim nächsten Mal zählt sie als geändert
             if (f.isFile && !same(loc.getValue(p), localMeta(p))) { next[p] = old.getValue(p); continue }
-            if (f.delete() || !f.exists()) { if (!loc.getValue(p).dir) delL++ } else { errors += "$p: deleting failed"; next[p] = old.getValue(p) }
+            if (f.delete() || !f.exists()) { if (!loc.getValue(p).dir) delL++ } else { errors += tr("{}: deleting failed", p); next[p] = old.getValue(p) }
         }
         for (p in deleteRemote.sortedWith(deep)) {
             // Handy-Ordner mit Neuem darin bleibt: SAF löscht Ordner samt Inhalt

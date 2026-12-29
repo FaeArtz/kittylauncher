@@ -191,3 +191,10 @@ if the file has not changed since it was read (ETag). Test against a real Nextcl
   (`Tilt.kt`). `state sway = true persist // switch: text` shows a switch in the tile menu (`Switches.kt`).
 - `cargo run --example tap-probe -p kitty-core -- file.owl 60 700 200 860 390` taps a widget and prints errors in its handler.
 - Shaders run on every phone: AGSL from Android 13 on, before that translated to OpenGL (owl/GlPicture.kt). Only shaders that take pictures (`uniform shader`) still need Android 13 and should have a `fallback`.
+
+## Languages
+
+English lives in the code, every text a person reads goes through `tr("text {}", value)` (`ui/Lang.kt`). Other languages
+are tables in `assets/lang/<id>.tsv`: english, tab, translation; a missing line stays english. `LangTest` fails when a
+text has no german line, when placeholders don't match or when a new text skips `tr`. File names, logs and
+everything `purr` tells agents stay english.

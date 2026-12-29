@@ -24,11 +24,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 /** Die Form des Launchers: Rahmen, Hintergrund und Startseite. Die Farben kommen weiter aus dem [Theme]. */
-enum class Look(val id: String, val label: String, val about: String) {
+enum class Look(val id: String, label: String, about: String) {
     CLASSIC("classic", "classic", "a big clock and calm, plain tiles"),
     TERMINAL("terminal", "terminal", "tiles like terminal windows, the title sits in the frame"),
     NIGHT("night", "night sky", "stars, hills and frosted tiles"),
     PIXEL("pixel", "pixel", "a pixel city at night and chunky frames");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+    private val aboutEnglish = about
+    val about: String get() = tr(aboutEnglish)
 
     /** Zeigt das Pixeltier neben der Uhr. */
     val hasPet get() = this == TERMINAL || this == PIXEL
@@ -62,8 +66,10 @@ object Style {
 }
 
 /** Wie rund die Ecken von Kacheln und Leisten sind. Der Pixel-Look hat seine eigenen Rahmen. */
-enum class Corners(val id: String, val label: String, val scale: Float) {
+enum class Corners(val id: String, label: String, val scale: Float) {
     SHARP("sharp", "sharp", 0f), LOOK("look", "normal", 1f), ROUND("round", "round", 1.8f);
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
 
     /** Begrenzt, sonst schneidet die Rundung Schrift am Kachelrand an. */
     fun of(own: Dp): Dp = if (this == ROUND) (own * scale).coerceAtMost(maxOf(own, 24.dp)) else own * scale

@@ -1,10 +1,12 @@
 package art.faeartz.kittylauncher.apps
 
+import art.faeartz.kittylauncher.ui.tr
+
 /**
  * Alles, was die App von Android darf oder dürfen möchte, in Worten. Ein Test vergleicht das mit dem Manifest:
  * was dort dazukommt, muss auch hier stehen.
  */
-enum class Permission(val label: String, val why: String, vararg val names: String) {
+enum class Permission(label: String, why: String, vararg val names: String) {
     NOTIFICATIONS("notifications", "\"linux is running\", cat reminders, updates, and purr notify", "POST_NOTIFICATIONS"),
     BATTERY("no battery limits", "android otherwise stops linux in the background after a while", "REQUEST_IGNORE_BATTERY_OPTIMIZATIONS"),
     MICROPHONE("microphone", "only listens while the microphone in the bar is on", "RECORD_AUDIO"),
@@ -18,6 +20,10 @@ enum class Permission(val label: String, val why: String, vararg val names: Stri
     READ_NOTIFICATIONS("read notifications", "what is playing for the song widget, and dots on app icons"),
     LOCK("lock the screen", "only if a gesture should lock the phone. it can't read the screen"),
     SCREEN("screen control", "lets agents read and tap, only in what you allow under purr");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+    private val whyEnglish = why
+    val why: String get() = tr(whyEnglish)
 
     companion object {
         /** Erteilt Android ohne Rückfrage: Name im Manifest und wofür. */

@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import art.faeartz.kittylauncher.linux.Proot
 import art.faeartz.kittylauncher.terminal.TerminalActivity
@@ -67,7 +68,7 @@ class WidgetHost(
     private val linuxHint: String? get() = when {
         !needsLinux -> null
         inTermux -> termux.problem()?.let { "termux: $it" }
-        !proot.installed -> "needs Linux: set it up once in the terminal"
+        !proot.installed -> tr("needs Linux: set it up once in the terminal")
         else -> null
     }
     private val termux get() = (context.applicationContext as art.faeartz.kittylauncher.KittyApp).termux
@@ -112,12 +113,12 @@ class WidgetHost(
         src.startsWith("https://") -> {
             // Nur Server, die beim Hinzufügen dastanden: sonst trüge eine Bildadresse Daten sonstwohin
             val h = java.net.URL(src).host.lowercase()
-            if (h !in hosts) error("$h is not written out in the widget")
-            if (!allowed(RightKinds.NET)) error("permission revoked (network)")
+            if (h !in hosts) error(tr("{} is not written out in the widget", h))
+            if (!allowed(RightKinds.NET)) error(tr("permission revoked (network)"))
             OwlImages.decode(OwlImages.fetch(context, src))
         }
         src.startsWith("/") || src.startsWith("~/") -> {
-            if (!allowed(RightKinds.FILES)) error("permission revoked (files in arch)")
+            if (!allowed(RightKinds.FILES)) error(tr("permission revoked (files in arch)"))
             sources.bytes(src)?.let(OwlImages::decode)
         }
         else -> null
@@ -162,7 +163,7 @@ class WidgetHost(
         val colors = OwlTheme.colors
         return JSONObject()
             .apply { if (colors !== sentColors) { put("theme", OwlTheme.json()); sentColors = colors } }
-            .put("lang", art.faeartz.kittylauncher.UI_LOCALE.language)
+            .put("lang", art.faeartz.kittylauncher.ui.UI_LOCALE.language)
             .put("now", now)
             .put("time", (System.nanoTime() - started) / 1e9)
             .put("utcOffset", offset)
@@ -255,11 +256,11 @@ class WidgetHost(
             // Recht entzogen: die Quelle bekommt einen Fehler statt eines Werts, die Kachel zeigt warum
             val cat = RightKinds.ofSource(kind)
             if (!allowed(cat)) {
-                sourceErrors[name] = "$name: permission revoked (${RightKinds.label(cat!!)})"
+                sourceErrors[name] = tr("{}: permission revoked ({})", name, RightKinds.label(cat!!))
                 if (kind.startsWith("android.")) {
                     handle(Owl.call("setValue", id, JSONObject().put("name", name).put("value", JSONObject.NULL)))
                 } else {
-                    handle(Owl.call("setSource", id, JSONObject().put("name", name).put("out", "").put("err", "permission revoked").put("code", 126)))
+                    handle(Owl.call("setSource", id, JSONObject().put("name", name).put("out", "").put("err", tr("permission revoked")).put("code", 126)))
                 }
                 continue
             }

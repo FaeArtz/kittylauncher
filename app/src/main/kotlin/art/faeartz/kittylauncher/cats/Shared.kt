@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -103,8 +104,8 @@ object Shared {
     /** Wirft, wenn es keine Katzendatei ist: dann darf sie nicht überschrieben werden. */
     fun decode(text: String): Map<String, Item> {
         val j = JSONObject(text)
-        check(j.optString("kittylauncher") == "cats") { "this file does not belong to the cats" }
-        check(j.getInt("version") <= VERSION) { "this file is from a newer version, please update kittylauncher" }
+        check(j.optString("kittylauncher") == "cats") { tr("this file does not belong to the cats") }
+        check(j.getInt("version") <= VERSION) { tr("this file is from a newer version, please update kittylauncher") }
         val o = j.getJSONObject("items")
         return o.keys().asSequence().associateWith { k -> o.getJSONObject(k).let { Item(it.getLong("t"), if (it.has("v")) it.getString("v") else null) } }
     }

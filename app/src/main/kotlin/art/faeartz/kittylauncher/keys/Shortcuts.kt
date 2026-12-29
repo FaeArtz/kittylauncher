@@ -1,9 +1,10 @@
 package art.faeartz.kittylauncher.keys
 
+import art.faeartz.kittylauncher.ui.tr
 import android.view.KeyEvent
 
 /** Was ein Kürzel auslöst. [key] und [button] so, wie sie in der Übersicht stehen. */
-enum class ShortcutAction(val label: String, val key: String, val button: String?, val everywhere: Boolean = false) {
+enum class ShortcutAction(label: String, val key: String, val button: String?, val everywhere: Boolean = false) {
     Apps("all apps", "D", "Y", everywhere = true),
     Terminal("terminal", "T", "start", everywhere = true),
     Files("files", "F", null, everywhere = true),
@@ -14,7 +15,10 @@ enum class ShortcutAction(val label: String, val key: String, val button: String
     PageLeft("page to the left", "←", "L1"),
     PageRight("page to the right", "→", "R1"),
     NextTheme("next theme", "N", null, everywhere = true),
-    Help("this list", "K", null, everywhere = true),
+    Help("this list", "K", null, everywhere = true);
+
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
 }
 
 /** Ein ausgelöstes Kürzel; [favorite] 0–5 öffnet einen angepinnten Favoriten, sonst zählt [action]. */

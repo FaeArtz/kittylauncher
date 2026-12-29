@@ -71,6 +71,7 @@ class KittyApp : Application() {
         art.faeartz.kittylauncher.backup.Backups.applyStaged(this)
         // Halten Compose-Zustand: entstünden sie erst nebenbei in einem anderen Thread, während ein Fenster sich
         // aufbaut, stürzt es ab ("Reading a state that was created after the snapshot was taken")
+        art.faeartz.kittylauncher.ui.Lang.use(this, prefs.lang)
         prefs; purrPrefs; handy; updates; voice; voice.models; screenPrefs; terminals
         themes.start()
         purr.start()
@@ -96,12 +97,6 @@ class KittyApp : Application() {
         })
     }
 }
-
-/**
- * Sprache für Datum und Widgets. Die Oberfläche gibt es nur auf Deutsch; folgten Datum und Widgets der
- * Gerätesprache, stünde auf einem englischen Handy "Saturday, 26. December" neben deutschen Knöpfen.
- */
-val UI_LOCALE: java.util.Locale = java.util.Locale.ENGLISH
 
 /** Hilfsskripte aus assets/guest, die prepare() nach /usr/local/bin im Gast legt. */
 val GUEST_SCRIPTS = listOf("kitty-mirrors", "kitty-aur", "bwrap", "purr", "kitty-claude")

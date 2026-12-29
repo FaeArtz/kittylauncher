@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.backup
 
+import art.faeartz.kittylauncher.ui.tr
 import art.faeartz.kittylauncher.cats.CatsState
 import art.faeartz.kittylauncher.owl.GRID_COLS
 import art.faeartz.kittylauncher.owl.Placement
@@ -73,24 +74,24 @@ class Backup(val created: Long, val app: String, val prefs: Map<String, Map<Stri
                         val max = limit(e.name)
                         // Fremdes überspringen: eine neuere Version darf mehr hineinlegen
                         if (e.isDirectory || max == 0) continue
-                        val data = zip.readUpTo(minOf(max, MAX_TOTAL - total)) ?: error("this backup is too big")
+                        val data = zip.readUpTo(minOf(max, MAX_TOTAL - total)) ?: error(tr("this backup is too big"))
                         total += data.size
-                        check(files.size < MAX_FILES) { "this backup has too many files" }
+                        check(files.size < MAX_FILES) { tr("this backup has too many files") }
                         files[e.name] = data
                     }
                 }
             } catch (e: java.io.IOException) {
-                error("this file is damaged")
+                error(tr("this file is damaged"))
             }
-            val head = files.remove(HEAD) ?: error("this is not a kittylauncher backup")
-            val j = runCatching { JSONObject(head.decodeToString()) }.getOrNull() ?: error("this backup is damaged")
+            val head = files.remove(HEAD) ?: error(tr("this is not a kittylauncher backup"))
+            val j = runCatching { JSONObject(head.decodeToString()) }.getOrNull() ?: error(tr("this backup is damaged"))
             val format = j.optInt("format")
-            check(format >= 1) { "this is not a kittylauncher backup" }
-            check(format <= FORMAT) { "this backup is from a newer kittylauncher, update first" }
+            check(format >= 1) { tr("this is not a kittylauncher backup") }
+            check(format <= FORMAT) { tr("this backup is from a newer kittylauncher, update first") }
             // Abgebrochen kopiert: endet die Datei zwischen zwei Einträgen, fiele es sonst nicht auf
             val listed = j.optJSONArray("files") ?: JSONArray()
-            for (i in 0 until listed.length()) listed.optString(i).let { check(limit(it) == 0 || it in files) { "this file is damaged" } }
-            files[CATS]?.let { c -> check(runCatching { CatsState.from(JSONObject(c.decodeToString())) }.isSuccess) { "the cats in this backup are damaged" } }
+            for (i in 0 until listed.length()) listed.optString(i).let { check(limit(it) == 0 || it in files) { tr("this file is damaged") } }
+            files[CATS]?.let { c -> check(runCatching { CatsState.from(JSONObject(c.decodeToString())) }.isSuccess) { tr("the cats in this backup are damaged") } }
             val settings = j.optJSONObject("settings") ?: JSONObject()
             val prefs = Fields.FILES.associateWith { f ->
                 val o = settings.optJSONObject(f) ?: JSONObject()
@@ -123,7 +124,7 @@ object Fields {
     private val KNOWN: Map<String, Map<String, Type>> = mapOf(
         "kitty" to mapOf(
             "icons" to Type.BOOL, "agent" to Type.TEXT, "favorites" to Type.TEXT, "layout" to Type.TEXT, "theme" to Type.TEXT,
-            "look" to Type.TEXT, "backdrop" to Type.TEXT, "monoIcons" to Type.BOOL, "iconPack" to Type.TEXT, "pet" to Type.TEXT, "shortcuts" to Type.BOOL,
+            "look" to Type.TEXT, "lang" to Type.TEXT, "backdrop" to Type.TEXT, "monoIcons" to Type.BOOL, "iconPack" to Type.TEXT, "pet" to Type.TEXT, "shortcuts" to Type.BOOL,
             "voiceLanguage" to Type.TEXT, "voiceSend" to Type.BOOL, "directTouch" to Type.SET, "termFont" to Type.NUMBER,
             "ownTheme" to Type.TEXT, "deepBlack" to Type.BOOL, "corners" to Type.TEXT, "tileOpacity" to Type.TEXT, "clock12" to Type.BOOL,
             "clockSeconds" to Type.BOOL, "columns" to Type.TEXT, "favoriteNames" to Type.BOOL, "swipeDown" to Type.BOOL, "hidden" to Type.SET,

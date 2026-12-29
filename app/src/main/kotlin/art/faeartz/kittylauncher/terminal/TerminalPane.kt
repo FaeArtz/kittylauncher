@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.terminal
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.ClipboardManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -50,7 +51,7 @@ fun TerminalPane(app: KittyApp, columns: Int, modifier: Modifier, start: (Termin
             )
             exited?.let { code ->
                 Text(
-                    "[exited, code $code] tap for a new shell",
+                    tr("[exited, code {}] tap for a new shell", code),
                     color = Palette.pink, fontFamily = FontFamily.Monospace, fontSize = 13.sp,
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)
                         .background(Palette.surfaceHigh, RoundedCornerShape(8.dp))
@@ -113,9 +114,9 @@ private fun ExtraKeys(
         K("~") { onText("~") }
         K("/") { onText("/") }
         K("-") { onText("-") }
-        K("paste", action = onPaste)
+        K(tr("paste"), action = onPaste)
         K("A−") { onZoom(-1f) }
         K("A+") { onZoom(1f) }
-        K("80 cols", action = onWide)
+        K(tr("80 cols"), action = onWide)
     }
 }

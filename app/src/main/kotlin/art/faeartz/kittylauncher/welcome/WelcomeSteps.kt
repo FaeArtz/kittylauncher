@@ -1,7 +1,9 @@
 package art.faeartz.kittylauncher.welcome
 
+import art.faeartz.kittylauncher.ui.tr
+
 /** Die Schritte der Begrüßung, in dieser Reihenfolge. Jeder lässt sich überspringen. */
-enum class WelcomeStep(val title: String) {
+enum class WelcomeStep(title: String) {
     Hello("hello"),
     Launcher("default launcher"),
     Look("look"),
@@ -9,6 +11,8 @@ enum class WelcomeStep(val title: String) {
     Permissions("permissions"),
     Linux("linux"),
     ;
+    private val titleEnglish = title
+    val title: String get() = tr(titleEnglish)
 
     fun next(restored: Boolean = false): WelcomeStep? = steps(restored).firstOrNull { it.ordinal > ordinal }
     fun previous(restored: Boolean = false): WelcomeStep? = steps(restored).lastOrNull { it.ordinal < ordinal }

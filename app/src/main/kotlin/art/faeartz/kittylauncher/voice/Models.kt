@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.voice
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -17,9 +18,13 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 
 /** Whisper-Modelle (MIT) in der gepackten Fassung von whisper.cpp, fest auf einen Stand und seine Prüfsumme gelegt. */
-enum class Model(val id: String, val label: String, val about: String, val size: Long, val sha256: String) {
+enum class Model(val id: String, label: String, about: String, val size: Long, val sha256: String) {
     SMALL("small-q5_1", "good", "190 mb, understands most sentences right", 190_085_487, "ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb"),
     BASE("base-q5_1", "quick", "60 mb, for older phones, more mistakes outside english", 59_707_625, "422f1ae452ade6f30a004d7e5c6a43195e4433bc370bf23fac9cc591f01a8898");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+    private val aboutEnglish = about
+    val about: String get() = tr(aboutEnglish)
 
     val url get() = "https://huggingface.co/ggerganov/whisper.cpp/resolve/$REVISION/ggml-$id.bin"
 
@@ -51,7 +56,7 @@ class Models(context: Context, private val scope: CoroutineScope) {
                 installed = installed + m
                 onDone()
             } catch (e: IOException) {
-                error = "download failed: ${e.message ?: e.javaClass.simpleName}. tap to go on."
+                error = tr("download failed: {}. tap to go on.", e.message ?: e.javaClass.simpleName)
             } finally {
                 progress.remove(m)
             }
@@ -70,7 +75,7 @@ class Models(context: Context, private val scope: CoroutineScope) {
         dir.mkdirs()
         val part = part(m)
         if (part.length() > m.size) part.delete()
-        if (dir.usableSpace < m.size - part.length() + 50_000_000) throw IOException("not enough free space")
+        if (dir.usableSpace < m.size - part.length() + 50_000_000) throw IOException(tr("not enough free space"))
         if (part.length() < m.size) {
             val c = URL(m.url).openConnection() as HttpURLConnection
             c.connectTimeout = 15_000; c.readTimeout = 30_000
@@ -79,7 +84,7 @@ class Models(context: Context, private val scope: CoroutineScope) {
             if (have > 0) c.setRequestProperty("Range", "bytes=$have-")
             try {
                 val code = c.responseCode
-                if (code != 200 && code != 206) throw IOException("server says $code")
+                if (code != 200 && code != 206) throw IOException(tr("server says {}", code))
                 // 200 trotz Range: der Server fängt von vorn an, also wir auch
                 val append = code == 206
                 var done = if (append) have else 0L
@@ -91,16 +96,16 @@ class Models(context: Context, private val scope: CoroutineScope) {
                             if (n < 0) break
                             out.write(buf, 0, n)
                             done += n
-                            if (done > m.size) throw IOException("file is bigger than expected")
+                            if (done > m.size) throw IOException(tr("file is bigger than expected"))
                             onProgress(done.toFloat() / m.size)
                         }
                     }
                 }
             } finally { c.disconnect() }
         }
-        if (part.length() != m.size) throw IOException("connection ended early")
-        if (sha256(part) != m.sha256) { part.delete(); throw IOException("checksum does not match") }
-        if (!part.renameTo(file(m))) throw IOException("can't save the model")
+        if (part.length() != m.size) throw IOException(tr("connection ended early"))
+        if (sha256(part) != m.sha256) { part.delete(); throw IOException(tr("checksum does not match")) }
+        if (!part.renameTo(file(m))) throw IOException(tr("can't save the model"))
     }
 
     private fun sha256(f: File): String {

@@ -1,22 +1,29 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
 
 /** Was man eintragen kann. [perCat] = false: gilt für alle (ein Katzenklo gehört nicht einer Katze). */
-enum class Care(val id: String, val label: String, val done: String, val perCat: Boolean = true) {
+enum class Care(val id: String, label: String, done: String, val perCat: Boolean = true) {
     FOOD("food", "food", "fed"),
     MEDS("meds", "medication", "medication given"),
     VET("vet", "vet", "vet visit"),
     WEIGHT("weight", "weight", "weighed"),
     LITTER("litter", "litter box", "litter cleaned", perCat = false);
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+    private val doneEnglish = done
+    val done: String get() = tr(doneEnglish)
 
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } }
 }
 
-enum class Mode(val id: String, val label: String) {
+enum class Mode(val id: String, label: String) {
     OFF("off", "off"), HOURS("hours", "every x hours"), TIMES("times", "fixed times");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
     companion object { fun of(id: String) = entries.firstOrNull { it.id == id } ?: OFF }
 }
 

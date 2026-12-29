@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -123,7 +124,7 @@ class OwlImages(private val scope: CoroutineScope, private val load: suspend (St
                 val n = input.read(buf)
                 if (n < 0) return out.toByteArray()
                 out.write(buf, 0, n)
-                if (out.size() > MAX_BYTES) throw java.io.IOException("the image is over 8 MB")
+                if (out.size() > MAX_BYTES) throw java.io.IOException(tr("the image is over 8 MB"))
             }
         }
     }

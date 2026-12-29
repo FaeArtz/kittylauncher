@@ -51,12 +51,12 @@ object Backdrop {
     fun take(c: Context, uri: Uri) {
         val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         c.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, o) }
-        check(o.outWidth > 0) { "not a picture" }
+        check(o.outWidth > 0) { tr("not a picture") }
         val load = BitmapFactory.Options().apply { inSampleSize = sample(o.outWidth, o.outHeight) }
-        val bmp = c.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, load) } ?: error("not a picture")
+        val bmp = c.contentResolver.openInputStream(uri).use { BitmapFactory.decodeStream(it, null, load) } ?: error(tr("not a picture"))
         val tmp = File(c.filesDir, "background.tmp")
         tmp.outputStream().use { bmp.compress(Bitmap.CompressFormat.JPEG, 90, it) }
-        check(tmp.renameTo(file(c))) { "could not save it" }
+        check(tmp.renameTo(file(c))) { tr("could not save it") }
         picked++
     }
 

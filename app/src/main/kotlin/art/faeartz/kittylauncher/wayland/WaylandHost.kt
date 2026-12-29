@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.wayland
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.Activity
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -104,8 +105,8 @@ class WaylandHost(private val context: Context) {
         val pi = PendingIntent.getActivity(context, id, intent(id), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val n = NotificationCompat.Builder(context, LinuxService.CHANNEL_WINDOWS)
             .setSmallIcon(R.drawable.ic_kitty)
-            .setContentTitle(info.title.ifEmpty { info.appId.ifEmpty { "Linux window" } })
-            .setContentText("New Linux window, tap to open")
+            .setContentTitle(info.title.ifEmpty { info.appId.ifEmpty { tr("Linux window") } })
+            .setContentText(tr("New Linux window, tap to open"))
             .setContentIntent(pi)
             .setAutoCancel(true)
             .build()

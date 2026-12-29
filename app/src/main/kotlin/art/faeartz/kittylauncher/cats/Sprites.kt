@@ -1,17 +1,23 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
+
 /** Was die Katze gerade tut; hängt am Futter ([CatLogic.mood]). */
-enum class Pose(val id: String, val label: String) {
+enum class Pose(val id: String, label: String) {
     SLEEP("sleep", "sleeping"), AWAKE("awake", "awake"), HUNGRY("hungry", "hungry");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
 }
 
 /** Fellmuster: welche Bereiche der Vorlage die zweite Farbe bekommen. */
-enum class Pattern(val id: String, val label: String, val second: String) {
+enum class Pattern(val id: String, label: String, val second: String) {
     PLAIN("plain", "plain", ""),
     TABBY("tabby", "tabby", "tz"),
     TUXEDO("tuxedo", "tuxedo", "bwm"),
     PATCHES("patches", "patches", "qz"),
     POINT("point", "point", "awzm");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
 }
 
 /**

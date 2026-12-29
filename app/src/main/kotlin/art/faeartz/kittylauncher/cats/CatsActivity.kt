@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.content.Context
@@ -57,7 +58,7 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
 
     private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) cats.update { it.copy(remind = true) }
-        else Toast.makeText(this, "i can't remind you without the permission", Toast.LENGTH_LONG).show()
+        else Toast.makeText(this, tr("i can't remind you without the permission"), Toast.LENGTH_LONG).show()
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -105,7 +106,7 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     @Composable
     private fun Overview(s: CatsState) {
         val now = rememberNow(key = s)
-        Title("cats")
+        Title(tr("cats"))
         s.cats.forEachIndexed { i, c ->
             Row(Modifier.fillMaxWidth().clickable { open = c.id }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 PixelCat(c.look, CatLogic.mood(s, c, now, zone), Modifier.size(80.dp, 64.dp), phase = i * 2)
@@ -116,22 +117,22 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 }
             }
         }
-        OutlineButton("+ cat") {
+        OutlineButton(tr("+ cat")) {
             val id = UUID.randomUUID().toString()
-            cats.update { it.copy(cats = it.cats + Cat(id, "cat ${it.cats.size + 1}", CatLook.PRESETS[it.cats.size % CatLook.PRESETS.size])) }
+            cats.update { it.copy(cats = it.cats + Cat(id, tr("cat {}", it.cats.size + 1), CatLook.PRESETS[it.cats.size % CatLook.PRESETS.size])) }
             open = id
         }
 
-        Section("litter box")
+        Section(tr("litter box"))
         PlanEditor(s.litter) { p -> cats.update { it.copy(litter = p) } }
         if (s.litter.mode != Mode.OFF) {
-            Hint(s.last(Care.LITTER, null)?.let { "last ${CatLogic.ago(it.at, now)}" } ?: "counts from the first entry")
-            OutlineButton("litter cleaned") { cats.log(Care.LITTER, listOf(null)) }
+            Hint(s.last(Care.LITTER, null)?.let { tr("last {}", CatLogic.ago(it.at, now)) } ?: tr("counts from the first entry"))
+            OutlineButton(tr("litter cleaned")) { cats.log(Care.LITTER, listOf(null)) }
             History(s.entries.filter { it.kind == Care.LITTER })
         }
 
-        Section("reminders")
-        Check(s.remind, "remind me when something is due") {
+        Section(tr("reminders"))
+        Check(s.remind, tr("remind me when something is due")) {
             when {
                 s.remind -> cats.update { it.copy(remind = false) }
                 Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED ->
@@ -140,14 +141,14 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             }
         }
         if (s.remind) {
-            Hint("quiet hours: whatever is due at night comes afterwards.")
+            Hint(tr("quiet hours: whatever is due at night comes afterwards."))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("from ${CatLogic.clock(s.quietFrom)}", Palette.lilac) { pickTime(s.quietFrom) { m -> cats.update { it.copy(quietFrom = m) } } }
-                OutlineButton("to ${CatLogic.clock(s.quietTo)}", Palette.lilac) { pickTime(s.quietTo) { m -> cats.update { it.copy(quietTo = m) } } }
+                OutlineButton(tr("from {}", CatLogic.clock(s.quietFrom)), Palette.lilac) { pickTime(s.quietFrom) { m -> cats.update { it.copy(quietFrom = m) } } }
+                OutlineButton(tr("to {}", CatLogic.clock(s.quietTo)), Palette.lilac) { pickTime(s.quietTo) { m -> cats.update { it.copy(quietTo = m) } } }
             }
         }
 
-        Section("share")
+        Section(tr("share"))
         Sharing()
     }
 
@@ -159,26 +160,26 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         val a = st.account
         if (a == null) {
             var server by remember { mutableStateOf("") }
-            Hint("both phones show the same cats and who fed them. kittylauncher keeps a file in your nextcloud for that. reminders are set on each phone.")
+            Hint(tr("both phones show the same cats and who fed them. kittylauncher keeps a file in your nextcloud for that. reminders are set on each phone."))
             if (st.waiting) {
-                Hint("log in and allow access in the browser, then come back here.")
-                OutlineButton("cancel", Palette.dim) { share.cancelLogin() }
+                Hint(tr("log in and allow access in the browser, then come back here."))
+                OutlineButton(tr("cancel"), Palette.dim) { share.cancelLogin() }
             } else {
                 Input(server, "cloud.example.com", KeyboardType.Uri) { server = it }
-                OutlineButton("connect to nextcloud") {
+                OutlineButton(tr("connect to nextcloud")) {
                     share.login(server) { url -> runCatching { startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
-                        .onFailure { Toast.makeText(this, "no browser found", Toast.LENGTH_LONG).show() } }
+                        .onFailure { Toast.makeText(this, tr("no browser found"), Toast.LENGTH_LONG).show() } }
                 }
             }
         } else {
-            Hint("connected as ${a.name}, file: ${CatShare.FILE}")
+            Hint(tr("connected as {}, file: {}", a.name, CatShare.FILE))
             var who by remember { mutableStateOf("") }
-            Hint("the other person needs an account on the same nextcloud. share here first, then connect the other phone.")
-            Input(who, "username", KeyboardType.Text) { who = it }
+            Hint(tr("the other person needs an account on the same nextcloud. share here first, then connect the other phone."))
+            Input(who, tr("username"), KeyboardType.Text) { who = it }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (who.isNotBlank()) OutlineButton("share with ${who.trim()}") { share.shareWith(who.trim()) }
-                OutlineButton("sync now", Palette.lilac) { share.now() }
-                OutlineButton("disconnect", Palette.dim) { share.disconnect() }
+                if (who.isNotBlank()) OutlineButton(tr("share with {}", who.trim())) { share.shareWith(who.trim()) }
+                OutlineButton(tr("sync now"), Palette.lilac) { share.now() }
+                OutlineButton(tr("disconnect"), Palette.dim) { share.disconnect() }
             }
         }
         st.message?.let { Hint(it) }
@@ -204,59 +205,59 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
 
         PixelCat(cat.look, CatLogic.mood(s, cat, now, zone), Modifier.fillMaxWidth().height(150.dp))
         var name by remember { mutableStateOf(cat.name) }
-        Field(name, "name", 22) { v ->
+        Field(name, tr("name"), 22) { v ->
             name = v.take(24)
             if (name.isNotBlank()) edit { it.copy(name = name.trim()) }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineButton("fed") { cats.log(Care.FOOD, listOf(cat.id)) }
-            OutlineButton("medication", Palette.cyan) { cats.log(Care.MEDS, listOf(cat.id)) }
-            OutlineButton("weigh", Palette.lilac) { weighing = true }
-            OutlineButton("was at the vet", Palette.lilac) { cats.log(Care.VET, listOf(cat.id)) }
-            OutlineButton("look", Palette.lilac) { painting = true }
+            OutlineButton(tr("fed")) { cats.log(Care.FOOD, listOf(cat.id)) }
+            OutlineButton(tr("medication"), Palette.cyan) { cats.log(Care.MEDS, listOf(cat.id)) }
+            OutlineButton(tr("weigh"), Palette.lilac) { weighing = true }
+            OutlineButton(tr("was at the vet"), Palette.lilac) { cats.log(Care.VET, listOf(cat.id)) }
+            OutlineButton(tr("look"), Palette.lilac) { painting = true }
         }
 
-        Section("food")
+        Section(tr("food"))
         PlanEditor(cat.food) { p -> edit { it.copy(food = p) } }
-        Section("medication")
+        Section(tr("medication"))
         PlanEditor(cat.meds) { p -> edit { it.copy(meds = p) } }
-        if (cat.meds.mode == Mode.HOURS && s.last(Care.MEDS, cat.id) == null) Hint("counts from the first entry")
+        if (cat.meds.mode == Mode.HOURS && s.last(Care.MEDS, cat.id) == null) Hint(tr("counts from the first entry"))
 
-        Section("vet")
+        Section(tr("vet"))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineButton(cat.vetAt?.let { "visit ${CatLogic.date(it, zone)}" } ?: "add a visit", Palette.lilac) {
+            OutlineButton(cat.vetAt?.let { tr("visit {}", CatLogic.date(it, zone)) } ?: tr("add a visit"), Palette.lilac) {
                 pickDateTime(cat.vetAt ?: (now + 24 * 3_600_000L)) { t -> edit { it.copy(vetAt = t) } }
             }
-            if (cat.vetAt != null) OutlineButton("delete the visit", Palette.dim) { edit { it.copy(vetAt = null) } }
+            if (cat.vetAt != null) OutlineButton(tr("delete the visit"), Palette.dim) { edit { it.copy(vetAt = null) } }
         }
-        Hint("reminds you at 18:00 the day before, if reminders are on.")
+        Hint(tr("reminds you at 18:00 the day before, if reminders are on."))
 
         val weights = s.entries.filter { it.kind == Care.WEIGHT && it.cat == cat.id && it.value != null }.sortedBy { it.at }
         if (weights.isNotEmpty()) {
-            Section("weight")
+            Section(tr("weight"))
             Label(kg(weights.last().value!!) + (weights.getOrNull(weights.size - 2)?.let { " (${"%+.2f".format(java.util.Locale.ENGLISH, weights.last().value!! - it.value!!)})" } ?: ""), 16)
             if (weights.size > 1) WeightCurve(weights)
         }
 
-        Section("history")
+        Section(tr("history"))
         History(s.entries.filter { it.cat == cat.id })
         Spacer(Modifier.height(12.dp))
-        OutlineButton("remove cat", Palette.dim) { removing = true }
+        OutlineButton(tr("remove cat"), Palette.dim) { removing = true }
 
         if (weighing) Ask({ weighing = false }) {
             var text by remember { mutableStateOf("") }
             val value = text.replace(',', '.').toDoubleOrNull()?.takeIf { it > 0 && it < 40 }
-            Label("${cat.name} weighs (kg)")
+            Label(tr("{} weighs (kg)", cat.name))
             Field(text, "4,2", 20, KeyboardType.Decimal) { text = it }
-            OutlineButton("save", if (value != null) Palette.pink else Palette.dim) {
+            OutlineButton(tr("save"), if (value != null) Palette.pink else Palette.dim) {
                 if (value != null) { cats.log(Care.WEIGHT, listOf(cat.id), value); weighing = false }
             }
         }
         if (removing) Ask({ removing = false }) {
-            Label("remove ${cat.name} and all entries?")
+            Label(tr("remove {} and all entries?", cat.name))
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("remove", Palette.hotPink) { open = null; cats.update { it.without(cat.id) } }
-                OutlineButton("cancel", Palette.dim) { removing = false }
+                OutlineButton(tr("remove"), Palette.hotPink) { open = null; cats.update { it.without(cat.id) } }
+                OutlineButton(tr("cancel"), Palette.dim) { removing = false }
             }
         }
     }
@@ -284,7 +285,7 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         var limit by remember { mutableIntStateOf(8) }
         var picked by remember { mutableStateOf<Entry?>(null) }
         val sorted = entries.sortedByDescending { it.at }
-        if (sorted.isEmpty()) Hint("nothing here yet")
+        if (sorted.isEmpty()) Hint(tr("nothing here yet"))
         Column {
             sorted.take(limit).forEach { e ->
                 Row(Modifier.fillMaxWidth().clickable { picked = e }.padding(vertical = 8.dp)) {
@@ -293,19 +294,19 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 }
             }
         }
-        if (sorted.size > limit) OutlineButton("more", Palette.dim) { limit += 30 }
+        if (sorted.size > limit) OutlineButton(tr("more"), Palette.dim) { limit += 30 }
         picked?.let { e ->
             Ask({ picked = null }) {
                 Label("${e.kind.done}, ${CatLogic.date(e.at, zone)}")
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlineButton("change time", Palette.lilac) {
+                    OutlineButton(tr("change time"), Palette.lilac) {
                         picked = null
                         pickDateTime(e.at) { t ->
                             val at = minOf(t, System.currentTimeMillis())
                             cats.update { s -> s.copy(entries = s.entries.map { if (it.id == e.id) it.copy(at = at) else it }) }
                         }
                     }
-                    OutlineButton("delete", Palette.hotPink) { picked = null; cats.remove(listOf(e.id)) }
+                    OutlineButton(tr("delete"), Palette.hotPink) { picked = null; cats.remove(listOf(e.id)) }
                 }
             }
         }
@@ -332,7 +333,7 @@ class CatsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                     plan.times.forEach { t ->
                         OutlineButton("${CatLogic.clock(t)} ×", Palette.lilac) { if (plan.times.size > 1) onChange(plan.copy(times = plan.times - t)) }
                     }
-                    if (plan.times.size < 8) OutlineButton("+ time") { pickTime(12 * 60) { m -> onChange(plan.copy(times = (plan.times + m).distinct().sorted())) } }
+                    if (plan.times.size < 8) OutlineButton(tr("+ time")) { pickTime(12 * 60) { m -> onChange(plan.copy(times = (plan.times + m).distinct().sorted())) } }
                 }
             }
         }

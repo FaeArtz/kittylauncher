@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import android.content.pm.ApplicationInfo
 import kotlinx.coroutines.Dispatchers
@@ -62,7 +63,7 @@ class StoreClient(private val context: Context) {
         fun ok(d: ByteArray) = d.size == p.bytes && StoreCatalog.sha256(d) == p.sha256
         runCatching {
             val data = f.takeIf { it.isFile }?.readBytes()?.takeIf(::ok)
-                ?: fetch(p.path, StoreCatalog.MAX_PREVIEW).also { check(ok(it)) { "checksum does not match" }; f.writeBytes(it) }
+                ?: fetch(p.path, StoreCatalog.MAX_PREVIEW).also { check(ok(it)) { tr("checksum does not match") }; f.writeBytes(it) }
             OwlImages.decode(data)
         }.getOrNull()
     }
@@ -93,12 +94,12 @@ class StoreClient(private val context: Context) {
     private fun fetch(path: String, max: Int): ByteArray {
         testDir?.let { t ->
             val f = File(t, path).canonicalFile
-            check(f.path.startsWith(t.canonicalPath + File.separator)) { "path outside the store" }
-            check(f.length() <= max) { "too big" }
+            check(f.path.startsWith(t.canonicalPath + File.separator)) { tr("path outside the store") }
+            check(f.length() <= max) { tr("too big") }
             return f.readBytes()
         }
         val url = URL(baseUrl + path)
-        check(url.protocol == "https") { "store only over https" }
+        check(url.protocol == "https") { tr("store only over https") }
         val conn = (url.openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 20_000
@@ -106,8 +107,8 @@ class StoreClient(private val context: Context) {
         }
         try {
             val code = conn.responseCode
-            check(code == 200) { if (code == 404) "store not found" else "Store: HTTP $code" }
-            check(conn.contentLengthLong <= max) { "too big" }
+            check(code == 200) { if (code == 404) tr("store not found") else "Store: HTTP $code" }
+            check(conn.contentLengthLong <= max) { tr("too big") }
             conn.inputStream.use { input ->
                 val out = java.io.ByteArrayOutputStream()
                 val buf = ByteArray(16 * 1024)
@@ -115,7 +116,7 @@ class StoreClient(private val context: Context) {
                     val n = input.read(buf)
                     if (n < 0) break
                     out.write(buf, 0, n)
-                    check(out.size() <= max) { "too big" }
+                    check(out.size() <= max) { tr("too big") }
                 }
                 return out.toByteArray()
             }

@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import android.graphics.BitmapShader
 import android.graphics.Matrix
@@ -63,7 +64,7 @@ fun OwlShader(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     val guard = ShaderGuard.of(LocalContext.current)
     val id = remember(code) { StoreCatalog.sha256(code.toByteArray()).take(16) }
     val made = remember(code) {
-        if (guard.bad(id)) Result.failure(Exception("this shader crashed the launcher on this phone, so it stays off"))
+        if (guard.bad(id)) Result.failure(Exception(tr("this shader crashed the launcher on this phone, so it stays off")))
         else runCatching { RuntimeShader("uniform float2 size;\nuniform float time;\n$code") }
     }
     LaunchedEffect(made) { made.exceptionOrNull()?.let { ctx.problem("shader: ${it.message?.lineSequence()?.firstOrNull { l -> l.isNotBlank() }}") } }
@@ -129,7 +130,7 @@ private fun OlderShader(n: OwlNode, ctx: OwlContext, modifier: Modifier, fallbac
     val id = remember(code) { StoreCatalog.sha256(code.toByteArray()).take(16) }
     val full = remember(code) { "uniform float2 size;\nuniform float time;\n$code" }
     val problem = remember(code) {
-        if (guard.bad(id)) "this shader crashed the launcher on this phone, so it stays off"
+        if (guard.bad(id)) tr("this shader crashed the launcher on this phone, so it stays off")
         else runCatching { GlslText.of(full) }.exceptionOrNull()?.message
     }
     LaunchedEffect(problem) { problem?.let { ctx.problem("shader: $it") } }

@@ -35,11 +35,15 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /** Bewegte Hintergründe in den Farben des Themes, gezeichnet von assets/scenes/<id>.agsl. */
-enum class Scene(val id: String, val label: String, val about: String, val fps: Int, val tilts: Boolean) {
+enum class Scene(val id: String, label: String, about: String, val fps: Int, val tilts: Boolean) {
     JELLYFISH("jellyfish", "jellyfish", "glowing pixel jellyfish in dark water", 15, true),
     AURORA("aurora", "northern lights", "slow curtains of light over a black sky", 12, false),
     STARFALL("starfall", "starfall", "a deep black sky, and now and then a shooting star", 15, true),
     FOREST("forest", "night forest", "fir trees, fog, fireflies and the moon", 12, true);
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+    private val aboutEnglish = about
+    val about: String get() = tr(aboutEnglish)
 
     companion object {
         /** So viele Pixel ist eine Szene breit (kürzere Seite). */
@@ -60,7 +64,7 @@ internal fun SceneView(scene: Scene, moving: () -> Boolean, onStill: (Bitmap) ->
     val guard = remember { ShaderGuard.of(context) }
     val made = remember(scene) {
         runCatching {
-            check(!guard.bad("scene:${scene.id}")) { "crashed on this phone before" }
+            check(!guard.bad("scene:${scene.id}")) { tr("crashed on this phone before") }
             fun read(n: String) = context.assets.open("scenes/$n.agsl").bufferedReader().use { it.readText() }
             val code = read("common") + read(scene.id)
             if (Build.VERSION.SDK_INT >= 33) NewPainter(code) else GlPainter(code)
@@ -172,13 +176,13 @@ object OwnMotion {
 
     /** Übernimmt die Datei, wenn sie sich wirklich bewegt (IO). */
     fun take(c: Context, uri: Uri) {
-        val data = c.contentResolver.openInputStream(uri).use { s -> art.faeartz.kittylauncher.owl.readCapped(s ?: error("could not open the file"), MAX + 1) }
-        check(data.size <= MAX) { "bigger than ${MAX shr 20} MB" }
+        val data = c.contentResolver.openInputStream(uri).use { s -> art.faeartz.kittylauncher.owl.readCapped(s ?: error(tr("could not open the file")), MAX + 1) }
+        check(data.size <= MAX) { tr("bigger than {} MB", MAX shr 20) }
         val tmp = File(c.filesDir, "background-anim.tmp")
         try {
             tmp.writeBytes(data)
-            check(load(tmp, IntSize(64, 64)) is AnimatedImageDrawable) { "this file does not move" }
-            check(tmp.renameTo(file(c))) { "could not save it" }
+            check(load(tmp, IntSize(64, 64)) is AnimatedImageDrawable) { tr("this file does not move") }
+            check(tmp.renameTo(file(c))) { tr("could not save it") }
         } finally { tmp.delete() }
         picked++
     }

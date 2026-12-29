@@ -1,7 +1,9 @@
 package art.faeartz.kittylauncher.agent
 
+import art.faeartz.kittylauncher.ui.tr
+
 /** Coding-Agents, die die Leiste ansprechen kann. Laufen im Arch, im Terminal. */
-enum class Agent(val id: String, val label: String, val binary: String, val npmPackage: String, val about: String,
+enum class Agent(val id: String, val label: String, val binary: String, val npmPackage: String, about: String,
     /** false: startet nur leer; die Frage geht dann über die Zwischenablage. */
     val takesPrompt: Boolean = true) {
     Claude("claude", "Claude Code", "claude", "@anthropic-ai/claude-code", "Anthropic, log in with a Claude account or API key"),
@@ -11,6 +13,8 @@ enum class Agent(val id: String, val label: String, val binary: String, val npmP
     Gemini("gemini", "Gemini CLI", "gemini", "@google/gemini-cli", "Google, open source, log in with a Google account or API key"),
     Qwen("qwen", "Qwen Code", "qwen", "@qwen-code/qwen-code", "Alibaba, open source, Qwen account, API key or other providers"),
     Crush("crush", "Crush", "crush", "@charmland/crush", "Charm, many providers and local models. Can't take a first question, you paste it", takesPrompt = false);
+    private val aboutEnglish = about
+    val about: String get() = tr(aboutEnglish)
 
     /** Startbefehl mit erstem Prompt; leerer Prompt = einfach starten. */
     fun command(prompt: String): String {

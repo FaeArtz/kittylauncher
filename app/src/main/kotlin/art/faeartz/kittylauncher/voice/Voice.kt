@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.voice
 
+import art.faeartz.kittylauncher.ui.tr
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.media.AudioFormat
@@ -42,9 +43,9 @@ class Voice(private val app: KittyApp) {
     val phoneAvailable get() = SpeechRecognizer.isRecognitionAvailable(app)
     /** Null = kann losgehen, sonst was fehlt. */
     fun missing(): String? = when {
-        offline && model() == null -> "download a speech model first: settings → microphone"
-        offline && !WhisperLib.loaded -> "offline recognition does not run on this phone"
-        !offline && !phoneAvailable -> "this phone has no speech recognition. settings → microphone has one that works offline"
+        offline && model() == null -> tr("download a speech model first: settings → microphone")
+        offline && !WhisperLib.loaded -> tr("offline recognition does not run on this phone")
+        !offline && !phoneAvailable -> tr("this phone has no speech recognition. settings → microphone has one that works offline")
         else -> null
     }
 
@@ -70,7 +71,7 @@ class Voice(private val app: KittyApp) {
             recognizer?.stopListening()
             // Manche Erkenner melden sich nach dem Stoppen nie wieder
             val id = run.get()
-            main.postDelayed({ if (run.get() == id) finish(id, partial, "speech recognition did not answer") }, 12_000)
+            main.postDelayed({ if (run.get() == id) finish(id, partial, tr("speech recognition did not answer")) }, 12_000)
         }
         state = State.Thinking
     }
@@ -90,7 +91,7 @@ class Voice(private val app: KittyApp) {
         recognizer?.destroy(); recognizer = null
         state = State.Idle; level = 0f; partial = ""
         val t = text?.let(::clean).orEmpty()
-        if (t.isNotEmpty()) onText(t) else error = problem ?: "i did not hear anything"
+        if (t.isNotEmpty()) onText(t) else error = problem ?: tr("i did not hear anything")
     }
 
     // ---- Spracherkennung des Handys ----
@@ -118,16 +119,16 @@ class Voice(private val app: KittyApp) {
             .putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             .putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, app.packageName)
         language()?.let { intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
-        runCatching { r.startListening(intent) }.onFailure { finish(id, null, "speech recognition does not start: ${it.message}") }
+        runCatching { r.startListening(intent) }.onFailure { finish(id, null, tr("speech recognition does not start: {}", it.message)) }
     }
 
     private fun problem(code: Int): String = when (code) {
-        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "i did not hear anything"
-        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> "your phone's recognition needs internet. settings → microphone has one that works offline"
-        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "microphone permission missing"
-        SpeechRecognizer.ERROR_AUDIO -> "the microphone is busy"
-        12, 13 -> "your phone's recognition does not have this language" // ERROR_LANGUAGE_NOT_SUPPORTED / _UNAVAILABLE, ab API 31
-        else -> "speech recognition failed (error $code)"
+        SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> tr("i did not hear anything")
+        SpeechRecognizer.ERROR_NETWORK, SpeechRecognizer.ERROR_NETWORK_TIMEOUT, SpeechRecognizer.ERROR_SERVER -> tr("your phone's recognition needs internet. settings → microphone has one that works offline")
+        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> tr("microphone permission missing")
+        SpeechRecognizer.ERROR_AUDIO -> tr("the microphone is busy")
+        12, 13 -> tr("your phone's recognition does not have this language") // ERROR_LANGUAGE_NOT_SUPPORTED / _UNAVAILABLE, ab API 31
+        else -> tr("speech recognition failed (error {})", code)
     }
 
     // ---- Whisper ----
@@ -165,7 +166,7 @@ class Voice(private val app: KittyApp) {
             val min = AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT)
             AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_FLOAT, maxOf(min, frame.size * 4 * 16))
         }.getOrNull()
-        if (rec?.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); finish(id, null, "the microphone is busy"); return }
+        if (rec?.state != AudioRecord.STATE_INITIALIZED) { rec?.release(); finish(id, null, tr("the microphone is busy")); return }
         var pcm = FloatArray(RATE * 10)
         var n = 0
         val ears = Endpointer()
@@ -186,7 +187,7 @@ class Voice(private val app: KittyApp) {
         if (!ears.spoke) { finish(id, null); return }
         main.post { if (alive()) state = State.Thinking }
         val text = runCatching { transcribe(model, pcm.copyOf(n), lang, alive) }.getOrNull()
-        finish(id, text, "i could not make that out")
+        finish(id, text, tr("i could not make that out"))
     }
 
     private fun transcribe(model: Model, pcm: FloatArray, lang: String, alive: () -> Boolean): String? {

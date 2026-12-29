@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
@@ -55,7 +56,7 @@ enum class LinkGoes {
 fun OwlBrowser(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
     val url = n.str("url").orEmpty()
     if (!ctx.net() || !url.startsWith("https://")) {
-        Text(if (ctx.net()) "" else "permission revoked (network)", modifier, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        Text(if (ctx.net()) "" else tr("permission revoked (network)"), modifier, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         return
     }
     val js = n.bool("js")

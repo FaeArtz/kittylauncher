@@ -34,7 +34,7 @@ val Mono = FontFamily.Monospace
 @Composable
 fun AppIcon(item: LaunchItem, repo: AppRepository, size: Dp = 44.dp) {
     if (!art.faeartz.kittylauncher.apps.Dots.on(item)) { PlainAppIcon(item, repo, size); return }
-    Box(Modifier.semantics { contentDescription = "new notification" }) {
+    Box(Modifier.semantics { contentDescription = tr("new notification") }) {
         PlainAppIcon(item, repo, size)
         // Rand in Hintergrundfarbe, damit er sich von jedem Icon abhebt
         Box(Modifier.align(Alignment.TopEnd).offset(x = size / 14, y = -size / 14).size(size / 3.6f).background(Palette.background, CircleShape).padding(size / 26).background(Palette.pink, CircleShape))

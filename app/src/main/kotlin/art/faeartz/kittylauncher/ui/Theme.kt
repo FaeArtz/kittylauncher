@@ -22,7 +22,7 @@ class Theme(
 
 /** Rezept für das eigene Theme: drei Farbtöne (0–359) und wie kräftig die Farben sind (0–100). */
 data class Recipe(val first: Int, val second: Int, val third: Int, val strength: Int) {
-    fun theme() = Themes.derive(Themes.OWN, "your own", first.toFloat(), second.toFloat(), third.toFloat(), strength / 100f)
+    fun theme() = Themes.derive(Themes.OWN, tr("your own"), first.toFloat(), second.toFloat(), third.toFloat(), strength / 100f)
     override fun toString() = "$first,$second,$third,$strength"
 
     companion object {
@@ -139,7 +139,7 @@ object Themes {
         val h2 = others.firstOrNull { hueDistance(it, h) > 25f } ?: ((h + 45f) % 360f)
         val h3 = others.firstOrNull { hueDistance(it, h) > 25f && hueDistance(it, h2) > 25f } ?: ((h + 320f) % 360f)
         // graue Bilder geben ein graues Theme, alles andere volle Farben
-        return derive(WALLPAPER, "from wallpaper", h, h2, h3, if (s < 0.12f) 0.1f else (0.45f + s).coerceAtMost(1f))
+        return derive(WALLPAPER, tr("from wallpaper"), h, h2, h3, if (s < 0.12f) 0.1f else (0.45f + s).coerceAtMost(1f))
     }
 
     fun hueDistance(a: Float, b: Float): Float = abs(a - b).let { min(it, 360f - it) }

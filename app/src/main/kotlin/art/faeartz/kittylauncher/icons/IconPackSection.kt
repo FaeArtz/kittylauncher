@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.icons
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.*
@@ -39,18 +40,18 @@ fun IconPackSection(app: KittyApp, seen: Int, choice: @Composable (String, Strin
             val apps = app.apps.lastItems.filterIsInstance<LaunchItem.AndroidApp>().map { it.packageName }.distinct()
             for (p in found) {
                 val f = IconPack.open(context, p.id)?.filter
-                about[p.id] = if (f == null) "nothing usable in it" else "knows ${apps.count(f::covers)} of your ${apps.size} apps"
+                about[p.id] = if (f == null) tr("nothing usable in it") else tr("knows {} of your {} apps", apps.count(f::covers), apps.size)
             }
         }
     }
     fun choose(id: String?) { app.prefs.chooseIconPack(id); scope.launch(Dispatchers.IO) { app.apps.refreshIcons() } }
     val now = app.prefs.iconPack
-    choice("none", "the icons your apps come with", now == null) { choose(null) }
+    choice("none", tr("the icons your apps come with"), now == null) { choose(null) }
     packs?.let { list ->
         for (p in list) choice(p.label, about[p.id] ?: "…", now == p.id) { choose(p.id) }
-        if (now != null && list.none { it.id == now }) choice(now, "not installed right now", true) {}
-        if (list.isEmpty()) Text("no icon pack installed yet. packs made for nova, adw or lawnchair work here too.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
-        link("look for icon packs on f-droid") {
+        if (now != null && list.none { it.id == now }) choice(now, tr("not installed right now"), true) {}
+        if (list.isEmpty()) Text(tr("no icon pack installed yet. packs made for nova, adw or lawnchair work here too."), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
+        link(tr("look for icon packs on f-droid")) {
             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://search.f-droid.org/?q=icon+pack"))) }
         }
     }

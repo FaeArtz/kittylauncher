@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import android.graphics.BitmapFactory
 import androidx.compose.ui.graphics.ImageBitmap
@@ -12,12 +13,12 @@ import art.faeartz.kittylauncher.terminal.TileTerminals
 data class NativeWidget(val id: String, val title: String, val category: String, val w: Int, val h: Int, val about: String,
     val commands: List<String> = emptyList(), val actions: List<String> = emptyList()) {
     companion object {
-        val ALL = listOf(
-            NativeWidget(Cats.WIDGET, "cats", "daily", 4, 2, "Pixel cats that show who is hungry: food, litter, medication, weight, vet, with history and reminders",
-                actions = listOf("reminders (off until you switch them on)")),
-            NativeWidget(TileTerminals.WIDGET, "terminal", "linux", 4, 3, "A real terminal on your home screen, a shell or a program like btop. Tap to start it and to type, hold to pick the command",
-                commands = listOf("the shell or command you choose, once you tap the tile")),
-            NativeWidget(Pets.WIDGET, "pet", "games", 4, 2, "A pixel pet that lives on your home screen. Stroke it, feed it, throw a ball. It dances to your music, sleeps at night and never gets sick. Twelve animals, hold the tile to choose"),
+        val ALL get() = listOf(
+            NativeWidget(Cats.WIDGET, "cats", "daily", 4, 2, tr("Pixel cats that show who is hungry: food, litter, medication, weight, vet, with history and reminders"),
+                actions = listOf(tr("reminders (off until you switch them on)"))),
+            NativeWidget(TileTerminals.WIDGET, "terminal", "linux", 4, 3, tr("A real terminal on your home screen, a shell or a program like btop. Tap to start it and to type, hold to pick the command"),
+                commands = listOf(tr("the shell or command you choose, once you tap the tile"))),
+            NativeWidget(Pets.WIDGET, "pet", "games", 4, 2, tr("A pixel pet that lives on your home screen. Stroke it, feed it, throw a ball. It dances to your music, sleeps at night and never gets sick. Twelve animals, hold the tile to choose")),
         )
         fun of(id: String): NativeWidget? = ALL.firstOrNull { it.id == id }
     }
@@ -60,7 +61,7 @@ object Shelf {
         val own = local.filter { it.id !in inStore }.map { e ->
             val n = NativeWidget.of(e.id)
             val (w, h) = if (n != null) n.w to n.h else size(e.source)
-            ShelfItem(e.id, e.title, n?.about ?: about(e.source), w, h, n?.category ?: BUILT_IN[e.id].orEmpty(),
+            ShelfItem(e.id, e.title, n?.about ?: tr(about(e.source)), w, h, n?.category ?: BUILT_IN[e.id].orEmpty(),
                 if (e.bundled) ShelfItem.State.BUILT_IN else if (e.fromStore) ShelfItem.State.INSTALLED else ShelfItem.State.IMPORTED, local = e,
                 needsLinux = e.id in linux || n?.commands?.isNotEmpty() == true)
         }

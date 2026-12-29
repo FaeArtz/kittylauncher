@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -24,7 +25,7 @@ class ActionRunner(private val context: Context) {
         fun s(i: Int) = if (args.isNull(i)) "" else args.opt(i)?.toString() ?: ""
         RightKinds.ofAction(name)?.let { cat ->
             if (!host.allowed(cat)) {
-                return main { Toast.makeText(context, "$name(): permission revoked (${RightKinds.label(cat)})", Toast.LENGTH_SHORT).show() }
+                return main { Toast.makeText(context, tr("{}(): permission revoked ({})", name, RightKinds.label(cat)), Toast.LENGTH_SHORT).show() }
             }
         }
         return when (name) {
@@ -42,7 +43,7 @@ class ActionRunner(private val context: Context) {
             }
             "copy" -> main {
                 val cm = context.getSystemService(ClipboardManager::class.java)
-                cm.setPrimaryClip(ClipData.newPlainText("widget", s(0)))
+                cm.setPrimaryClip(ClipData.newPlainText(tr("widget"), s(0)))
             }
             "notify" -> main { Toast.makeText(context, listOf(s(0), s(1)).filter { it.isNotEmpty() }.joinToString(": "), Toast.LENGTH_SHORT).show() }
             "haptic" -> main {
@@ -55,7 +56,7 @@ class ActionRunner(private val context: Context) {
             }
             "web" -> main { host.steerWeb(s(0)) }
             else -> main {
-                if (warned.add(name)) Toast.makeText(context, "kittylauncher can't do $name() yet", Toast.LENGTH_SHORT).show()
+                if (warned.add(name)) Toast.makeText(context, tr("kittylauncher can't do {}() yet", name), Toast.LENGTH_SHORT).show()
             }
         }
     }

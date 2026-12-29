@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.linux
 
+import art.faeartz.kittylauncher.ui.tr
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -46,7 +47,7 @@ object Gpu {
             open(name).use { i -> tmp.outputStream().use { i.copyTo(it) } }
             tmp.setReadable(true, false)
             tmp.setExecutable(true, false)
-            check(tmp.renameTo(File(dir, name))) { "cannot write $name" }
+            check(tmp.renameTo(File(dir, name))) { tr("cannot write {}", name) }
         }
         File(dir, "icd.json").writeText(manifest())
         mark.writeText(version)
@@ -64,7 +65,7 @@ object Gpu {
         val p = proot.process("exec $DIR/$CHECK $DIR/$DRIVER").start()
         val out = StringBuilder()
         val reader = kotlin.concurrent.thread(isDaemon = true) { runCatching { out.append(p.inputStream.bufferedReader().readText()) } }
-        if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return Check(false, "the driver does not answer") }
+        if (!p.waitFor(20, TimeUnit.SECONDS)) { p.destroyForcibly(); return Check(false, tr("the driver does not answer")) }
         reader.join(1000)
         val last = out.trim().lines().lastOrNull().orEmpty()
         Check(p.exitValue() == 0 && last.isNotEmpty(), last.ifEmpty { "exit ${p.exitValue()}" })

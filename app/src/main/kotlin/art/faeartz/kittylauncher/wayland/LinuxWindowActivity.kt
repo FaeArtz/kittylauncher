@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.wayland
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.ActivityManager
 import android.os.Bundle
 import android.view.Gravity
@@ -56,7 +57,7 @@ class LinuxWindowActivity : art.faeartz.kittylauncher.keys.KittyActivity(), Surf
             layoutParams = LinearLayout.LayoutParams(WRAP_CONTENT, WRAP_CONTENT).apply { setMargins(4, 0, 4, 0) }
         })
         key("⌨") { input.toggleKeyboard() }
-        key("touch", "touch") { input.directTouch = !input.directTouch; paintMods(); app.prefs.setDirectTouch(appId, input.directTouch) }
+        key(tr("touch"), "touch") { input.directTouch = !input.directTouch; paintMods(); app.prefs.setDirectTouch(appId, input.directTouch) }
         key("esc") { input.tap(Evdev.KEY_ESC) }
         key("tab") { input.tap(Evdev.KEY_TAB) }
         key("ctrl", "ctrl") { input.stickyCtrl = !input.stickyCtrl; paintMods() }

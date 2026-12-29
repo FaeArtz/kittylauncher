@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import org.json.JSONObject
 import java.security.MessageDigest
 
@@ -41,7 +42,7 @@ object StoreCatalog {
      */
     fun parse(text: String): List<StoreEntry> {
         val root = JSONObject(text)
-        require(root.optInt("format") == 1) { "unknown catalog format ${root.opt("format")}" }
+        require(root.optInt("format") == 1) { tr("unknown catalog format {}", root.opt("format")) }
         val list = root.optJSONArray("widgets") ?: return emptyList()
         return (0 until list.length()).mapNotNull { i ->
             val o = list.optJSONObject(i) ?: return@mapNotNull null
@@ -83,8 +84,8 @@ object StoreCatalog {
 
     /** null, wenn die geladene Datei die aus dem Katalog ist; sonst warum nicht. */
     fun verify(e: StoreEntry, data: ByteArray): String? = when {
-        data.size != e.bytes -> "wrong size (${data.size} instead of ${e.bytes} bytes)"
-        sha256(data) != e.sha256 -> "checksum does not match"
+        data.size != e.bytes -> tr("wrong size ({} instead of {} bytes)", data.size, e.bytes)
+        sha256(data) != e.sha256 -> tr("checksum does not match")
         else -> null
     }
 }
@@ -101,10 +102,10 @@ object RightKinds {
     val ALL = listOf(SHELL, NET, FILES, ANDROID)
 
     fun label(cat: String) = when (cat) {
-        SHELL -> "commands in arch"
-        NET -> "network"
-        FILES -> "files in arch"
-        ANDROID -> "phone data"
+        SHELL -> tr("commands in arch")
+        NET -> tr("network")
+        FILES -> tr("files in arch")
+        ANDROID -> tr("phone data")
         else -> cat
     }
 

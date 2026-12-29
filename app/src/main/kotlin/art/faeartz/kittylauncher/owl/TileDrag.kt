@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -229,8 +230,8 @@ fun TileDragLayer(app: KittyApp, drag: TileDrag, pager: PagerState, firstPage: I
                     .border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(start = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("widget removed", color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp)
-                Text("undo", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp,
+                Text(tr("widget removed"), color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp)
+                Text(tr("undo"), color = Palette.pink, fontFamily = Mono, fontSize = 13.sp,
                     modifier = Modifier.clickable { app.widgets.undoRemove(drag.grids[r.page]?.rows ?: (r.row + r.h)) }.padding(horizontal = 14.dp, vertical = 12.dp))
             }
         }

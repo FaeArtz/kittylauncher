@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -86,9 +87,9 @@ fun WidgetPage(app: KittyApp, page: Int, visible: Boolean, drag: TileDrag, onAdd
         } } }
         if (mine.isEmpty()) {
             Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("no widgets here yet", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+                Text(tr("no widgets here yet"), color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
                 Spacer(Modifier.height(12.dp))
-                OutlineButton("+ widget", onClick = onAdd)
+                OutlineButton(tr("+ widget"), onClick = onAdd)
             }
         } else {
             if (mine.none { it.full }) Text("+", color = Palette.dim, fontFamily = Mono, fontSize = 18.sp,
@@ -133,7 +134,7 @@ private fun Missing(p: Placement, onMenu: () -> Unit) {
         Modifier.fillMaxSize().border(1.dp, Palette.selection, RoundedCornerShape(8.dp))
             .pointerInput(p) { detectTapGestures(onLongPress = { onMenu() }) },
         contentAlignment = Alignment.Center,
-    ) { Text("widget missing:\n${p.widget}", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp) }
+    ) { Text(tr("widget missing:\n{}", p.widget), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp) }
 }
 
 @Composable
@@ -223,35 +224,35 @@ private fun TileMenu(app: KittyApp, p: Placement, onDismiss: () -> Unit, onRemov
             Modifier.background(Palette.surface, RoundedCornerShape(8.dp)).border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text(if (p.full) "widget, whole page" else "widget ${p.w}×${p.h}", color = Palette.lilac, fontFamily = Mono, fontSize = 15.sp)
+            Text(if (p.full) tr("widget, whole page") else tr("widget {}×{}", p.w, p.h), color = Palette.lilac, fontFamily = Mono, fontSize = 15.sp)
             if (!p.full) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("wider") { onResize(p.copy(w = p.w + 1)) }
-                OutlineButton("narrower") { onResize(p.copy(w = p.w - 1)) }
+                OutlineButton(tr("wider")) { onResize(p.copy(w = p.w + 1)) }
+                OutlineButton(tr("narrower")) { onResize(p.copy(w = p.w - 1)) }
             }
             if (!p.full) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("taller") { onResize(p.copy(h = p.h + 1)) }
-                OutlineButton("shorter") { onResize(p.copy(h = p.h - 1)) }
+                OutlineButton(tr("taller")) { onResize(p.copy(h = p.h + 1)) }
+                OutlineButton(tr("shorter")) { onResize(p.copy(h = p.h - 1)) }
             }
-            Text(if (p.full) "it fills its page. make it small again to move it." else "to move it, hold it and drag. the screen edge turns the page.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            Text(if (p.full) tr("it fills its page. make it small again to move it.") else tr("to move it, hold it and drag. the screen edge turns the page."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             app.widgets.host(p)?.let { host ->
                 host.switches.forEach { s ->
                     var on by remember(s.name) { mutableStateOf(host.isOn(s)) }
                     Row(Modifier.fillMaxWidth().toggleable(on, role = androidx.compose.ui.semantics.Role.Switch) { on = it; host.set(s, it) }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(s.label, color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.weight(1f))
-                        Text(if (on) "[on]" else "[off]", color = if (on) Palette.hotPink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+                        Text(if (on) tr("[on]") else tr("[off]"), color = if (on) Palette.hotPink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
                     }
                 }
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton(if (p.full) "small again" else "whole page", onClick = onWhole)
-                if (p.widget == TileTerminals.WIDGET) OutlineButton("command") { showCommand = true }
-                if (p.widget == Pets.WIDGET) OutlineButton("pet") { showPet = true }
+                OutlineButton(if (p.full) tr("small again") else tr("whole page"), onClick = onWhole)
+                if (p.widget == TileTerminals.WIDGET) OutlineButton(tr("command")) { showCommand = true }
+                if (p.widget == Pets.WIDGET) OutlineButton(tr("pet")) { showPet = true }
                 if (AndroidWidgets.of(p.widget)) {
                     val activity = androidx.compose.ui.platform.LocalContext.current.activity()
-                    if (activity != null && app.androidWidgets.configurable(p.instance)) OutlineButton("settings") { onDismiss(); app.androidWidgets.configure(activity, p.instance) }
-                } else if (NativeWidget.of(p.widget) == null) OutlineButton("permissions") { showRights = true }
-                OutlineButton("remove", onClick = onRemove)
-                OutlineButton("done", onClick = onDismiss)
+                    if (activity != null && app.androidWidgets.configurable(p.instance)) OutlineButton(tr("settings")) { onDismiss(); app.androidWidgets.configure(activity, p.instance) }
+                } else if (NativeWidget.of(p.widget) == null) OutlineButton(tr("permissions")) { showRights = true }
+                OutlineButton(tr("remove"), onClick = onRemove)
+                OutlineButton(tr("done"), onClick = onDismiss)
             }
         }
     }
@@ -268,14 +269,14 @@ private fun RightsDialog(app: KittyApp, widget: String, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().background(Palette.surface, RoundedCornerShape(8.dp)).border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("permissions", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
+            Text(tr("permissions"), color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
             val r = rights
             val used = r?.let { RightKinds.used(it) }.orEmpty()
             when {
                 r == null -> Text("…", color = Palette.dim, fontFamily = Mono)
-                used.isEmpty() -> Text("this widget needs no permissions.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                used.isEmpty() -> Text(tr("this widget needs no permissions."), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
                 else -> {
-                    Text("revoked means: it gets an error instead of the values, actions are refused.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                    Text(tr("revoked means: it gets an error instead of the values, actions are refused."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                     for (cat in used) {
                         val on = cat !in revoked
                         Row(Modifier.fillMaxWidth().clickable {
@@ -298,12 +299,12 @@ private fun RightsDialog(app: KittyApp, widget: String, onDismiss: () -> Unit) {
                 }.padding(vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (tx) "[x] " else "[ ] ", color = if (tx) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
                     Column {
-                        Text("commands in termux instead of arch", color = if (tx) Palette.foreground else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
-                        Text("e.g. for termux-api like termux-battery-status", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                        Text(tr("commands in termux instead of arch"), color = if (tx) Palette.foreground else Palette.dim, fontFamily = Mono, fontSize = 14.sp)
+                        Text(tr("e.g. for termux-api like termux-battery-status"), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                     }
                 }
             }
-            OutlineButton("done", onClick = onDismiss)
+            OutlineButton(tr("done"), onClick = onDismiss)
         }
     }
 }

@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -114,7 +115,7 @@ class CatReminders(private val context: Context, private val cats: Cats) {
         val open = tasks.filter { it.notifyAt <= now }
         // Ohne Erlaubnis nichts als gemeldet abhaken: sobald sie da ist, kommt es
         if (nm.areNotificationsEnabled()) {
-            nm.createNotificationChannel(NotificationChannel(CHANNEL, "Cats", NotificationManager.IMPORTANCE_DEFAULT))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("Cats"), NotificationManager.IMPORTANCE_DEFAULT))
             val fresh = open.filter { s.notified[it.key] != it.notifyAt }
             val showing = nm.activeNotifications.filter { it.tag == TAG }.map { it.id }
             for (kind in Care.entries) {
@@ -140,19 +141,19 @@ class CatReminders(private val context: Context, private val cats: Cats) {
     private fun build(s: CatsState, kind: Care, tasks: List<Task>, quiet: Boolean): Notification {
         val zone = ZoneId.systemDefault()
         val affected = tasks.mapNotNull { t -> s.cats.firstOrNull { it.id == t.cat } }
-        val names = affected.map { it.name }.let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString() + " and " + it.last() }
+        val names = affected.map { it.name }.let { if (it.size < 2) it.joinToString() else it.dropLast(1).joinToString() + tr(" and ") + it.last() }
         val many = affected.size > 1
         val title = when (kind) {
-            Care.FOOD -> "$names ${if (many) "are" else "is"} hungry"
-            Care.MEDS -> "medication for $names"
-            Care.VET -> "vet tomorrow: $names"
-            Care.LITTER -> "time to clean the litter box"
-            Care.WEIGHT -> "weigh: $names"
+            Care.FOOD -> if (many) tr("{} are hungry", names) else tr("{} is hungry", names)
+            Care.MEDS -> tr("medication for {}", names)
+            Care.VET -> tr("vet tomorrow: {}", names)
+            Care.LITTER -> tr("time to clean the litter box")
+            Care.WEIGHT -> tr("weigh: {}", names)
         }
         val text = when (kind) {
             Care.VET -> affected.mapNotNull { c -> c.vetAt?.let { "${c.name} ${CatLogic.date(it, zone)}" } }.joinToString("\n")
             else -> tasks.joinToString("\n") { t ->
-                val last = s.last(kind, t.cat)?.at?.let { "last ${CatLogic.ago(it, System.currentTimeMillis())}" } ?: "no entry yet"
+                val last = s.last(kind, t.cat)?.at?.let { tr("last {}", CatLogic.ago(it, System.currentTimeMillis())) } ?: tr("no entry yet")
                 listOfNotNull(affected.firstOrNull { it.id == t.cat }?.name, last).joinToString(": ")
             }
         }
@@ -168,8 +169,8 @@ class CatReminders(private val context: Context, private val cats: Cats) {
             .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(quiet).setSilent(quiet)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .apply {
-                if (kind != Care.VET) addAction(0, if (many) "all ${kind.done}" else kind.done, action(CatReceiver.DONE, 200))
-                addAction(0, "in 1 h", action(CatReceiver.LATER, 300))
+                if (kind != Care.VET) addAction(0, if (many) tr("all {}", kind.done) else kind.done, action(CatReceiver.DONE, 200))
+                addAction(0, tr("in 1 h"), action(CatReceiver.LATER, 300))
             }
             .build()
     }

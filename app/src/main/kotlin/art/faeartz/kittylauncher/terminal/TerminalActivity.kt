@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.terminal
 
+import art.faeartz.kittylauncher.ui.tr
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -125,7 +126,7 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         Column(Modifier.fillMaxSize().padding(20.dp)) {
             Text("arch linux", color = Palette.lilac, fontFamily = mono, fontSize = 28.sp)
             Spacer(Modifier.height(6.dp))
-            Text("Arch Linux ARM in proot, no root needed. About 830 MB to download, 3 GB of free space.",
+            Text(tr("Arch Linux ARM in proot, no root needed. About 830 MB to download, 3 GB of free space."),
                 color = Palette.dim, fontFamily = mono, fontSize = 13.sp)
             Spacer(Modifier.height(20.dp))
             val log = when (state) {
@@ -136,7 +137,7 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             when (state) {
                 Bootstrap.State.Idle -> {
                     var choosing by remember { mutableStateOf(false) }
-                    if (!choosing) Button("set up") { choosing = true }
+                    if (!choosing) Button(tr("set up")) { choosing = true }
                     else SetupChooser(app.packageGroups, app.bootstrap.choice ?: art.faeartz.kittylauncher.linux.SetupChoice(),
                         taken = remember { art.faeartz.kittylauncher.linux.SetupChoice.takenNames(app.proot.rootfs) }, onBack = { choosing = false }) { c ->
                         app.bootstrap.choice = c
@@ -151,14 +152,14 @@ class TerminalActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                     if (p != null) LinearProgressIndicator(progress = { p }, color = Palette.pink, trackColor = Palette.surfaceHigh, modifier = Modifier.fillMaxWidth())
                     else LinearProgressIndicator(color = Palette.pink, trackColor = Palette.surfaceHigh, modifier = Modifier.fillMaxWidth())
                     Spacer(Modifier.height(12.dp))
-                    Button("cancel", onCancel)
+                    Button(tr("cancel"), onCancel)
                 }
                 is Bootstrap.State.Failed -> {
                     Text(state.message, color = Palette.hotPink, fontFamily = mono, fontSize = 14.sp)
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button("try again", onStart)
-                        Button("change selection") { app.bootstrap.changeChoice() }
+                        Button(tr("try again"), onStart)
+                        Button(tr("change selection")) { app.bootstrap.changeChoice() }
                     }
                 }
                 Bootstrap.State.Done -> {}

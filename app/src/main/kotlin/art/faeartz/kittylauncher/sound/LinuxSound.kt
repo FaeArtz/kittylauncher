@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.sound
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent

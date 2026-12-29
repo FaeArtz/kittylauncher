@@ -1,5 +1,7 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
+import art.faeartz.kittylauncher.ui.UI_LOCALE
 import java.time.Instant
 import java.time.ZoneId
 
@@ -93,22 +95,22 @@ object CatLogic {
     fun span(ms: Long): String {
         val min = ms / 60_000
         return when {
-            min < 1 -> "just now"
-            min < 60 -> "$min min"
-            min < 48 * 60 -> "${min / 60} h"
-            else -> "${min / (24 * 60)} days"
+            min < 1 -> tr("just now")
+            min < 60 -> tr("{} min", min)
+            min < 48 * 60 -> tr("{} h", min / 60)
+            else -> tr("{} days", min / (24 * 60))
         }
     }
 
-    fun ago(at: Long, now: Long): String = span(now - at).let { if (it == "just now") it else "$it ago" }
+    fun ago(at: Long, now: Long): String = if (now - at < 60_000) span(now - at) else if (now - at >= 48 * 60 * 60_000L) tr("{} days ago", (now - at) / (24 * 60 * 60_000L)) else tr("{} ago", span(now - at))
 
     /** Zweite Zeile unter der Katze. */
     fun foodLine(s: CatsState, cat: Cat, now: Long, zone: ZoneId): String {
         val last = s.last(Care.FOOD, cat.id)?.at
         val due = foodDue(s, cat, now, zone)
         return when {
-            cat.food.mode == Mode.TIMES && due != null -> if (now >= due) "since ${clock(due, zone)}" else "ok until ${clock(due, zone)}".takeIf { last != null } ?: "at ${clock(due, zone)}"
-            last == null -> "never yet"
+            cat.food.mode == Mode.TIMES && due != null -> if (now >= due) tr("since {}", clock(due, zone)) else tr("ok until {}", clock(due, zone)).takeIf { last != null } ?: tr("at {}", clock(due, zone))
+            last == null -> tr("never yet")
             else -> ago(last, now)
         }
     }
@@ -116,6 +118,6 @@ object CatLogic {
     fun clock(t: Long, zone: ZoneId): String = Instant.ofEpochMilli(t).atZone(zone).let { "%02d:%02d".format(it.hour, it.minute) }
     /** "28 Dec 10:30". */
     fun date(t: Long, zone: ZoneId): String = Instant.ofEpochMilli(t).atZone(zone).format(DATE)
-    private val DATE = java.time.format.DateTimeFormatter.ofPattern("d MMM HH:mm", java.util.Locale.ENGLISH)
+    private val DATE get() = java.time.format.DateTimeFormatter.ofPattern(art.faeartz.kittylauncher.ui.datePattern("d MMM HH:mm"), UI_LOCALE)
     fun clock(minutes: Int): String = "%02d:%02d".format(minutes / 60, minutes % 60)
 }

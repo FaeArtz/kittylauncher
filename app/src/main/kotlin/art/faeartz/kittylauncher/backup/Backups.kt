@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.backup
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -41,21 +42,21 @@ class Backups(private val app: KittyApp) {
     suspend fun save(to: Uri) = withContext(Dispatchers.IO) {
         val b = collect(own = false)
         // "wt": eine längere alte Datei an derselben Stelle wird sonst nur vorn überschrieben
-        (app.contentResolver.openOutputStream(to, "wt") ?: error("could not write there")).use { b.write(it) }
+        (app.contentResolver.openOutputStream(to, "wt") ?: error(tr("could not write there"))).use { b.write(it) }
         // Zurücklesen: eine kaputte Sicherung fiele sonst erst auf, wenn man sie braucht
         val back = open(to)
-        check(back.placements.size == b.placements.size && back.files.keys == b.files.keys) { "the saved file is not complete" }
+        check(back.placements.size == b.placements.size && back.files.keys == b.files.keys) { tr("the saved file is not complete") }
     }
 
     suspend fun open(from: Uri): Backup = withContext(Dispatchers.IO) {
-        (app.contentResolver.openInputStream(from) ?: error("could not open the file")).use { Backup.read(it) }
+        (app.contentResolver.openInputStream(from) ?: error(tr("could not open the file"))).use { Backup.read(it) }
     }
 
     /** Widgets, die auf diesem Handy neu sind und etwas dürfen wollen. */
     suspend fun wishes(b: Backup): List<Wish> = b.widgets.mapNotNull { (id, src) ->
         if (app.widgets.catalog.source(id) == src) return@mapNotNull null
         val name = id.substringAfter(':').removeSuffix(".owl")
-        val r = runCatching { app.widgets.rights(src) }.getOrNull() ?: return@mapNotNull Wish(name, "could not be read")
+        val r = runCatching { app.widgets.rights(src) }.getOrNull() ?: return@mapNotNull Wish(name, tr("could not be read"))
         fun list(k: String) = r.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } }.orEmpty()
         val used = RightKinds.used(r)
         if (used.isEmpty()) null
@@ -72,14 +73,14 @@ class Backups(private val app: KittyApp) {
 
     /** Zurück zum Stand vor der letzten Wiederherstellung, samt Geheimnissen. */
     suspend fun undo() = withContext(Dispatchers.IO) {
-        check(before.renameTo(File(app.filesDir, STAGED_OWN))) { "could not go back" }
+        check(before.renameTo(File(app.filesDir, STAGED_OWN))) { tr("could not go back") }
         restart()
     }
 
     private fun put(name: String, b: Backup) {
         val tmp = File(app.filesDir, "$name.tmp")
         tmp.outputStream().use { b.write(it) }
-        check(tmp.renameTo(File(app.filesDir, name))) { "could not save it" }
+        check(tmp.renameTo(File(app.filesDir, name))) { tr("could not save it") }
     }
 
     private fun restart() {
@@ -123,7 +124,7 @@ class Backups(private val app: KittyApp) {
                 }
                 // Aus der Begrüßung heraus: weiter mit dem nächsten Schritt statt noch einmal "hello"
                 if (file == "kitty" && !own && !sp.getBoolean("welcomed", false)) e.putString("welcomeStep", WelcomeStep.entries[1].name).putBoolean("welcomeRestored", true)
-                check(e.commit()) { "could not save $file" }
+                check(e.commit()) { tr("could not save {}", file) }
             }
         }
     }

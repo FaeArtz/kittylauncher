@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.screen
 
+import art.faeartz.kittylauncher.ui.tr
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
 import android.app.KeyguardManager
@@ -87,7 +88,7 @@ class ScreenService : AccessibilityService() {
 
     /** Bildschirmfoto, in dem alles schwarz ist, was nicht freigegeben ist. Fehlercode als Text, wenn es nicht geht. */
     suspend fun shot(rules: ScreenRules): Result<Bitmap> {
-        if (Build.VERSION.SDK_INT < 30) return Result.failure(Exception("screenshots need android 11"))
+        if (Build.VERSION.SDK_INT < 30) return Result.failure(Exception(tr("screenshots need android 11")))
         return withoutBar { photo(rules) }
     }
 
@@ -99,14 +100,14 @@ class ScreenService : AccessibilityService() {
                 override fun onSuccess(s: ScreenshotResult) {
                     val b = Bitmap.wrapHardwareBuffer(s.hardwareBuffer, s.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
                     s.hardwareBuffer.close()
-                    if (c.isActive) c.resume(if (b != null) Result.success(b) else Result.failure(Exception("screenshot is empty")))
+                    if (c.isActive) c.resume(if (b != null) Result.success(b) else Result.failure(Exception(tr("screenshot is empty"))))
                 }
-                override fun onFailure(code: Int) { if (c.isActive) c.resume(Result.failure(Exception(if (code == 3) "too fast, wait a second" else "android refused (code $code)"))) }
+                override fun onFailure(code: Int) { if (c.isActive) c.resume(Result.failure(Exception(if (code == 3) tr("too fast, wait a second") else tr("android refused (code {})", code)))) }
             })
         }.getOrElse { return Result.failure(it) }
         // Hat sich beim Fotografieren ein Fenster davorgeschoben, passt die Maske nicht mehr zum Bild
         val after = windowList()
-        if (before != after) return Result.failure(Exception("the screen changed, try again"))
+        if (before != after) return Result.failure(Exception(tr("the screen changed, try again")))
         val out = Bitmap.createBitmap(full.width, full.height, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         canvas.drawColor(android.graphics.Color.BLACK)
@@ -131,7 +132,7 @@ class ScreenService : AccessibilityService() {
         if (bar != null) return@post
         val d = resources.displayMetrics.density
         val v = TextView(this).apply {
-            text = "● linux is using your screen   ✕ stop"
+            text = tr("● linux is using your screen   ✕ stop")
             setTextColor(Palette.theme.background or Palette.OPAQUE)
             typeface = android.graphics.Typeface.MONOSPACE
             textSize = 13f
@@ -139,7 +140,7 @@ class ScreenService : AccessibilityService() {
             background = android.graphics.drawable.GradientDrawable().apply { setColor(Palette.theme.second or Palette.OPAQUE); cornerRadius = 22 * d }
             setOnClickListener {
                 turnOff(app)
-                android.widget.Toast.makeText(app, "stopped. screen control is off until you switch it on again", android.widget.Toast.LENGTH_LONG).show()
+                android.widget.Toast.makeText(app, tr("stopped. screen control is off until you switch it on again"), android.widget.Toast.LENGTH_LONG).show()
             }
         }
         val p = WindowManager.LayoutParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT,

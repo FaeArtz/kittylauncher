@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.files
 
+import art.faeartz.kittylauncher.ui.tr
 import java.io.File
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
@@ -33,7 +34,7 @@ object FileNames {
     fun androidProblem(name: String, siblings: Collection<String>): String? {
         if (name.any { it in "\"*:<>?\\|" || it < ' ' || it == '\u007f' }) return "android does not allow this character in names (\" * : < > ? \\ |)"
         val twin = siblings.firstOrNull { it != name && it.equals(name, ignoreCase = true) } ?: return null
-        return "differs from $twin only in upper/lower case, the phone can't store that"
+        return tr("differs from {} only in upper/lower case, the phone can't store that", twin)
     }
 
     /** Geteilter Text oder Link wird zu shared-20261226-0412.txt. */

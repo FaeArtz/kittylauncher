@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.apps
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -100,7 +101,7 @@ class AppRepository(private val context: Context) {
     private fun profileApps(): List<LaunchItem.AndroidApp> = runCatching {
         launcher.profiles.filter { it != Process.myUserHandle() }.flatMap { u ->
             val type = if (Build.VERSION.SDK_INT >= 35) runCatching { launcher.getLauncherUserInfo(u)?.userType }.getOrNull() else UserManager.USER_TYPE_PROFILE_MANAGED
-            val name = if (type == UserManager.USER_TYPE_PROFILE_MANAGED) "work" else "second"
+            val name = if (type == UserManager.USER_TYPE_PROFILE_MANAGED) tr("work") else tr("second")
             launcher.getActivityList(null, u).map {
                 val pkg = it.componentName.packageName
                 LaunchItem.AndroidApp(it.label.toString(), pkg, it.componentName.className, AndroidGroups.of(pkg, it.applicationInfo.category, null), userId(u), name)
@@ -301,7 +302,7 @@ class AppRepository(private val context: Context) {
             is LaunchItem.AndroidApp -> if (item.user != 0L) {
                 // Ist das Arbeitsprofil pausiert, fragt Android selbst, ob es wieder angehen soll
                 runCatching { launcher.startMainActivity(ComponentName(item.packageName, item.activity), handle(item), null, direct(from)) }
-                    .onFailure { toast("${item.label} does not start: ${it.message}") }
+                    .onFailure { toast(tr("{} does not start: {}", item.label, it.message)) }
             } else runCatching {
                 from.startActivity(
                     Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -348,10 +349,10 @@ class AppRepository(private val context: Context) {
                 val code = p.waitFor()
                 Log.i("kitty-app", "${entry.id} exited: $code")
                 // Sonst sieht man nur: nichts passiert
-                if (code != 0) toast("${entry.name} quit (exit $code)" + (tail.lastOrNull()?.let { ":\n${it.take(200)}" } ?: ""))
+                if (code != 0) toast(tr("{} quit (exit {})", entry.name, code) + (tail.lastOrNull()?.let { ":\n${it.take(200)}" } ?: ""))
             }.onFailure {
                 Log.w("kitty-app", "${entry.id} does not start", it)
-                toast("${entry.name} does not start: ${it.message}")
+                toast(tr("{} does not start: {}", entry.name, it.message))
             }
         }
     }
@@ -371,8 +372,8 @@ class AppRepository(private val context: Context) {
 
     fun ask(from: Context, agent: Agent, prompt: String) {
         if (!agent.takesPrompt && prompt.isNotBlank()) {
-            app.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("question", prompt.trim()))
-            toast("${agent.label} can't take a question at the start. it's copied, paste it there")
+            app.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText(tr("question"), prompt.trim()))
+            toast(tr("{} can't take a question at the start. it's copied, paste it there", agent.label))
         }
         if (app.prefs.agentBackend == "termux") {
             val run = agent.command(prompt)

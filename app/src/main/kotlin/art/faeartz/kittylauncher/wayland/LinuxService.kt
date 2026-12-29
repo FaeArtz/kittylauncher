@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.wayland
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -72,14 +73,14 @@ class LinuxService : Service() {
             withTimeoutOrNull(5000) { app.bootstrap.state.first { it is Bootstrap.State.Working || it is Bootstrap.State.Done } }
             app.bootstrap.state.takeWhile { it is Bootstrap.State.Working }.collect { update(); delay(700) }
             val end = app.bootstrap.state.value
-            val text = if (end is Bootstrap.State.Failed) "Setup stopped: ${end.message}" else if (end is Bootstrap.State.Done) "Linux is ready" else null
+            val text = if (end is Bootstrap.State.Failed) tr("Setup stopped: {}", end.message) else if (end is Bootstrap.State.Done) tr("Linux is ready") else null
             // Wer noch zusieht, braucht keine Nachricht
             if (!linux && text != null && app.wayland.foreground?.get() !is TerminalActivity) getSystemService(NotificationManager::class.java)
                 .notify(NOTIFY_SETUP, NotificationCompat.Builder(this@LinuxService, CHANNEL_SERVICE).setSmallIcon(R.drawable.ic_kitty)
                     .setContentTitle(text).setContentIntent(open(this@LinuxService)).setAutoCancel(true).build())
             setup = null
             keepAwake()
-            // Die letzte Nummer: auch "Cancel" kommt als eigener Start an
+            // Die letzte Nummer: auch tr("Cancel") kommt als eigener Start an
             if (!linux) stopSelf(lastStart)
         }
         keepAwake()
@@ -185,19 +186,19 @@ class LinuxService : Service() {
             if (!app.proot.installed) {
                 val s = app.bootstrap.state.value as? Bootstrap.State.Working
                 return NotificationCompat.Builder(context, CHANNEL_SERVICE)
-                    .setSmallIcon(R.drawable.ic_kitty).setContentTitle("Setting up Linux").setContentText(s?.step)
+                    .setSmallIcon(R.drawable.ic_kitty).setContentTitle(tr("Setting up Linux")).setContentText(s?.step)
                     .setProgress(100, ((s?.progress ?: 0f) * 100).toInt(), s?.progress == null)
                     .setContentIntent(open(context)).setOnlyAlertOnce(true).setOngoing(true)
-                    .addAction(0, "Cancel", action(4, ACTION_CANCEL)).build()
+                    .addAction(0, tr("Cancel"), action(4, ACTION_CANCEL)).build()
             }
             return NotificationCompat.Builder(context, CHANNEL_SERVICE)
                 .setSmallIcon(R.drawable.ic_kitty)
-                .setContentTitle("Linux is running")
-                .setContentText(if (muted) "Its sound is off, another app is playing or your headphones are gone" else if (awake) "Your phone stays awake for it, even with the screen off" else "Arch Linux ARM and Wayland are active")
+                .setContentTitle(tr("Linux is running"))
+                .setContentText(if (muted) tr("Its sound is off, another app is playing or your headphones are gone") else if (awake) tr("Your phone stays awake for it, even with the screen off") else tr("Arch Linux ARM and Wayland are active"))
                 .setContentIntent(open(context)).setOnlyAlertOnce(true)
-                .apply { if (muted) addAction(0, "Sound on", action(2, ACTION_SOUND)) }
-                .addAction(0, if (awake) "Let it sleep" else "Stay awake", action(3, ACTION_AWAKE))
-                .addAction(0, "Stop", action(1, ACTION_STOP))
+                .apply { if (muted) addAction(0, tr("Sound on"), action(2, ACTION_SOUND)) }
+                .addAction(0, if (awake) tr("Let it sleep") else tr("Stay awake"), action(3, ACTION_AWAKE))
+                .addAction(0, tr("Stop"), action(1, ACTION_STOP))
                 .setOngoing(true)
                 .build()
         }
@@ -217,8 +218,8 @@ class LinuxService : Service() {
 
         fun channels(context: Context) {
             val nm = context.getSystemService(NotificationManager::class.java)
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, "Linux is running", NotificationManager.IMPORTANCE_LOW))
-            nm.createNotificationChannel(NotificationChannel(CHANNEL_WINDOWS, "New Linux windows", NotificationManager.IMPORTANCE_HIGH))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_SERVICE, tr("Linux is running"), NotificationManager.IMPORTANCE_LOW))
+            nm.createNotificationChannel(NotificationChannel(CHANNEL_WINDOWS, tr("New Linux windows"), NotificationManager.IMPORTANCE_HIGH))
         }
     }
 }

@@ -1,0 +1,1126 @@
+# deutsch, the app says du
+# english<TAB>deutsch, {} stands for a value and keeps its place in the order
+# HomeActivity.kt
+microphone permission missing: app info → permissions	Mikrofon ist nicht erlaubt: App-Info → Berechtigungen
+file too big or not readable	Datei zu groß oder nicht lesbar
+allow the lock gesture in settings → {}	erlaube die Sperr-Geste in Einstellungen → {}
+pick an app for this gesture in settings → {}	wähle eine App für diese Geste in Einstellungen → {}
+⌃ apps	⌃ Apps
+the app did not open that	die App hat das nicht geöffnet
+reading ~/.shortcuts …	lese ~/.shortcuts …
+↻ reload	↻ neu laden
+→ set up	→ einrichten
+scripts from ~/.shortcuts, the ones in tasks/ run in the background. "tx command" in the bar runs a command in termux.	Skripte aus ~/.shortcuts, die in tasks/ laufen im Hintergrund. "tx befehl" in der Leiste startet einen Befehl in Termux.
+clock	Uhr
+week {}	Woche {}
+long press an app to pin it here	halte eine App gedrückt, um sie hier anzuheften
+Linux is not set up yet.	Linux ist noch nicht eingerichtet.
+set up	einrichten
+settings	Einstellungen
+‹ left	‹ links
+right ›	rechts ›
+unpin from favorites	nicht mehr anheften
+pin to favorites	anheften
+move to…  ({})	verschieben nach…  ({})
+show in the app list	in der App-Liste zeigen
+hide from the app list	in der App-Liste verstecken
+app info	App-Info
+home screen	Startseite
+add a widget	Widget hinzufügen
+look and background	Aussehen und Hintergrund
+colors and icons	Farben und Icons
+clock, apps and gestures	Uhr, Apps und Gesten
+all settings	alle Einstellungen
+shortcuts	Tastenkürzel
+super + key anywhere in kittylauncher, or alt + key on this screen.	Super + Taste überall in kittylauncher, oder Alt + Taste auf dieser Seite.
+key	Taste
+pinned app	angeheftete App
+open / back	öffnen / zurück
+or just start typing.	oder tipp einfach los.
+# apps/AppRepository.kt
+{} does not start: {}	{} startet nicht: {}
+{} quit (exit {})	{} wurde beendet (Exit {})
+question	Frage
+{} can't take a question at the start. it's copied, paste it there	{} kann keine Frage zum Start annehmen. Sie ist kopiert, füg sie dort ein
+# apps/LaunchItem.kt
+Terminal	Terminal
+kittylauncher Files	kittylauncher Dateien
+kittylauncher Settings	kittylauncher Einstellungen
+# apps/PermissionSection.kt
+what kittylauncher may do on your phone. it asks when you use something that needs it, never before. tap one to change it in android.	was kittylauncher auf deinem Handy darf. Gefragt wird erst, wenn du etwas benutzt, das es braucht. Tipp eins an, um es in Android zu ändern.
+allowed	erlaubt
+no	nein
+android gives these without asking	das gibt Android ohne Nachfrage
+what single widgets may do: long press the tile → more → permissions	was einzelne Widgets dürfen: Kachel lange drücken → mehr → Rechte
+# apps/SettingsActivity.kt
+asking the graphics chip…	frage den Grafikchip…
+your picture	dein Bild
+plain background	schlichter Hintergrund
+your animation	deine Animation
+no app icons	keine App-Icons
+icon pack	Icon-Pack
+app icons	App-Icons
+ in one color	 in einer Farbe
+12 hour clock	12-Stunden-Uhr
+24 hour clock	24-Stunden-Uhr
+{} columns	{} Spalten
+{} hidden	{} versteckt
+ask every time	jedes Mal fragen
+offline (whisper)	offline (whisper)
+from your phone	von deinem Handy
+german	Deutsch
+english (us)	Englisch (US)
+ · shortcuts on	 · Kürzel an
+ · shortcuts off	 · Kürzel aus
+not set up yet	noch nicht eingerichtet
+packages · sound {}	Pakete · Ton {}
+on	an
+off	aus
+ · graphics chip {}	 · Grafikchip {}
+not installed	nicht installiert
+connected	verbunden
+permission missing	Berechtigung fehlt
+files are missing: delete or bring back?	Dateien fehlen: löschen oder zurückholen?
+single folders	einzelne Ordner
+whole storage	ganzer Speicher
+linux may not use your phone	Linux darf dein Handy nicht benutzen
+linux may use: 	Linux darf benutzen: 
+{} of {} allowed	{} von {} erlaubt
+{} is out	{} ist da
+installed: {}	installiert: {}
+save or restore settings and widgets	Einstellungen und Widgets sichern oder zurückholen
+default launcher, welcome screens, licenses	Standard-Launcher, Begrüßung, Lizenzen
+pixel pet	Pixeltier
+background	Hintergrund
+tiles	Kacheln
+corners	Ecken
+how solid	wie deckend
+from the look	vom Aussehen
+gap	Abstand
+frame	Rahmen
+none	keiner
+frosted glass	Milchglas
+blurs your picture behind the tiles. night sky always does	verwischt dein Bild hinter den Kacheln. Bei "Nachthimmel" ist das immer an
+see-through tiles show more of your background.	durchsichtige Kacheln zeigen mehr von deinem Hintergrund.
+language	Sprache
+show app icons	App-Icons zeigen
+off = plain text list, terminal style	aus = reine Textliste, wie im Terminal
+one color	eine Farbe
+all icons in the colors of your theme	alle Icons in den Farben deines Themes
+3:07 instead of 15:07	3:07 statt 15:07
+seconds	Sekunden
+the clock gets a bit smaller to fit them	die Uhr wird dafür etwas kleiner
+pinned apps	angeheftete Apps
+names	Namen
+under the icons	unter den Icons
+always there while app icons are off	immer da, solange App-Icons aus sind
+long press a pinned app to move it.	halte eine angeheftete App gedrückt, um sie zu verschieben.
+notifications	Benachrichtigungen
+dots	Punkte
+a dot on the icon of apps with new notifications. kittylauncher only looks at which app it is, never at the text	ein Punkt am Icon von Apps mit neuen Benachrichtigungen. kittylauncher schaut nur, welche App es ist, nie auf den Text
+allow notification access, the dots need it	Zugriff auf Benachrichtigungen erlauben, die Punkte brauchen ihn
+app list	App-Liste
+icons per row	Icons pro Reihe
+gestures	Gesten
+hidden apps	versteckte Apps
+no default	kein Standard
+reinstall {} in arch	{} in Arch neu installieren
+power button	Ein/Aus-Taste
+for a real keyboard or a gamepad. super works everywhere in kittylauncher, alt on the home screen	für eine echte Tastatur oder ein Gamepad. Super geht überall in kittylauncher, Alt auf der Startseite
+show all shortcuts	alle Tastenkürzel zeigen
+on-screen keyboard	Bildschirmtastatur
+private in linux	privat in Linux
+asks your keyboard not to learn words from the terminal and linux windows. gboard then also turns off its microphone there	bittet deine Tastatur, keine Wörter aus dem Terminal und Linux-Fenstern zu lernen. Gboard schaltet dort dann auch sein Mikrofon ab
+keyboard layout in linux windows	Tastaturbelegung in Linux-Fenstern
+arch linux runs inside the launcher, without root. the setup asks before it downloads anything.	Arch Linux läuft im Launcher, ohne Root. Die Einrichtung fragt, bevor sie etwas herunterlädt.
+set up linux	Linux einrichten
+sound	Ton
+sound from linux apps	Ton von Linux-Apps
+through your phone's speaker or headphones. linux doesn't get the microphone	über Lautsprecher oder Kopfhörer deines Handys. Linux bekommt das Mikrofon nicht
+in the background	im Hintergrund
+stay awake	wach bleiben
+linux keeps working while the screen is off, for long agent runs or downloads. uses more battery. also a button in the notification	Linux arbeitet weiter, wenn der Bildschirm aus ist, für lange Agent-Läufe oder Downloads. Braucht mehr Akku. Geht auch per Knopf in der Benachrichtigung
+windows	Fenster
+restart open linux apps after changing it. your own gtk.css stays as it is	starte offene Linux-Apps nach dem Ändern neu. Deine eigene gtk.css bleibt, wie sie ist
+graphics	Grafik
+packages	Pakete
+choose default launcher	Standard-Launcher wählen
+show the welcome screens again	Begrüßung noch einmal zeigen
+source code and licenses	Quellcode und Lizenzen
+that picture did not work: {}	mit dem Bild ging es nicht: {}
+this phone has no app to pick pictures	dieses Handy hat keine App zum Auswählen von Bildern
+night sky and pixel bring their own, the others are plain	Nachthimmel und Pixel bringen ihren eigenen mit, die anderen sind schlicht
+plain	einfarbig
+only the color of your theme	nur die Farbe deines Themes
+darkened a little so text stays readable	etwas abgedunkelt, damit Text lesbar bleibt
+choose another picture	anderes Bild wählen
+moving backgrounds	bewegte Hintergründe
+they use more battery than a picture. they slow down after 20 seconds without a touch, stop after a minute, and stand still in power saving mode.	sie brauchen mehr Akku als ein Bild. Nach 20 Sekunden ohne Berührung werden sie langsamer, nach einer Minute halten sie an, und im Energiesparmodus stehen sie still.
+that animation did not work: {}	mit der Animation ging es nicht: {}
+this phone has no app to pick files	dieses Handy hat keine App zum Auswählen von Dateien
+a gif or an animated webp, darkened a little so text stays readable	ein GIF oder animiertes WebP, etwas abgedunkelt, damit Text lesbar bleibt
+choose another animation	andere Animation wählen
+your wallpaper does not tell android its colors, so there is no wallpaper theme.	dein Hintergrundbild verrät Android seine Farben nicht, darum gibt es kein Theme daraus.
+mix your own	selbst mischen
+deep black	tiefschwarz
+a completely black background, whatever the theme	ein ganz schwarzer Hintergrund, egal welches Theme
+swipe down	nach unten wischen
+double tap on a free spot	doppelt auf eine freie Stelle tippen
+allow the lock gesture	Sperr-Geste erlauben
+android only lets an accessibility service lock the screen. pick "kittylauncher lock gesture" there. it can't read anything.	Android lässt nur eine Bedienungshilfe den Bildschirm sperren. Wähle dort "kittylauncher lock gesture". Sie kann nichts lesen.
+no app picked yet	noch keine App gewählt
+ · change	 · ändern
+none. long press an app in the list to hide it.	keine. Halte eine App in der Liste gedrückt, um sie zu verstecken.
+the search still finds them.	die Suche findet sie trotzdem.
+{} (not installed)	{} (nicht installiert)
+[show again]	[wieder zeigen]
+tap the microphone in the bar and talk. it only listens then.	tipp auf das Mikrofon in der Leiste und sprich. Nur dann hört es zu.
+google, samsung or whatever is set up. your voice may go to their servers	Google, Samsung oder was eingerichtet ist. Deine Stimme geht vielleicht an deren Server
+not available on this phone	auf diesem Handy nicht verfügbar
+nothing leaves your phone. needs a download, and a moment to think	nichts verlässt dein Handy. Braucht einen Download und einen Moment zum Nachdenken
+does not run on this phone.	läuft auf diesem Handy nicht.
+ · tap to download	 · tippen zum Herunterladen
+stop	anhalten
+work it out	selbst erkennen
+short sentences can end up in the wrong language	kurze Sätze landen manchmal in der falschen Sprache
+send right away	gleich abschicken
+off = what you said goes into the bar first, so you can check it	aus = was du gesagt hast, steht erst in der Leiste, damit du es prüfen kannst
+installed: {} · your app store brings the updates	installiert: {} · Updates kommen über deinen App-Store
+check for updates	nach Updates suchen
+once a day on github, nothing gets installed until you tap	einmal am Tag auf GitHub, installiert wird erst, wenn du tippst
+check now	jetzt nachsehen
+{} is out ({} mb)	{} ist da ({} MB)
+this restarts the launcher and closes running linux programs.	das startet den Launcher neu und beendet laufende Linux-Programme.
+android permission missing: app info → permissions	Android-Berechtigung fehlt: App-Info → Berechtigungen
+"purr" in linux gives scripts and agents access to your phone (purr help shows everything). every area is off until you switch it on.	"purr" in Linux gibt Skripten und Agents Zugriff auf dein Handy (purr help zeigt alles). Jeder Bereich ist aus, bis du ihn einschaltest.
+ (folders under phone files)	 (Ordner unter Handy-Dateien)
+ · android permission missing: switch off and on again	 · Android-Berechtigung fehlt: aus- und wieder einschalten
+screen	Bildschirm
+every program in your linux can use this, not just agents. it reads, taps and types in the apps below. 	jedes Programm in deinem Linux kann das benutzen, nicht nur Agents. Es liest, tippt und schreibt in den Apps unten. 
+a bar at the top shows when that happens, tap it to stop. passwords, android's settings and permission dialogs are always off limits.	eine Leiste oben zeigt, wenn das passiert, tippen hält es an. Passwörter, Androids Einstellungen und Berechtigungsfragen sind immer tabu.
+on in android	an in Android
+one more step: switch on "kittylauncher screen control" in android's accessibility settings.	noch ein Schritt: schalte "kittylauncher screen control" in Androids Bedienungshilfen ein.
+open accessibility settings	Bedienungshilfen öffnen
+if android calls it a restricted setting: app info → ⋮ → allow restricted settings.	falls Android es eine eingeschränkte Einstellung nennt: App-Info → ⋮ → eingeschränkte Einstellungen zulassen.
+open app info	App-Info öffnen
+only apps i pick	nur Apps, die ich auswähle
+everything else stays invisible, also in screenshots	alles andere bleibt unsichtbar, auch auf Screenshots
+all apps	alle Apps
+also chats, mail and banking. a website or message can try to trick an agent into things you don't want	auch Chats, Mail und Banking. Eine Website oder Nachricht kann versuchen, einen Agent zu etwas zu bringen, das du nicht willst
+close the list	Liste schließen
+pick apps	Apps auswählen
+/sdcard only shows what linux created there itself (download, documents, pictures …)	/sdcard zeigt nur, was Linux dort selbst angelegt hat (Download, Dokumente, Bilder …)
+shared folders are copied to ~/phone/<folder> and synced every minute while linux runs. needs the space twice.	geteilte Ordner werden nach ~/phone/<ordner> kopiert und jede Minute abgeglichen, solange Linux läuft. Braucht den Platz doppelt.
+android's "all files access": ~/phone points straight to /sdcard, no copy. every linux program and agent can then read, change and delete all of it	Androids "Zugriff auf alle Dateien": ~/phone zeigt direkt auf /sdcard, ohne Kopie. Jedes Linux-Programm und jeder Agent kann dann alles lesen, ändern und löschen
+ · permission missing, tap	 · Berechtigung fehlt, tippen
+shared folders	geteilte Ordner
+ (in ~/phone and for purr)	 (in ~/phone und für purr)
+ (for purr)	 (für purr)
+[remove]	[entfernen]
+no folder shared yet	noch kein Ordner geteilt
+share a folder	einen Ordner teilen
+removed folders: the copy in ~/phone stays, but is no longer synced.	entfernte Ordner: die Kopie in ~/phone bleibt, wird aber nicht mehr abgeglichen.
+{}: {}. nothing was deleted.	{}: {}. Es wurde nichts gelöscht.
+that's right, delete on the other side too ({})	stimmt so, auch auf der anderen Seite löschen ({})
+no, bring them back	nein, hol sie zurück
+syncing …	gleiche ab …
+termux can run next to arch: "tx command" in the bar, agents, widget commands and ~/.shortcuts in the drawer.	Termux kann neben Arch laufen: "tx befehl" in der Leiste, Agents, Widget-Befehle und ~/.shortcuts in der App-Liste.
+termux is installed	Termux ist installiert
+termux is missing (best from f-droid or github, the play version is outdated)	Termux fehlt (am besten von F-Droid oder GitHub, die Play-Version ist veraltet)
+may run commands in termux	darf Befehle in Termux ausführen
+grant permission	Berechtigung geben
+run this once in termux so it accepts commands from kittylauncher:	führ das einmal in Termux aus, damit es Befehle von kittylauncher annimmt:
+copied	kopiert
+open termux	Termux öffnen
+test connection	Verbindung testen
+✓ termux answers ({})	✓ Termux antwortet ({})
+agents run in	Agents laufen in
+default, claude code, opencode and codex all work there	Standard, Claude Code, opencode und Codex laufen dort alle
+asks the first time whether to install nodejs + agent. not every agent works in termux	fragt beim ersten Mal, ob Node.js + Agent installiert werden sollen. Nicht jeder Agent läuft in Termux
+checked = installed. uncheck to remove a package.	Haken = installiert. Haken weg, um ein Paket zu entfernen.
+discard	verwerfen
+apply in terminal	im Terminal anwenden
+kittylauncher is your assistant app. hold the power button and the bar opens over whatever you are doing. on some phones you first have to set the button to open the assistant.	kittylauncher ist deine Assistenten-App. Halte die Ein/Aus-Taste gedrückt, und die Leiste öffnet sich über dem, was du gerade tust. Auf manchen Handys musst du die Taste erst auf den Assistenten umstellen.
+choose kittylauncher as assistant app, and holding the power button opens the bar over any app. it does not read your screen.	wähle kittylauncher als Assistenten-App, dann öffnet langes Drücken der Ein/Aus-Taste die Leiste über jeder App. Es liest deinen Bildschirm nicht.
+change the assistant app	Assistenten-App ändern
+choose the assistant app	Assistenten-App wählen
+listen right away	gleich zuhören
+the microphone starts by itself when the bar opens this way. off = keyboard	das Mikrofon startet von selbst, wenn die Leiste so aufgeht. Aus = Tastatur
+use the graphics chip	Grafikchip benutzen
+experimental: 3D, videos and browsers in linux windows run on the phone's GPU. restart open linux apps after changing it	experimentell: 3D, Videos und Browser in Linux-Fenstern laufen auf der GPU des Handys. Starte offene Linux-Apps nach dem Ändern neu
+needs {} in linux, switch it on again when they are installed	braucht {} in Linux, schalte es wieder ein, wenn sie installiert sind
+could not install the driver	der Treiber ließ sich nicht installieren
+on: {}. restart open linux apps	an: {}. Starte offene Linux-Apps neu
+stays off: {}	bleibt aus: {}
+# backup/Backup.kt
+this backup is too big	diese Sicherung ist zu groß
+this backup has too many files	diese Sicherung hat zu viele Dateien
+this file is damaged	diese Datei ist beschädigt
+this is not a kittylauncher backup	das ist keine Sicherung von kittylauncher
+this backup is damaged	diese Sicherung ist beschädigt
+this backup is from a newer kittylauncher, update first	diese Sicherung ist von einem neueren kittylauncher, mach erst ein Update
+the cats in this backup are damaged	die Katzen in dieser Sicherung sind beschädigt
+# backup/BackupSection.kt
+that did not work	das hat nicht geklappt
+saved	gesichert
+saved {} with kittylauncher {}	gesichert {} mit kittylauncher {}
+settings and favorites	Einstellungen und Favoriten
+widget	Widget
+widgets	Widgets
+cat	Katze
+background picture	Hintergrundbild
+terminal tiles run when you tap them: 	Terminal-Kacheln starten beim Antippen: 
+widgets that are new on this phone	Widgets, die auf diesem Handy neu sind
+allow all of this	das alles erlauben
+only for backups you made yourself. off = you allow it later, per widget	nur für Sicherungen, die du selbst gemacht hast. Aus = du erlaubst es später, pro Widget
+restore	zurückholen
+this replaces your settings, favorites and widgets{}. the launcher restarts and closes running linux programs. you can go back afterwards.	das ersetzt deine Einstellungen, Favoriten und Widgets{}. Der Launcher startet neu und beendet laufende Linux-Programme. Du kannst danach zurück.
+, and your cats	, und deine Katzen
+restoring …	hole zurück …
+one file with your settings, favorites, widgets, notes, cats and background picture. it is not encrypted, so keep it somewhere private.	eine Datei mit deinen Einstellungen, Favoriten, Widgets, Notizen, Katzen und Hintergrundbild. Sie ist nicht verschlüsselt, heb sie also privat auf.
+not in it: passwords, what you allowed linux and agents to do, and the files inside linux.	nicht drin: Passwörter, was du Linux und Agents erlaubt hast, und die Dateien in Linux.
+save a backup	Sicherung speichern
+no app for files found	keine App für Dateien gefunden
+restore a backup	Sicherung zurückholen
+last restore	letzte Wiederherstellung
+{}. going back brings everything as it was before, and drops what you changed since. the launcher restarts and closes running linux programs.	{}. Zurückgehen bringt alles, wie es vorher war, und verwirft, was du seitdem geändert hast. Der Launcher startet neu und beendet laufende Linux-Programme.
+go back	zurückgehen
+# backup/Backups.kt
+could not write there	konnte dort nicht schreiben
+the saved file is not complete	die gespeicherte Datei ist nicht vollständig
+could not open the file	konnte die Datei nicht öffnen
+could not be read	nicht lesbar
+could not go back	Zurückgehen hat nicht geklappt
+could not save it	konnte es nicht speichern
+could not save {}	konnte {} nicht speichern
+# bar/BarParts.kt
+app or question…	App oder Frage…
+result	Ergebnis
+copied: {}	kopiert: {}
+one moment…	einen Moment…
+listening, tap when done	höre zu, tipp, wenn du fertig bist
+ask {}	{} fragen
+tap to copy	tippen zum Kopieren
+speak	sprechen
+which agent?	welcher Agent?
+runs in the terminal in Arch. if it's missing, kittylauncher asks before installing it.	läuft im Terminal in Arch. Fehlt er, fragt kittylauncher, bevor es ihn installiert.
+  installed	  installiert
+install {}?	{} installieren?
+{} is not in your Arch yet. This adds nodejs, npm and {} (from npm) 	{} ist noch nicht in deinem Arch. Das fügt nodejs, npm und {} (von npm) hinzu 
+and updates the system (pacman -Syu). It runs in the terminal, so you see every step.	und aktualisiert das System (pacman -Syu). Es läuft im Terminal, du siehst also jeden Schritt.
+# cats/CatLogic.kt
+just now	gerade eben
+{} min	{} Min.
+{} h	{} Std.
+{} days	{} Tage
+{} days ago	vor {} Tagen
+{} ago	vor {}
+since {}	seit {}
+ok until {}	ok bis {}
+at {}	um {}
+never yet	noch nie
+# cats/CatShare.kt
+that is not an https address	das ist keine https-Adresse
+the nextcloud gave an address without https	die Nextcloud hat eine Adresse ohne https genannt
+the login has expired	die Anmeldung ist abgelaufen
+disconnected, the cats stay on this phone	getrennt, die Katzen bleiben auf diesem Handy
+shared with {}. now connect the other phone.	geteilt mit {}. Verbinde jetzt das andere Handy.
+busy right now, trying again soon	gerade beschäftigt, gleich noch ein Versuch
+can't reach the nextcloud, your entries will follow later	Nextcloud nicht erreichbar, deine Einträge kommen später nach
+# cats/Cats.kt
+Cats	Katzen
+ and 	 und 
+{} are hungry	{} haben Hunger
+{} is hungry	{} hat Hunger
+medication for {}	Medizin für {}
+vet tomorrow: {}	morgen Tierarzt: {}
+time to clean the litter box	Zeit, das Katzenklo sauber zu machen
+weigh: {}	wiegen: {}
+last {}	zuletzt {}
+no entry yet	noch kein Eintrag
+all {}	alle: {}
+in 1 h	in 1 Std.
+# cats/CatsActivity.kt
+i can't remind you without the permission	ohne die Berechtigung kann ich dich nicht erinnern
+cats	Katzen
++ cat	+ Katze
+cat {}	Katze {}
+litter box	Katzenklo
+counts from the first entry	zählt ab dem ersten Eintrag
+litter cleaned	Klo sauber gemacht
+reminders	Erinnerungen
+remind me when something is due	erinnere mich, wenn etwas ansteht
+quiet hours: whatever is due at night comes afterwards.	Ruhezeit: was nachts ansteht, kommt danach.
+from {}	von {}
+to {}	bis {}
+share	teilen
+both phones show the same cats and who fed them. kittylauncher keeps a file in your nextcloud for that. reminders are set on each phone.	beide Handys zeigen dieselben Katzen und wer sie gefüttert hat. kittylauncher legt dafür eine Datei in deine Nextcloud. Erinnerungen stellt jedes Handy selbst ein.
+log in and allow access in the browser, then come back here.	melde dich im Browser an und erlaube den Zugriff, dann komm hierher zurück.
+cancel	abbrechen
+connect to nextcloud	mit Nextcloud verbinden
+no browser found	kein Browser gefunden
+connected as {}, file: {}	verbunden als {}, Datei: {}
+the other person needs an account on the same nextcloud. share here first, then connect the other phone.	die andere Person braucht ein Konto auf derselben Nextcloud. Teile erst hier, dann verbinde das andere Handy.
+username	Benutzername
+share with {}	mit {} teilen
+sync now	jetzt abgleichen
+disconnect	trennen
+name	Name
+fed	gefüttert
+medication	Medizin
+weigh	wiegen
+was at the vet	war beim Tierarzt
+look	Aussehen
+food	Futter
+vet	Tierarzt
+visit {}	Termin {}
+add a visit	Termin hinzufügen
+delete the visit	Termin löschen
+reminds you at 18:00 the day before, if reminders are on.	erinnert dich am Tag davor um 18:00, wenn Erinnerungen an sind.
+weight	Gewicht
+history	Verlauf
+remove cat	Katze entfernen
+{} weighs (kg)	{} wiegt (kg)
+save	speichern
+remove {} and all entries?	{} und alle Einträge entfernen?
+remove	entfernen
+nothing here yet	noch nichts hier
+more	mehr
+change time	Zeit ändern
+delete	löschen
++ time	+ Zeit
+# cats/CatsTile.kt
+you just added that	das hast du gerade schon eingetragen
+undo	zurückholen
+litter 	Klo 
+all	alle
+tap to add your cats	tippen, um deine Katzen einzutragen
+{}, {}, {}. Tap: fed	{}, {}, {}. Tippen: gefüttert
+{} +med	{} +Medizin
+# cats/LookEditor.kt
+canvas, {}	Leinwand, {}
+draw	malen
+erase	radieren
+template	Vorlage
+[x] blinks	[x] blinzelt
+[ ] blinks	[ ] blinzelt
+color	Farbe
+color #%06x	Farbe #%06x
+pattern	Muster
+clear drawing ({})	Zeichnung löschen ({})
+hue	Farbton
+saturation	Sättigung
+brightness	Helligkeit
+# cats/Nextcloud.kt
+the file is too big	die Datei ist zu groß
+nextcloud did not send a file version	Nextcloud hat keine Dateiversion geschickt
+the folder for {} does not exist	den Ordner für {} gibt es nicht
+sharing failed (http {})	Teilen fehlgeschlagen (http {})
+there is no nextcloud at that address (http {})	unter dieser Adresse ist keine Nextcloud (http {})
+nextcloud no longer lets me in, please connect again	Nextcloud lässt mich nicht mehr rein, bitte neu verbinden
+no permission for this file	kein Zugriff auf diese Datei
+nextcloud is in maintenance mode	Nextcloud ist im Wartungsmodus
+the nextcloud is full	die Nextcloud ist voll
+nextcloud: http {}	Nextcloud: http {}
+# cats/Shared.kt
+this file does not belong to the cats	diese Datei gehört nicht zu den Katzen
+this file is from a newer version, please update kittylauncher	diese Datei ist von einer neueren Version, bitte aktualisiere kittylauncher
+# files/FileNames.kt
+differs from {} only in upper/lower case, the phone can't store that	unterscheidet sich von {} nur in Groß- und Kleinschreibung, das kann das Handy nicht speichern
+# files/FilesActivity.kt
+phone	Handy
+only what linux created there (more: settings → phone files)	nur, was Linux dort angelegt hat (mehr: Einstellungen → Handy-Dateien)
+shared folder	geteilter Ordner
+files	Dateien
+{} picked: open the target, then paste	{} ausgewählt: öffne das Ziel, dann einfügen
+{} items	{} Einträge
+delete {} for good?	{} endgültig löschen?
+ folders with everything in them.	 Ordner mit allem, was drin ist.
+deleting …	lösche …
+cut	ausschneiden
+rename	umbenennen
+move {} here	{} hierher verschieben
+paste {} here	{} hier einfügen
+new folder	neuer Ordner
+already exists	gibt es schon
+copying …	kopiere …
+copying {}	kopiere {}
+{} link(s) skipped	{} Link(s) übersprungen
+no app for {}	keine App für {}
+# files/FolderSync.kt
+{}: a folder on one side, a file on the other	{}: auf einer Seite ein Ordner, auf der anderen eine Datei
+{}: deleting failed	{}: Löschen fehlgeschlagen
+# files/HandyFiles.kt
+{} files are missing on the phone	{} Dateien fehlen auf dem Handy
+{} files are missing in linux	{} Dateien fehlen in Linux
+phone (copy)	Handy (Kopie)
+{}: not reachable	{}: nicht erreichbar
+ (and {} more)	 (und {} weitere)
+{}: waiting for your answer, nothing deleted	{}: wartet auf deine Antwort, nichts gelöscht
+{}: {} conflict(s), the phone's version is next to it as "(from phone)"	{}: {} Konflikt(e), die Version vom Handy liegt daneben als "(from phone)"
+{}: {} fetched, {} uploaded, {} deleted	{}: {} geholt, {} hochgeladen, {} gelöscht
+, {} errors	, {} Fehler
+, all in sync	, alles abgeglichen
+Phone files: questions	Handy-Dateien: Fragen
+many files are missing: delete or bring back?	viele Dateien fehlen: löschen oder zurückholen?
+# files/Nodes.kt
+folder not readable	Ordner nicht lesbar
+already exists: {}	gibt es schon: {}
+can't create folder: {}	kann den Ordner nicht anlegen: {}
+name is missing	Name fehlt
+can't be used as a name	geht nicht als Name
+name is too long	Name ist zu lang
+a folder can't go into itself	ein Ordner kann nicht in sich selbst
+{}: {} link(s) can't be moved, the original stays	{}: {} Link(s) lassen sich nicht verschieben, das Original bleibt
+# files/SafRemote.kt
+folder missing: {}	Ordner fehlt: {}
+no longer exists	gibt es nicht mehr
+reading failed	Lesen fehlgeschlagen
+writing failed	Schreiben fehlgeschlagen
+creating failed	Anlegen fehlgeschlagen
+android would call it "{}", it stays in linux only	Android würde es "{}" nennen, es bleibt nur in Linux
+deleting failed	Löschen fehlgeschlagen
+# files/ShareToLinuxActivity.kt
+linux is not set up yet	Linux ist noch nicht eingerichtet
+nothing to save	nichts zum Speichern
+in linux: {}/{}	in Linux: {}/{}
+{} files in linux: {}	{} Dateien in Linux: {}
+# icons/IconPackSection.kt
+nothing usable in it	nichts Brauchbares darin
+knows {} of your {} apps	kennt {} von deinen {} Apps
+the icons your apps come with	die Icons, die deine Apps mitbringen
+not installed right now	gerade nicht installiert
+no icon pack installed yet. packs made for nova, adw or lawnchair work here too.	noch kein Icon-Pack installiert. Packs für Nova, ADW oder Lawnchair gehen hier auch.
+look for icon packs on f-droid	Icon-Packs auf F-Droid suchen
+# linux/Bootstrap.kt
+Fork test	Fork-Test
+Setting up keys	Schlüssel einrichten
+Measuring mirrors	Server vergleichen
+Removing kernel and firmware	Kernel und Firmware entfernen
+Updating the system	System aktualisieren
+Installing packages	Pakete installieren
+Creating user {}	Benutzer {} anlegen
+Not enough storage: {} GB needed, {} GB free	Zu wenig Speicher: {} GB nötig, {} GB frei
+Download interrupted, please try again	Download abgebrochen, bitte noch einmal versuchen
+Could not store the download	Konnte den Download nicht speichern
+Checking signature	Signatur prüfen
+Checking signature: {} / {} MB	Signatur prüfen: {} / {} MB
+Image rejected: {}	Image abgelehnt: {}
+Unpacking: {}	Entpacken: {}
+Setting up	Einrichten
+{} is stuck (more than {} min)	{} hängt (mehr als {} Min.)
+{} failed (exit {})	{} fehlgeschlagen (Exit {})
+# linux/Gpu.kt
+cannot write {}	kann {} nicht schreiben
+the driver does not answer	der Treiber antwortet nicht
+# linux/SetupChoice.kt
+name: lowercase letters, digits, _ and -, starting with a letter or _, 32 at most	Name: Kleinbuchstaben, Ziffern, _ und -, am Anfang ein Buchstabe oder _, höchstens 32 Zeichen
+the system already uses that name (as an account or group)	den Namen benutzt das System schon (als Konto oder Gruppe)
+password: at least 4 characters	Passwort: mindestens 4 Zeichen
+the passwords don't match	die Passwörter sind nicht gleich
+enter a name	gib einen Namen ein
+# owl/ActionRunner.kt
+{}(): permission revoked ({})	{}(): Recht entzogen ({})
+kittylauncher can't do {}() yet	kittylauncher kann {}() noch nicht
+# owl/AndroidWidgetTile.kt
+tap to set this widget up again	tippen, um dieses Widget neu einzurichten
+its app is gone or changed\ntap to try again	seine App ist weg oder hat sich geändert\ntippen für einen neuen Versuch
+they belong to their apps, so they look and act the way the app wants.	sie gehören zu ihren Apps und sehen so aus, wie die App es will.
+nothing found	nichts gefunden
+# owl/AndroidWidgets.kt
+the app of this widget is not installed	die App dieses Widgets ist nicht installiert
+android gives no widget: {}	Android gibt kein Widget her: {}
+your phone doesn't let other launchers add widgets	dein Handy lässt andere Launcher keine Widgets hinzufügen
+the app did not open its settings	die App hat ihre Einstellungen nicht geöffnet
+# owl/DraftReview.kt
+your agent built this widget. it only runs once you add it.	dein Agent hat dieses Widget gebaut. Es läuft erst, wenn du es hinzufügst.
+your agent changed this widget. your tile keeps the old one until you say yes.	dein Agent hat dieses Widget geändert. Deine Kachel behält die alte Fassung, bis du ja sagst.
+your agent changed this widget. your {} tiles keep the old one until you say yes.	dein Agent hat dieses Widget geändert. Deine {} Kacheln behalten die alte Fassung, bis du ja sagst.
+the preview has no permissions yet, so its data is missing.	die Vorschau hat noch keine Rechte, darum fehlen die Daten.
+new in this version:	neu in dieser Version:
+all of it:	alles zusammen:
+update	aktualisieren
+add	hinzufügen
+later	später
+throw away	wegwerfen
+this needs linux, set it up first: type "terminal" in the bar.	dafür brauchst du Linux, richte es erst ein: tipp "terminal" in die Leiste.
+this needs an agent in arch. yours run in termux: settings → termux.	dafür brauchst du einen Agent in Arch. Deine laufen in Termux: Einstellungen → Termux.
+say what the widget should show and what happens when you tap it.	sag, was das Widget zeigen soll und was beim Antippen passiert.
+a pixel moon that shows tonight's phase…	ein Pixel-Mond, der die heutige Mondphase zeigt…
+{} writes it in the terminal. when it is done, press home: you see a preview and what it may do, and decide.	{} schreibt es im Terminal. Drück danach die Home-Taste: du siehst eine Vorschau und was es darf, und entscheidest.
+your agent	dein Agent
+build it	bauen lassen
+that did not work: {}	das hat nicht geklappt: {}
+# owl/Owl.kt
+kitty-core not loaded	kitty-core ist nicht geladen
+# owl/OwlBrowser.kt
+permission revoked (network)	Recht entzogen (Netzwerk)
+# owl/OwlImages.kt
+the image is over 8 MB	das Bild ist größer als 8 MB
+# owl/OwlShader.kt
+this shader crashed the launcher on this phone, so it stays off	dieser Shader hat den Launcher auf diesem Handy abstürzen lassen, darum bleibt er aus
+# owl/OwlView.kt
+{} comes later	{} kommt später
+# owl/Shelf.kt
+Pixel cats that show who is hungry: food, litter, medication, weight, vet, with history and reminders	Pixelkatzen, die zeigen, wer Hunger hat: Futter, Klo, Medizin, Gewicht, Tierarzt, mit Verlauf und Erinnerungen
+reminders (off until you switch them on)	Erinnerungen (aus, bis du sie einschaltest)
+A real terminal on your home screen, a shell or a program like btop. Tap to start it and to type, hold to pick the command	Ein echtes Terminal auf deiner Startseite, eine Shell oder ein Programm wie btop. Tippen startet es, lange drücken wählt den Befehl
+the shell or command you choose, once you tap the tile	die Shell oder den Befehl, den du wählst, sobald du die Kachel antippst
+A pixel pet that lives on your home screen. Stroke it, feed it, throw a ball. It dances to your music, sleeps at night and never gets sick. Twelve animals, hold the tile to choose	Ein Pixeltier, das auf deiner Startseite wohnt. Streichle es, füttere es, wirf einen Ball. Es tanzt zu deiner Musik, schläft nachts und wird nie krank. Zwölf Tiere, zum Auswählen die Kachel lange drücken
+# owl/Sources.kt
+Linux is not set up yet	Linux ist noch nicht eingerichtet
+timed out after {} s	Zeit abgelaufen nach {} s
+the output is over 4 MB	die Ausgabe ist größer als 4 MB
+only https:// addresses are fetched	nur https://-Adressen werden abgerufen
+the response is over 1 MB	die Antwort ist größer als 1 MB
+fetch failed	Abrufen fehlgeschlagen
+# owl/StoreCatalog.kt
+unknown catalog format {}	unbekanntes Katalog-Format {}
+wrong size ({} instead of {} bytes)	falsche Größe ({} statt {} Bytes)
+commands in arch	Befehle in Arch
+network	Netzwerk
+files in arch	Dateien in Arch
+phone data	Daten vom Handy
+# owl/StoreClient.kt
+path outside the store	Pfad außerhalb des Stores
+too big	zu groß
+store only over https	Store nur über https
+store not found	Store nicht gefunden
+# owl/TileDrag.kt
+widget removed	Widget entfernt
+# owl/TileHandles.kt
+resize {}	Größe ändern, {}
+# owl/WidgetHost.kt
+needs Linux: set it up once in the terminal	braucht Linux: richte es einmal im Terminal ein
+{} is not written out in the widget	{} steht nicht ausgeschrieben im Widget
+permission revoked (files in arch)	Recht entzogen (Dateien in Arch)
+{}: permission revoked ({})	{}: Recht entzogen ({})
+permission revoked	Recht entzogen
+# owl/WidgetPages.kt
+no widgets here yet	hier sind noch keine Widgets
++ widget	+ Widget
+widget missing:\n{}	Widget fehlt:\n{}
+widget, whole page	Widget, ganze Seite
+widget {}×{}	Widget {}×{}
+wider	breiter
+narrower	schmaler
+taller	höher
+shorter	niedriger
+it fills its page. make it small again to move it.	es füllt seine Seite. Mach es wieder klein, um es zu verschieben.
+to move it, hold it and drag. the screen edge turns the page.	zum Verschieben gedrückt halten und ziehen. Der Bildschirmrand blättert um.
+[on]	[an]
+[off]	[aus]
+small again	wieder klein
+whole page	ganze Seite
+pet	Tier
+permissions	Rechte
+this widget needs no permissions.	dieses Widget braucht keine Rechte.
+revoked means: it gets an error instead of the values, actions are refused.	entzogen heißt: es bekommt einen Fehler statt der Werte, Aktionen werden abgelehnt.
+commands in termux instead of arch	Befehle in Termux statt in Arch
+e.g. for termux-api like termux-battery-status	z. B. für termux-api wie termux-battery-status
+# owl/WidgetShelf.kt
+a new widget	ein neues Widget
+from your apps	von deinen Apps
+import .owl	.owl importieren
+→ widgets from your android apps	→ Widgets von deinen Android-Apps
+→ describe one, your agent builds it	→ eins beschreiben, dein Agent baut es
+without linux	ohne Linux
+loading store…	lade den Store…
+offline, last known store	offline, letzter bekannter Store
+can't reach the store: {}	Store nicht erreichbar: {}
+empty	leer
+by {}	von {}
+not possible: {}	geht nicht: {}
+loading and checking…	lade und prüfe…
+can't be loaded: line {}: {}	lässt sich nicht laden: Zeile {}: {}
+already before:	vorher schon da:
+uninstall (1 tile)	deinstallieren (1 Kachel)
+uninstall ({} tiles)	deinstallieren ({} Kacheln)
+uninstall	deinstallieren
+update + add another	aktualisieren + noch eins hinzufügen
+add another	noch eins hinzufügen
+search widgets…	Widgets suchen…
+clear	leeren
+new 	neu 
+installed	installiert
+imported	importiert
+runs in Arch	läuft in Arch
+connects to	verbindet sich mit
+shows web pages, which load what they want	zeigt Webseiten, die laden, was sie wollen
+reads files in Arch	liest Dateien in Arch
+reads from the phone	liest vom Handy
+can trigger	kann auslösen
+this widget only displays things: no commands, no network, no files.	dieses Widget zeigt nur etwas an: keine Befehle, kein Netzwerk, keine Dateien.
+# pet/PetTile.kt
+give it a name	gib ihm einen Namen
+in the colors of your theme	in den Farben deines Themes
+no background, just the pet	kein Hintergrund, nur das Tier
+  new here	  neu hier
+  with you for 1 day	  bei dir seit 1 Tag
+  with you for {} days	  bei dir seit {} Tagen
+food · tap to give it	Futter · antippen zum Geben
+things it found · {} of {}	was es gefunden hat · {} von {}
+once it trusts you, it brings something back when you were away for a while.	sobald es dir vertraut, bringt es etwas mit, wenn du eine Weile weg warst.
+tap to put up to three on display.	antippen, um bis zu drei auszustellen.
+done	fertig
+not found yet	noch nicht gefunden
+# purr/PurrPickActivity.kt
+nothing selected	nichts ausgewählt
+copying failed: {}	Kopieren fehlgeschlagen: {}
+selection cancelled	Auswahl abgebrochen
+# screen/ScreenService.kt
+screenshots need android 11	Screenshots brauchen Android 11
+screenshot is empty	Screenshot ist leer
+too fast, wait a second	zu schnell, warte eine Sekunde
+android refused (code {})	Android hat abgelehnt (Code {})
+the screen changed, try again	der Bildschirm hat sich geändert, versuch es noch einmal
+● linux is using your screen   ✕ stop	● Linux benutzt deinen Bildschirm   ✕ stopp
+stopped. screen control is off until you switch it on again	angehalten. Die Bildschirm-Steuerung ist aus, bis du sie wieder einschaltest
+# terminal/SetupPages.kt
+who works in linux?	wer arbeitet in Linux?
+everything as root. yay/paru run through a hidden build user	alles als root. yay/paru laufen über einen versteckten Bau-Benutzer
+own user	eigener Benutzer
+like a normal arch: home in /home/<name>, root only through sudo	wie ein normales Arch: Home in /home/<name>, root nur über sudo
+without a password	ohne Passwort
+your screen lock already protects the phone	deine Bildschirmsperre schützt das Handy schon
+with a password	mit Passwort
+like on a pc. the password stays inside linux, the app does not store it	wie am PC. Das Passwort bleibt in Linux, die App speichert es nicht
+no sudo	kein sudo
+the user can't install anything	der Benutzer kann nichts installieren
+password	Passwort
+again	noch einmal
+back	zurück
+next	weiter
+what should come with it?	was soll dazu?
+nothing is preselected. you can do all of this later in the settings or with pacman.	nichts ist vorausgewählt. Das geht alles auch später in den Einstellungen oder mit pacman.
+just the base system{}	nur das Grundsystem{}
+plus up to about {} MB{}	plus bis zu etwa {} MB{}
+install	installieren
+# terminal/TerminalActivity.kt
+Arch Linux ARM in proot, no root needed. About 830 MB to download, 3 GB of free space.	Arch Linux ARM in proot, ohne Root. Etwa 830 MB Download, 3 GB freier Speicher.
+try again	noch einmal versuchen
+change selection	Auswahl ändern
+# terminal/TerminalPane.kt
+[exited, code {}] tap for a new shell	[beendet, Code {}] tippen für eine neue Shell
+paste	einfügen
+80 cols	80 Zeichen
+# terminal/TerminalView.kt
+copy	kopieren
+select all	alles auswählen
+# terminal/TileTerminals.kt
+tap to start	tippen zum Starten
+not set up yet, tap to start	noch nicht eingerichtet, tippen zum Starten
+terminal tile	Terminal-Kachel
+close	schließen
+command	Befehl
+runs when you start the tile, for example btop. leave it empty for a plain shell.	läuft, wenn du die Kachel startest, zum Beispiel btop. Leer lassen für eine normale Shell.
+saving closes the shell that runs in this tile.	Speichern schließt die Shell, die in dieser Kachel läuft.
+# termux/Termux.kt
+termux is not installed	Termux ist nicht installiert
+kittylauncher may not run commands in termux yet	kittylauncher darf noch keine Befehle in Termux ausführen
+termux did not answer within {} s (is allow-external-apps on?)	Termux hat nicht innerhalb von {} s geantwortet (ist allow-external-apps an?)
+can't open termux	kann Termux nicht öffnen
+termux refused: permission missing	Termux hat abgelehnt: Berechtigung fehlt
+can't reach termux	Termux nicht erreichbar
+# ui/Backdrop.kt
+not a picture	kein Bild
+# ui/Components.kt
+new notification	neue Benachrichtigung
+# ui/PackagePicker.kt
+from the AUR	aus dem AUR
+comes along	kommt mit
+will be removed	wird entfernt
+about {} MB	etwa {} MB
+# ui/Scene.kt
+crashed on this phone before	ist auf diesem Handy schon abgestürzt
+bigger than {} MB	größer als {} MB
+this file does not move	diese Datei bewegt sich nicht
+# ui/Theme.kt
+your own	dein eigenes
+from wallpaper	aus dem Hintergrundbild
+# ui/ThemeMixer.kt
+main color	Hauptfarbe
+second color	zweite Farbe
+third color	dritte Farbe
+how colorful	wie bunt
+text stays readable, whatever you pick.	Text bleibt lesbar, egal was du wählst.
+# update/Updates.kt
+checking …	sehe nach …
+up to date	auf dem neuesten Stand
+this is a test build. {}	das ist ein Testbau. {}
+allow kittylauncher to install apps, then come back and tap install again	erlaube kittylauncher, Apps zu installieren, komm zurück und tipp noch einmal auf installieren
+downloading {} …	lade {} …
+android will ask you in a moment	Android fragt dich gleich
+failed: {}	fehlgeschlagen: {}
+no release yet	noch kein Release
+github says no right now, try again later	GitHub sagt gerade nein, versuch es später noch einmal
+github: http {}	GitHub: http {}
+download: http {}	Download: http {}
+the file is bigger than announced	die Datei ist größer als angekündigt
+downloading {} … {} %	lade {} … {} %
+the checksum does not match	die Prüfsumme stimmt nicht
+not a readable apk	keine lesbare APK
+this is a different app: {}	das ist eine andere App: {}
+this version is not newer	diese Version ist nicht neuer
+updates	Updates
+kittylauncher {} is out	kittylauncher {} ist da
+tap to see and install it	tippen zum Ansehen und Installieren
+android can't update it: save a backup, uninstall it, install the release from github and restore	Android kann es nicht aktualisieren: Sicherung speichern, deinstallieren, das Release von GitHub installieren und zurückholen
+android could not ask, please try again	Android konnte nicht fragen, bitte noch einmal versuchen
+cancelled	abgebrochen
+the installed app has a different signing key. {}	die installierte App hat einen anderen Signaturschlüssel. {}
+failed ({}): {}	fehlgeschlagen ({}): {}
+# voice/Models.kt
+download failed: {}. tap to go on.	Download fehlgeschlagen: {}. Tippen zum Weitermachen.
+not enough free space	zu wenig freier Speicher
+server says {}	der Server sagt {}
+file is bigger than expected	die Datei ist größer als erwartet
+connection ended early	die Verbindung brach zu früh ab
+checksum does not match	die Prüfsumme stimmt nicht
+can't save the model	kann das Modell nicht speichern
+# voice/Voice.kt
+download a speech model first: settings → microphone	lade erst ein Sprachmodell: Einstellungen → Mikrofon
+offline recognition does not run on this phone	die Offline-Erkennung läuft auf diesem Handy nicht
+this phone has no speech recognition. settings → microphone has one that works offline	dieses Handy hat keine Spracherkennung. Unter Einstellungen → Mikrofon gibt es eine, die offline geht
+speech recognition did not answer	die Spracherkennung hat nicht geantwortet
+i did not hear anything	ich habe nichts gehört
+speech recognition does not start: {}	die Spracherkennung startet nicht: {}
+your phone's recognition needs internet. settings → microphone has one that works offline	die Erkennung deines Handys braucht Internet. Unter Einstellungen → Mikrofon gibt es eine, die offline geht
+microphone permission missing	Mikrofon ist nicht erlaubt
+the microphone is busy	das Mikrofon ist gerade belegt
+your phone's recognition does not have this language	die Erkennung deines Handys kann diese Sprache nicht
+speech recognition failed (error {})	Spracherkennung fehlgeschlagen (Fehler {})
+i could not make that out	das habe ich nicht verstanden
+# wayland/LinuxService.kt
+Setup stopped: {}	Einrichtung angehalten: {}
+Linux is ready	Linux ist fertig
+Cancel	Abbrechen
+Setting up Linux	Linux wird eingerichtet
+Linux is running	Linux läuft
+Its sound is off, another app is playing or your headphones are gone	Sein Ton ist aus, eine andere App spielt oder deine Kopfhörer sind weg
+Your phone stays awake for it, even with the screen off	Dein Handy bleibt dafür wach, auch bei ausgeschaltetem Bildschirm
+Arch Linux ARM and Wayland are active	Arch Linux ARM und Wayland sind aktiv
+Sound on	Ton an
+Let it sleep	Schlafen lassen
+Stay awake	Wach bleiben
+Stop	Beenden
+New Linux windows	Neue Linux-Fenster
+# wayland/WaylandHost.kt
+Linux window	Linux-Fenster
+New Linux window, tap to open	Neues Linux-Fenster, tippen zum Öffnen
+# welcome/Welcome.kt
+your backup is back. a few things belong to this phone and are still missing.	deine Sicherung ist zurück. Ein paar Sachen gehören zu diesem Handy und fehlen noch.
+skip	überspringen
+go	los
+>_ hello	>_ hallo
+a launcher with a real arch linux inside, no root needed.	ein Launcher mit einem echten Arch Linux drin, ohne Root.
+the bar at the bottom: a few letters open apps, whole sentences go to an agent.	die Leiste unten: ein paar Buchstaben öffnen Apps, ganze Sätze gehen an einen Agent.
+swipe sideways: widgets. swipe up: all apps.	seitlich wischen: Widgets. Nach oben wischen: alle Apps.
+a few questions and you're ready. you can skip everything and change it later in the settings.	ein paar Fragen, dann geht es los. Du kannst alles überspringen und später in den Einstellungen ändern.
+auf deutsch umstellen	auf deutsch umstellen
+switch to english	switch to english
+to make the home button lead here, kittylauncher has to be your default launcher.	damit die Home-Taste hierher führt, muss kittylauncher dein Standard-Launcher sein.
+is your default launcher	ist dein Standard-Launcher
+is not your default launcher yet	ist noch nicht dein Standard-Launcher
+set as default	als Standard festlegen
+nothing happens? open the system page	nichts passiert? Öffne die Systemseite
+app icons, or a plain text list in terminal style?	App-Icons oder eine reine Textliste wie im Terminal?
+icons + text	Icons + Text
+text only	nur Text
+keyboard layout for linux apps:	Tastaturbelegung für Linux-Apps:
+which agent gets whole sentences from the bar? it is only installed on first use, and you get asked before.	welcher Agent bekommt ganze Sätze aus der Leiste? Installiert wird er erst beim ersten Benutzen, und du wirst vorher gefragt.
+for "linux is running" and when a linux window wants to open from the background.	für "Linux läuft" und wenn ein Linux-Fenster aus dem Hintergrund aufgehen will.
+not allowed	nicht erlaubt
+allow	erlauben
+battery	Akku
+without an exception android stops linux in the background after a while.	ohne eine Ausnahme beendet Android Linux im Hintergrund nach einer Weile.
+not restricted	nicht eingeschränkt
+allow exception	Ausnahme erlauben
+background processes	Hintergrundprozesse
+android 12 and newer stops linux programs when too many are running ("phantom process killer"). 	Android 12 und neuer beendet Linux-Programme, wenn zu viele laufen ("Phantom Process Killer"). 
+to switch that off: developer options → "disable child process restrictions", 	zum Abschalten: Entwickleroptionen → "Einschränkungen für untergeordnete Prozesse deaktivieren", 
+or on a pc:	oder am PC:
+copy command	Befehl kopieren
+developer options	Entwickleroptionen
+developer options are still off	Entwickleroptionen sind noch aus
+arch linux is already set up	Arch Linux ist schon eingerichtet
+change packages: settings → linux.	Pakete ändern: Einstellungen → Linux.
+arch linux arm, in proot. about 830 MB to download, 3 GB of free space, best on wi-fi.	Arch Linux ARM in proot. Etwa 830 MB Download, 3 GB freier Speicher, am besten im WLAN.
+next you choose root or your own user, and which packages to add. nothing is preselected.	danach wählst du root oder einen eigenen Benutzer und welche Pakete dazukommen. Nichts ist vorausgewählt.
+set up now	jetzt einrichten
+or later: type "terminal" in the bar.	oder später: tipp "terminal" in die Leiste.
+you use termux? that works too: settings → termux.	du benutzt Termux? Das geht auch: Einstellungen → Termux.
+# names and lists
+Deprecated in Java	Deprecated in Java
+Anthropic, log in with a Claude account or API key	Anthropic, Anmeldung mit Claude-Konto oder API-Schlüssel
+open source, many providers and local models	Open Source, viele Anbieter und lokale Modelle
+OpenAI, log in with a ChatGPT account or API key	OpenAI, Anmeldung mit ChatGPT-Konto oder API-Schlüssel
+GitHub, log in with a GitHub account that has Copilot	GitHub, Anmeldung mit einem GitHub-Konto, das Copilot hat
+Google, open source, log in with a Google account or API key	Google, Open Source, Anmeldung mit Google-Konto oder API-Schlüssel
+Alibaba, open source, Qwen account, API key or other providers	Alibaba, Open Source, Qwen-Konto, API-Schlüssel oder andere Anbieter
+Charm, many providers and local models. Can't take a first question, you paste it	Charm, viele Anbieter und lokale Modelle. Kann keine erste Frage annehmen, du fügst sie selbst ein
+Termux	Termux
+"linux is running", cat reminders, updates, and purr notify	"Linux läuft", Katzen-Erinnerungen, Updates und purr notify
+no battery limits	keine Akku-Grenzen
+android otherwise stops linux in the background after a while	sonst beendet Android Linux im Hintergrund nach einer Weile
+only listens while the microphone in the bar is on	hört nur zu, solange das Mikrofon in der Leiste an ist
+calendar widget, and purr if you switch it on. read only	Kalender-Widget, und purr, wenn du es einschaltest. Nur lesen
+only for purr, if you switch it on. read only	nur für purr, wenn du es einschaltest. Nur lesen
+rough location	ungefährer Standort
+only for purr, if you switch it on	nur für purr, wenn du es einschaltest
+physical activity	körperliche Aktivität
+step counter, only for purr, if you switch it on	Schrittzähler, nur für purr, wenn du es einschaltest
+all files	alle Dateien
+only if you share the whole storage with linux	nur, wenn du den ganzen Speicher mit Linux teilst
+install apps	Apps installieren
+only for updates of kittylauncher itself	nur für Updates von kittylauncher selbst
+run commands in termux	Befehle in Termux ausführen
+only if you use termux	nur, wenn du Termux benutzt
+read notifications	Benachrichtigungen lesen
+what is playing for the song widget, and dots on app icons	was gerade läuft fürs Song-Widget, und Punkte an App-Icons
+only if a gesture should lock the phone. it can't read the screen	nur, wenn eine Geste das Handy sperren soll. Kann den Bildschirm nicht lesen
+screen control	Bildschirm-Steuerung
+lets agents read and tap, only in what you allow under purr	lässt Agents lesen und tippen, nur in dem, was du unter purr erlaubst
+updates, widget store, linux setup, widgets that load something	Updates, Widget-Store, Linux-Einrichtung, Widgets, die etwas laden
+keeps linux running	hält Linux am Laufen
+linux with the screen off: during the setup, later only if you switch it on	Linux bei ausgeschaltetem Bildschirm: während der Einrichtung, später nur, wenn du es einschaltest
+vibration in widgets	Vibration in Widgets
+swipe down opens the notifications	Wischen nach unten öffnet die Benachrichtigungen
+uninstall in the app menu, android asks you first	Deinstallieren im App-Menü, Android fragt dich vorher
+termux	Termux
+arch	arch
+home and apps	Startseite und Apps
+keyboard and gamepad	Tastatur und Gamepad
+linux and phone	Linux und Handy
+phone files	Handy-Dateien
+restore failed	Wiederherstellen fehlgeschlagen
+cats.json unreadable, moved to cats.broken.json	cats.json nicht lesbar, verschoben nach cats.broken.json
+saving failed	Speichern fehlgeschlagen
+medication given	Medizin gegeben
+vet visit	Tierarztbesuch
+every x hours	alle x Stunden
+fixed times	feste Zeiten
+ok	ok
+ (from phone)	 (from phone)
+pick an agent	Agent auswählen
+lock the screen	Bildschirm sperren
+open an app	eine App öffnen
+search bar	Suchleiste
+choose agent	Agent wählen
+page to the left	Seite nach links
+page to the right	Seite nach rechts
+next theme	nächstes Theme
+this list	diese Liste
+ face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n	 face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed\n
+url	url
+justify	justify
+align	align
+text	text
+src	src
+label	label
+fit	fit
+style	style
+font	font
+placeholder	placeholder
+application/json, text/plain	application/json, text/plain
+kitty-claude off	kitty-claude off
+sound server does not start	Ton-Server startet nicht
+sudo	sudo
+arch linux	arch linux
+terminal	Terminal
+shell	shell
+a big clock and calm, plain tiles	eine große Uhr und ruhige, schlichte Kacheln
+tiles like terminal windows, the title sits in the frame	Kacheln wie Terminal-Fenster, der Titel sitzt im Rahmen
+night sky	Nachthimmel
+stars, hills and frosted tiles	Sterne, Hügel und Kacheln aus Milchglas
+a pixel city at night and chunky frames	eine Pixelstadt bei Nacht und dicke Rahmen
+glowing pixel jellyfish in dark water	leuchtende Pixel-Quallen in dunklem Wasser
+northern lights	Polarlicht
+slow curtains of light over a black sky	langsame Lichtschleier über schwarzem Himmel
+a deep black sky, and now and then a shooting star	ein tiefschwarzer Himmel, ab und zu mit Sternschnuppe
+night forest	Nachtwald
+fir trees, fog, fireflies and the moon	Tannen, Nebel, Glühwürmchen und der Mond
+catppuccin mocha	catppuccin mocha
+tokyo night	tokyo night
+application/vnd.github+json, application/octet-stream	application/vnd.github+json, application/octet-stream
+190 mb, understands most sentences right	190 MB, versteht die meisten Sätze richtig
+60 mb, for older phones, more mistakes outside english	60 MB, für ältere Handys, macht außerhalb von Englisch mehr Fehler
+compositor does not start	Compositor startet nicht
+linux	Linux
+kittylauncher	kittylauncher
+adb	adb
+default launcher	Standard-Launcher
+adb shell settings put global settings_enable_monitor_phantom_procs false	adb shell settings put global settings_enable_monitor_phantom_procs false
+small	klein
+normal	normal
+wide	breit
+nothing	nichts
+search	Suche
+weighed	gewogen
+good	gut
+quick	schnell
+classic	klassisch
+pixel	Pixel
+sharp	eckig
+round	rund
+jellyfish	Quallen
+starfall	Sternenregen
+appearance	Aussehen
+agent	Agent
+input	Eingabe
+microphone	Mikrofon
+purr	purr
+backup	Sicherung
+launcher	Launcher
+calendar	Kalender
+contacts	Kontakte
+hello	hallo
+fur	Fell
+second	zweites
+work	Arbeit
+eyes	Augen
+paint	Pinsel
+left	links
+top	oben
+right	rechts
+bottom	unten
+sleeping	schläft
+awake	wach
+hungry	hungrig
+tabby	getigert
+tuxedo	Smoking
+patches	gefleckt
+point	Point
+Communication	Kommunikation
+Social	Soziales
+Internet	Internet
+AI	KI
+Music & video	Musik & Video
+Games	Spiele
+Photos & art	Fotos & Kunst
+Shopping & food	Einkaufen & Essen
+Money	Geld
+Travel	Reisen
+Health	Gesundheit
+Office	Büro
+Learning	Lernen
+Development	Entwicklung
+Tools	Werkzeuge
+System	System
+mine	meine
+new	neu
+daily	Alltag
+time	Zeit
+music & art	Musik & Kunst
+games	Spiele
+pen & paper	Pen & Paper
+basic	Grundlagen
+battery, notifications, share, open, clipboard	Akku, Benachrichtigungen, Teilen, Öffnen, Zwischenablage
+read and write shared folders, file picker	geteilte Ordner lesen und schreiben, Dateiauswahl
+location	Standort
+approximate location	ungefährer Standort
+sensors	Sensoren
+steps, air pressure, light, temperature	Schritte, Luftdruck, Licht, Temperatur
+events of the next days	Termine der nächsten Tage
+search contacts	Kontakte suchen
+see and use the apps you pick	die Apps sehen und benutzen, die du auswählst
+fonts	Schriften
+linux window apps need a text font, emoji show as boxes without the emoji font	Linux-Fenster brauchen eine Textschrift, ohne Emoji-Schrift erscheinen Emojis als Kästchen
+DejaVu, the usual base font	DejaVu, die übliche Grundschrift
+Ubuntu font	Ubuntu-Schrift
+color emoji, goes with a text font	farbige Emojis, dazu gehört eine Textschrift
+Nerd Font icons, the built-in terminal already has them	Nerd-Font-Symbole, das eingebaute Terminal hat sie schon
+terminal windows	Terminal-Fenster
+terminals in their own window (next to the built-in one), they need a font	Terminals im eigenen Fenster (neben dem eingebauten), sie brauchen eine Schrift
+small and fast	klein und schnell
+GPU terminal, drawn in software here	GPU-Terminal, hier in Software gezeichnet
+GTK, with tabs and a menu	GTK, mit Tabs und Menü
+KDE, with tabs and split view, big because of Qt/KDE	KDE, mit Tabs und geteilter Ansicht, groß wegen Qt/KDE
+tools	Werkzeuge
+popular command line programs	beliebte Programme für die Kommandozeile
+system monitor, colorful	Systemmonitor, bunt
+system monitor, classic	Systemmonitor, klassisch
+system info with a logo	Systeminfo mit Logo
+several shells in one terminal	mehrere Shells in einem Terminal
+rg: search in files, fast	rg: in Dateien suchen, schnell
+find files	Dateien finden
+cat with colors	cat mit Farben
+ls with colors and icons	ls mit Farben und Icons
+download files	Dateien herunterladen
+unpack zip files	zip-Dateien entpacken
+manual pages (man)	Handbuchseiten (man)
+development	Entwicklung
+build and edit, yay/paru need base-devel too	bauen und bearbeiten, yay/paru brauchen auch base-devel
+compiler and makepkg	Compiler und makepkg
+version control	Versionsverwaltung
+simple editor	einfacher Editor
+Vim	Vim
+Neovim	Neovim
+aur helpers	AUR-Helfer
+prebuilt from the AUR, needs base-devel and git	fertig gebaut aus dem AUR, braucht base-devel und git
+AUR helper yay (yay-bin)	AUR-Helfer yay (yay-bin)
+AUR helper paru (paru-bin)	AUR-Helfer paru (paru-bin)
+desktop apps	Desktop-Apps
+window apps through the compositor	Programme mit Fenster, über den Compositor
+text editor	Texteditor
+file manager	Dateimanager
+file manager from KDE, big because of Qt/KDE	Dateimanager von KDE, groß wegen Qt/KDE
+browser	Browser
+Other	Sonstiges
+# animals, food and finds
+fox	Fuchs
+bunny	Hase
+bat	Fledermaus
+frog	Frosch
+ghost	Geist
+leaf	Blatt
+seashell	Muschel
+old key	alter Schlüssel
+feather	Feder
+button	Knopf
+mushroom	Pilz
+star	Stern
+crystal	Kristall
+acorn	Eichel
+coin	Münze
+flower	Blume
+marble	Murmel
+snail	Schnecke
+bell	Glocke
+# built-in widgets
+Swipe, same numbers merge. How far do you get?	Wischen, gleiche Zahlen verschmelzen. Wie weit kommst du?
+Every running agent is a cat at its desk. It waves when it waits for you	Jeder laufende Agent ist eine Katze am Schreibtisch. Sie winkt, wenn sie auf dich wartet
+Battery level as a ring	Akkustand als Ring
+The next events from the phone's calendar. Tap one to open it	Die nächsten Termine aus dem Kalender des Handys. Tippen öffnet einen
+Your Claude limits as mana. The potion empties while you work and refills at the reset	Deine Claude-Limits als Mana. Der Trank leert sich beim Arbeiten und füllt sich beim Reset
+Your Claude limits as two pixel rings	Deine Claude-Limits als zwei Pixelringe
+A sticky note, just tap and write. Tap the dot for another color	Ein Klebezettel, einfach tippen und schreiben. Tippen auf den Punkt wechselt die Farbe
+The cover of the song that is playing, in any app, with buttons. Tap the cover to turn it into a record	Das Cover vom laufenden Song, aus jeder App, mit Knöpfen. Tippen auf das Cover macht es zur Schallplatte
+Load, memory and disk space in Arch	Auslastung, Arbeitsspeicher und Platz in Arch
+Analog clock in purple and pink	Analoge Uhr in Lila und Pink
+How many Arch packages have an update	Wie viele Arch-Pakete ein Update haben
+Weather from wttr.in, tap the city to change it	Wetter von wttr.in, auf die Stadt tippen zum Ändern
+# linux windows
+colors of your theme	Farben deines Themes
+gtk apps like thunar match the launcher, others are dark	GTK-Apps wie Thunar passen zum Launcher, andere sind dunkel
+dark	dunkel
+the dark version every app brings along	die dunkle Fassung, die jede App mitbringt
+as they come	wie sie kommen
+mostly white	meistens weiß
+restricted	eingeschränkt
+touch	Touch
+dog	Hund
+hedgehog	Igel
+axolotl	Axolotl
+penguin	Pinguin
+owl	Eule
+dragon	Drache
+berry	Beere
+fish	Fisch
+carrot	Karotte
+cookie	Keks
+apple	Apfel
+bone	Knochen
+shrimp	Garnele
+chili	Chili
+moth	Motte

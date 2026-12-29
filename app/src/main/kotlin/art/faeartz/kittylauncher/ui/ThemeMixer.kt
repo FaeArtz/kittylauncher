@@ -49,11 +49,11 @@ fun ThemeMixer(app: KittyApp, saved: Recipe) {
     val main = r.first.toFloat()
     val gray = remember(r.first) { listOf(0f, 1f).map { Color(Themes.hsl(main, it, 0.65f) or Palette.OPAQUE) } }
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp).frame().padding(14.dp)) {
-        Bar("main color", r.first, 359, rainbow, { set(r.copy(first = it)) }, save)
-        Bar("second color", r.second, 359, rainbow, { set(r.copy(second = it)) }, save)
-        Bar("third color", r.third, 359, rainbow, { set(r.copy(third = it)) }, save)
-        Bar("how colorful", r.strength, 100, gray, { set(r.copy(strength = it)) }, save)
-        Text("text stays readable, whatever you pick.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+        Bar(tr("main color"), r.first, 359, rainbow, { set(r.copy(first = it)) }, save)
+        Bar(tr("second color"), r.second, 359, rainbow, { set(r.copy(second = it)) }, save)
+        Bar(tr("third color"), r.third, 359, rainbow, { set(r.copy(third = it)) }, save)
+        Bar(tr("how colorful"), r.strength, 100, gray, { set(r.copy(strength = it)) }, save)
+        Text(tr("text stays readable, whatever you pick."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
     }
 }
 

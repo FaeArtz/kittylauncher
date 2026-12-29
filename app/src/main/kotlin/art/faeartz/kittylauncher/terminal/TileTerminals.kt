@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.terminal
 
+import art.faeartz.kittylauncher.ui.tr
 import android.view.inputmethod.InputMethodManager
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -114,10 +115,10 @@ fun TerminalTile(app: KittyApp, p: Placement, visible: Boolean, onHold: () -> Un
         } else if (session == null) {
             Column(Modifier.align(Alignment.Center).padding(8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text("❯ " + if (!ready) "linux" else command.ifBlank { "shell" }, color = Palette.pink, fontFamily = Mono, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(if (ready) "tap to start" else "not set up yet, tap to start", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                Text(if (ready) tr("tap to start") else tr("not set up yet, tap to start"), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
             }
         }
-        Box(Modifier.fillMaxSize().semantics { contentDescription = "terminal tile" }
+        Box(Modifier.fillMaxSize().semantics { contentDescription = tr("terminal tile") }
             .pointerInput(p.instance) { detectTapGestures(onLongPress = { hold() }) { tap() } })
     }
 }
@@ -138,7 +139,7 @@ fun OpenTileTerminal(app: KittyApp, instance: String) {
             Text(terminals.command(instance).ifBlank { "terminal" }, color = Palette.lilac, fontFamily = Mono, fontSize = 13.sp, maxLines = 1,
                 overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
             Text("×", color = Palette.pink, fontFamily = Mono, fontSize = 22.sp,
-                modifier = Modifier.semantics { contentDescription = "close" }.clickable { terminals.open = null }.padding(horizontal = 16.dp, vertical = 4.dp))
+                modifier = Modifier.semantics { contentDescription = tr("close") }.clickable { terminals.open = null }.padding(horizontal = 16.dp, vertical = 4.dp))
         }
         key(instance) {
             TerminalPane(app, terminals.columns(instance), Modifier.weight(1f).fillMaxWidth(),
@@ -163,18 +164,18 @@ fun CommandDialog(app: KittyApp, instance: String, onDismiss: () -> Unit) {
             Modifier.fillMaxWidth().background(Palette.surface, RoundedCornerShape(8.dp)).border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Text("command", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
-            Text("runs when you start the tile, for example btop. leave it empty for a plain shell.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            Text(tr("command"), color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp)
+            Text(tr("runs when you start the tile, for example btop. leave it empty for a plain shell."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             Box(Modifier.fillMaxWidth().border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(12.dp)) {
                 if (text.isEmpty()) Text("shell", color = Palette.dim, fontFamily = Mono, fontSize = 14.sp)
                 LaunchedEffect(Unit) { focus.requestFocus() }
                 BasicTextField(field, { field = it }, Modifier.fillMaxWidth().focusRequester(focus), singleLine = true, textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp),
                     cursorBrush = SolidColor(Palette.pink), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
             }
-            if (app.terminals.session(instance) != null && text.trim() != old) Text("saving closes the shell that runs in this tile.", color = Palette.hotPink, fontFamily = Mono, fontSize = 11.sp)
+            if (app.terminals.session(instance) != null && text.trim() != old) Text(tr("saving closes the shell that runs in this tile."), color = Palette.hotPink, fontFamily = Mono, fontSize = 11.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlineButton("save") { if (text.trim() != old) app.terminals.setCommand(instance, text); onDismiss() }
-                OutlineButton("back", Palette.dim, onDismiss)
+                OutlineButton(tr("save")) { if (text.trim() != old) app.terminals.setCommand(instance, text); onDismiss() }
+                OutlineButton(tr("back"), Palette.dim, onDismiss)
             }
         }
     }

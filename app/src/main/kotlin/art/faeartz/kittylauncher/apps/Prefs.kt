@@ -59,6 +59,9 @@ class Prefs(context: Context) {
     fun chooseBorder(dp: Int?) { border = dp; Style.border = dp; sp.edit().putString("tileBorder", dp?.toString()).apply() }
     var glass by mutableStateOf(sp.getBoolean("tileGlass", false)); private set
     fun chooseGlass(on: Boolean) { glass = on; Style.glass = on; sp.edit().putBoolean("tileGlass", on).apply() }
+    /** Sprache der Oberfläche (ui/Lang.kt), ohne Wahl Englisch. */
+    var lang by mutableStateOf(art.faeartz.kittylauncher.ui.Lang.byId(sp.getString("lang", null))); private set
+    fun chooseLang(context: Context, l: art.faeartz.kittylauncher.ui.Lang) { lang = l; art.faeartz.kittylauncher.ui.Lang.use(context, l); sp.edit().putString("lang", l.id).apply() }
     /** Aus der App-Liste ausgeblendet (Schlüssel); die Suche findet sie weiter. */
     var hiddenApps by mutableStateOf(sp.getStringSet("hidden", emptySet())!!.toSet()); private set
     fun hideApp(key: String, on: Boolean) {

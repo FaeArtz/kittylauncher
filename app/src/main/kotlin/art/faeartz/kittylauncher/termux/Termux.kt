@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.termux
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -28,8 +29,8 @@ class Termux(private val context: Context) {
 
     /** Kurz, für Fehlermeldungen; null = bereit (ob allow-external-apps stimmt, zeigt erst ein Lauf). */
     fun problem(): String? = when {
-        !installed -> "termux is not installed"
-        !permitted -> "kittylauncher may not run commands in termux yet"
+        !installed -> tr("termux is not installed")
+        !permitted -> tr("kittylauncher may not run commands in termux yet")
         else -> null
     }
 
@@ -53,7 +54,7 @@ class Termux(private val context: Context) {
         if (sent != null) { pending.remove(id); return SourceOutput("", sent, 127) }
         val bundle = runCatching { result.get((timeoutSec * 1000).toLong(), TimeUnit.MILLISECONDS) }.getOrNull()
         pending.remove(id)
-        bundle ?: return SourceOutput("", "termux did not answer within ${timeoutSec.toInt()} s (is allow-external-apps on?)", 124)
+        bundle ?: return SourceOutput("", tr("termux did not answer within {} s (is allow-external-apps on?)", timeoutSec.toInt()), 124)
         return TermuxIntents.result(
             bundle.getString(RESULT_STDOUT), bundle.getString(RESULT_STDERR),
             if (bundle.containsKey(RESULT_EXIT_CODE)) bundle.getInt(RESULT_EXIT_CODE) else null,
@@ -72,7 +73,7 @@ class Termux(private val context: Context) {
             send(TermuxIntents.session(command, label))?.let { return it }
         }
         // Termux selbst nach vorne holen: aus dem Hintergrund darf Termux keine Activity starten
-        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return "can't open termux"
+        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return tr("can't open termux")
         from.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
         return null
     }
@@ -96,8 +97,8 @@ class Termux(private val context: Context) {
         null
     }.getOrElse { e ->
         when (e) {
-            is SecurityException -> "termux refused: permission missing"
-            else -> e.message ?: "can't reach termux"
+            is SecurityException -> tr("termux refused: permission missing")
+            else -> e.message ?: tr("can't reach termux")
         }
     }
 

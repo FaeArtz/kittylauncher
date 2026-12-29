@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.bar
 
+import art.faeartz.kittylauncher.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -60,7 +61,7 @@ internal fun Bar(app: KittyApp, query: String, onQuery: (String) -> Unit, agent:
             keyboardActions = KeyboardActions(onGo = { onEnter() }),
             modifier = Modifier.weight(1f).padding(vertical = 12.dp).focusRequester(focusRequester).onFocusChanged { onFocus(it.isFocused) },
             decorationBox = { inner ->
-                if (query.isEmpty()) Text("app or question…", color = Palette.dim, fontFamily = Mono, fontSize = 16.sp)
+                if (query.isEmpty()) Text(tr("app or question…"), color = Palette.dim, fontFamily = Mono, fontSize = 16.sp)
                 inner()
             },
         )
@@ -72,8 +73,8 @@ internal fun Bar(app: KittyApp, query: String, onQuery: (String) -> Unit, agent:
 
 /** Ergebnis einer Rechnung in die Zwischenablage; ab Android 13 zeigt das System das selbst an. */
 internal fun copyAnswer(context: android.content.Context, text: String) {
-    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText("result", text))
-    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, "copied: $text", android.widget.Toast.LENGTH_SHORT).show()
+    context.getSystemService(android.content.ClipboardManager::class.java)?.setPrimaryClip(android.content.ClipData.newPlainText(tr("result"), text))
+    if (android.os.Build.VERSION.SDK_INT < 33) android.widget.Toast.makeText(context, tr("copied: {}", text), android.widget.Toast.LENGTH_SHORT).show()
 }
 
 /** Steht statt der Leiste da, solange das Mikrofon an ist: antippen heißt fertig, × verwirft. */
@@ -90,7 +91,7 @@ internal fun ListeningBar(voice: Voice, onStop: () -> Unit) {
         LaunchedEffect(voice.level) { bars += voice.level; while (bars.size > 8) bars.removeAt(0) }
         if (!thinking) Text(bars.joinToString("") { "▁▂▃▄▅▆▇█"[(it * 7.99f).toInt().coerceIn(0, 7)].toString() }.padStart(8, '▁'),
             color = Palette.lilac, fontFamily = Mono, fontSize = 14.sp, maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 10.dp))
-        Text(voice.partial.ifEmpty { if (thinking) "one moment…" else "listening, tap when done" }, color = if (voice.partial.isEmpty()) Palette.dim else Palette.foreground,
+        Text(voice.partial.ifEmpty { if (thinking) tr("one moment…") else tr("listening, tap when done") }, color = if (voice.partial.isEmpty()) Palette.dim else Palette.foreground,
             fontFamily = Mono, fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(horizontal = 10.dp, vertical = 14.dp))
         Text("×", color = Palette.foreground, fontFamily = Mono, fontSize = 20.sp, modifier = Modifier.clickable { voice.cancel() }.padding(horizontal = 12.dp, vertical = 8.dp))
     }
@@ -108,14 +109,14 @@ internal fun Results(
         item(key = "agent") {
             Row(Modifier.fillMaxWidth().clickable { ask(query.trim()) }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("→ ", color = Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
-                Text("ask ${agent?.label ?: "agent"}", color = if (r is Route.Ask) Palette.pink else Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
+                Text(tr("ask {}", agent?.label ?: "agent"), color = if (r is Route.Ask) Palette.pink else Palette.cyan, fontFamily = Mono, fontSize = 15.sp)
             }
         }
         if (answer != null) item(key = "answer") {
             Row(Modifier.fillMaxWidth().clickable { copy(answer) }.padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Text("= $answer", color = if (r is Route.Copy) Palette.pink else Palette.foreground, fontFamily = Mono, fontSize = 22.sp,
                     maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
-                Text("tap to copy", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp))
+                Text(tr("tap to copy"), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 12.dp))
             }
         }
         items(matches.take(30), key = { it.key }) { item ->
@@ -144,7 +145,7 @@ internal fun TextRow(
 
 @Composable
 internal fun MicIcon(color: Color, modifier: Modifier) {
-    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "speak" }) {
+    androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = tr("speak") }) {
         val u = size.width / 20f
         val line = androidx.compose.ui.graphics.drawscope.Stroke(1.8f * u, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         fun at(x: Float, y: Float) = androidx.compose.ui.geometry.Offset(x * u, y * u)
@@ -165,8 +166,8 @@ internal fun MenuEntry(label: String, modifier: Modifier = Modifier.fillMaxWidth
 internal fun AgentChooser(current: Agent?, installed: (Agent) -> Boolean, onDismiss: () -> Unit, onChoose: (Agent) -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
-            Text("which agent?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
-            Text("runs in the terminal in Arch. if it's missing, kittylauncher asks before installing it.",
+            Text(tr("which agent?"), color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+            Text(tr("runs in the terminal in Arch. if it's missing, kittylauncher asks before installing it."),
                 color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
             for (a in Agent.entries) {
                 val have = remember(a) { installed(a) }
@@ -174,7 +175,7 @@ internal fun AgentChooser(current: Agent?, installed: (Agent) -> Boolean, onDism
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(if (a == current) "● " else "○ ", color = Palette.pink, fontFamily = Mono, fontSize = 15.sp)
                         Text(a.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
-                        if (have) Text("  installed", color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
+                        if (have) Text(tr("  installed"), color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
                     }
                     Text(a.about, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(start = 22.dp))
                 }
@@ -187,13 +188,13 @@ internal fun AgentChooser(current: Agent?, installed: (Agent) -> Boolean, onDism
 internal fun InstallAgent(agent: Agent, onDismiss: () -> Unit, onInstall: () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
         Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
-            Text("install ${agent.label}?", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
-            Text("${agent.label} is not in your Arch yet. This adds nodejs, npm and ${agent.npmPackage} (from npm) " +
-                "and updates the system (pacman -Syu). It runs in the terminal, so you see every step.",
+            Text(tr("install {}?", agent.label), color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+            Text(tr("{} is not in your Arch yet. This adds nodejs, npm and {} (from npm) ", agent.label, agent.npmPackage) +
+                tr("and updates the system (pacman -Syu). It runs in the terminal, so you see every step."),
                 color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 10.dp))
             Row {
-                MenuEntry("install", Modifier.weight(1f), Palette.pink, onInstall)
-                MenuEntry("cancel", Modifier.weight(1f), Palette.dim, onDismiss)
+                MenuEntry(tr("install"), Modifier.weight(1f), Palette.pink, onInstall)
+                MenuEntry(tr("cancel"), Modifier.weight(1f), Palette.dim, onDismiss)
             }
         }
     }

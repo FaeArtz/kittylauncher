@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.files
 
+import art.faeartz.kittylauncher.ui.tr
 import art.faeartz.kittylauncher.linux.GuestFs
 import art.faeartz.kittylauncher.linux.Proot
 import java.io.File
@@ -49,19 +50,19 @@ class LocalNode(val file: File, private val rootfs: File? = null) : Node {
     }
 
     override fun children(): List<Node> =
-        (target.listFiles() ?: throw IOException("folder not readable")).map { LocalNode(it, rootfs?.takeIf { r -> target.startsWith(r) }) }
+        (target.listFiles() ?: throw IOException(tr("folder not readable"))).map { LocalNode(it, rootfs?.takeIf { r -> target.startsWith(r) }) }
 
     override fun input(): InputStream = target.inputStream()
 
     override fun create(name: String): Pair<Node, OutputStream> {
         val f = File(target, name)
-        if (!f.createNewFile()) throw IOException("already exists: $name")
+        if (!f.createNewFile()) throw IOException(tr("already exists: {}", name))
         return LocalNode(f, rootfs) to f.outputStream()
     }
 
     override fun mkdir(name: String): Node {
         val f = File(target, name)
-        if (!f.mkdir()) throw IOException("can't create folder: $name")
+        if (!f.mkdir()) throw IOException(tr("can't create folder: {}", name))
         return LocalNode(f, rootfs)
     }
 
@@ -69,7 +70,7 @@ class LocalNode(val file: File, private val rootfs: File? = null) : Node {
 
     override fun rename(newName: String) {
         val to = File(file.parentFile, newName)
-        if (Files.exists(to.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw IOException("already exists: $newName")
+        if (Files.exists(to.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) throw IOException(tr("already exists: {}", newName))
         if (!file.renameTo(to)) throw IOException("can't rename: $name")
     }
 }
@@ -77,9 +78,9 @@ class LocalNode(val file: File, private val rootfs: File? = null) : Node {
 object FileOps {
     /** null = in Ordnung, sonst was nicht stimmt. */
     fun nameProblem(name: String): String? = when {
-        name.isBlank() -> "name is missing"
-        name == "." || name == ".." || '/' in name || '\u0000' in name -> "can't be used as a name"
-        name.toByteArray().size > 255 -> "name is too long"
+        name.isBlank() -> tr("name is missing")
+        name == "." || name == ".." || '/' in name || '\u0000' in name -> tr("can't be used as a name")
+        name.toByteArray().size > 255 -> tr("name is too long")
         else -> null
     }
 
@@ -101,7 +102,7 @@ object FileOps {
 
     /** Kopiert [src] in den Ordner [into]. Überschreibt nie, sondern nimmt einen freien Namen. */
     fun copy(src: Node, into: Node, onFile: (String) -> Unit = {}): Copied {
-        if (src.dir && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException("a folder can't go into itself")
+        if (src.dir && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException(tr("a folder can't go into itself"))
         return copyTo(src, into, freeName(src.name, into.children().map { it.name }), onFile)
     }
 
@@ -125,13 +126,13 @@ object FileOps {
     /** Verschiebt; gelöscht wird das Original erst, wenn wirklich alles kopiert ist. */
     fun move(src: Node, into: Node, onFile: (String) -> Unit = {}): Copied {
         if (src is LocalNode && into is LocalNode) {
-            if (src.dir && !src.link && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException("a folder can't go into itself")
+            if (src.dir && !src.link && (into.id == src.id || into.id.startsWith(src.id.trimEnd('/') + "/"))) throw IOException(tr("a folder can't go into itself"))
             if (src.file.parentFile?.canonicalPath == into.id) return Copied(0, 0)
             val to = File(into.target, freeName(src.name, into.children().map { it.name }))
             if (src.file.renameTo(to)) return Copied(1, 0)
         }
         val r = copy(src, into, onFile)
-        if (r.skipped > 0) throw IOException("${src.name}: ${r.skipped} link(s) can't be moved, the original stays")
+        if (r.skipped > 0) throw IOException(tr("{}: {} link(s) can't be moved, the original stays", src.name, r.skipped))
         src.delete()
         return r
     }

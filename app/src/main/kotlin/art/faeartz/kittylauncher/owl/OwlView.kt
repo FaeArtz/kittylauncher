@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -469,7 +470,7 @@ fun Node(n: OwlNode, ctx: OwlContext, scope: NodeScope) {
                     ) { n.children.forEach { Node(it, ctx, NodeScope.Column(this)) } }
                 }
             }
-            else -> Text("${n.type} comes later", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = common(n, ctx, scope))
+            else -> Text(tr("{} comes later", n.type), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = common(n, ctx, scope))
         }
     }
 }

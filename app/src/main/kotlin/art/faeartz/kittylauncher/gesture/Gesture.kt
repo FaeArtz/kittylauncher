@@ -1,7 +1,9 @@
 package art.faeartz.kittylauncher.gesture
 
+import art.faeartz.kittylauncher.ui.tr
+
 /** Was eine Geste auf der Startseite macht. Gespeichert als Text: [id], bei [APP] mit dem Schlüssel der App dahinter. */
-enum class Gesture(val id: String, val label: String) {
+enum class Gesture(val id: String, label: String) {
     NONE("none", "nothing"),
     NOTIFICATIONS("notifications", "notifications"),
     SEARCH("search", "search"),
@@ -10,6 +12,8 @@ enum class Gesture(val id: String, val label: String) {
     SPEAK("speak", "speak"),
     LOCK("lock", "lock the screen"),
     APP("app", "open an app");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
 
     companion object {
         fun of(text: String?): Gesture = entries.firstOrNull { it.id == text?.substringBefore(':') } ?: NONE

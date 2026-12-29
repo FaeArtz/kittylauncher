@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.input.pointer.pointerInput
@@ -123,33 +124,33 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
             val r = rights
             if (describe) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "back" }.clickable { describe = false }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
-                    Text("a new widget", color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
+                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = tr("back") }.clickable { describe = false }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
+                    Text(tr("a new widget"), color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
                 }
                 DescribeWidget(app, Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) { onAsk(it) }
             } else if (apps) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "back" }.clickable { apps = false }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
-                    Text("from your apps", color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
+                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = tr("back") }.clickable { apps = false }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
+                    Text(tr("from your apps"), color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
                 }
                 SearchField(query) { query = it }
                 AndroidWidgetList(app, query, Modifier.weight(1f).fillMaxWidth()) { e -> if (activity != null) app.androidWidgets.add(activity, e, page, rows) { onDone(null) } }
             } else if (p == null) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("widgets", color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp, modifier = Modifier.weight(1f))
-                    Text("import .owl", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onImport).padding(10.dp))
-                    Text("×", color = Palette.pink, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = "close" }.clickable { onDone(null) }.padding(horizontal = 10.dp, vertical = 4.dp))
+                    Text(tr("widgets"), color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp, modifier = Modifier.weight(1f))
+                    Text(tr("import .owl"), color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.clickable(onClick = onImport).padding(10.dp))
+                    Text("×", color = Palette.pink, fontFamily = Mono, fontSize = 22.sp, modifier = Modifier.semantics { contentDescription = tr("close") }.clickable { onDone(null) }.padding(horizontal = 10.dp, vertical = 4.dp))
                 }
                 SearchField(query) { query = it }
-                Text("→ widgets from your android apps", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { query = ""; apps = true }.padding(vertical = 6.dp))
-                Text("→ describe one, your agent builds it", color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { describe = true }.padding(vertical = 6.dp))
+                Text(tr("→ widgets from your android apps"), color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { query = ""; apps = true }.padding(vertical = 6.dp))
+                Text(tr("→ describe one, your agent builds it"), color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().clickable { describe = true }.padding(vertical = 6.dp))
                 val filters = remember(shelf) { Shelf.filters(shelf) }
                 if (filter !in filters) filter = Shelf.ALL
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (shelf.any { it.needsLinux }) Text((if (noLinux) "✓ " else "") + "without linux", color = if (noLinux) Palette.background else Palette.cyan, fontFamily = Mono, fontSize = 13.sp,
+                    if (shelf.any { it.needsLinux }) Text((if (noLinux) "✓ " else "") + tr("without linux"), color = if (noLinux) Palette.background else Palette.cyan, fontFamily = Mono, fontSize = 13.sp,
                         modifier = Modifier.background(if (noLinux) Palette.cyan else Palette.surfaceHigh, RoundedCornerShape(8.dp))
                             .toggleable(noLinux, role = androidx.compose.ui.semantics.Role.Switch) { noLinux = it }.padding(horizontal = 12.dp, vertical = 7.dp))
-                    for (f in filters) Text("$f ${Shelf.find(shelf, "", f, noLinux).size}", color = if (f == filter) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 13.sp,
+                    for (f in filters) Text("${tr(f)} ${Shelf.find(shelf, "", f, noLinux).size}", color = if (f == filter) Palette.background else Palette.foreground, fontFamily = Mono, fontSize = 13.sp,
                         modifier = Modifier.background(if (f == filter) Palette.pink else Palette.surfaceHigh, RoundedCornerShape(8.dp))
                             .clickable { filter = f }.padding(horizontal = 12.dp, vertical = 7.dp))
                 }
@@ -164,21 +165,21 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
                         val res = store
                         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             when {
-                                res == null -> Text("loading store…", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                                res == null -> Text(tr("loading store…"), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
                                 res.entries.isEmpty() || res.offline -> {
-                                    Text(if (res.offline) "offline, last known store" else "can't reach the store: ${res.error ?: "empty"}",
+                                    Text(if (res.offline) tr("offline, last known store") else tr("can't reach the store: {}", res.error ?: tr("empty")),
                                         color = if (res.offline) Palette.dim else Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
-                                    OutlineButton("try again") { store = null; scope.launch { store = client.catalog() } }
+                                    OutlineButton(tr("try again")) { store = null; scope.launch { store = client.catalog() } }
                                 }
                             }
-                            if (shown.isEmpty() && entries != null && res != null) Text("nothing found", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+                            if (shown.isEmpty() && entries != null && res != null) Text(tr("nothing found"), color = Palette.dim, fontFamily = Mono, fontSize = 13.sp)
                         }
                     }
                 }
             } else {
                 val item = shelf.firstOrNull { if (p is Pick.Store) it.store?.id == p.e.id else it.local?.id == (p as Pick.Local).e.id }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = "back" }.clickable { pick = null }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
+                    Text("‹", color = Palette.pink, fontFamily = Mono, fontSize = 24.sp, modifier = Modifier.semantics { contentDescription = tr("back") }.clickable { pick = null }.padding(end = 14.dp, top = 2.dp, bottom = 2.dp))
                     Text(when (p) { is Pick.Local -> p.e.title; is Pick.Store -> p.e.name }, color = Palette.lilac, fontFamily = Mono, fontSize = 20.sp)
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -187,26 +188,26 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
                         Picture(item, client, pictures, Modifier.widthIn(max = 480.dp).fillMaxWidth(item.w.coerceAtMost(GRID_COLS) / GRID_COLS.toFloat()))
                     }
                     if (p is Pick.Store) {
-                        Text(listOf(p.e.author.ifBlank { null }?.let { "by $it" }, "v${p.e.version}", p.e.license.ifBlank { null }, "${p.e.w}×${p.e.h}").filterNotNull().joinToString(" · "),
+                        Text(listOf(p.e.author.ifBlank { null }?.let { tr("by {}", it) }, "v${p.e.version}", p.e.license.ifBlank { null }, "${p.e.w}×${p.e.h}").filterNotNull().joinToString(" · "),
                             color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
                     }
                     when {
                         problem != null -> {
-                            Text("not possible: $problem", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
-                            OutlineButton("back") { pick = null }
+                            Text(tr("not possible: {}", problem), color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+                            OutlineButton(tr("back")) { pick = null }
                         }
-                        r == null -> Text(if (p is Pick.Store) "loading and checking…" else "…", color = Palette.dim, fontFamily = Mono)
+                        r == null -> Text(if (p is Pick.Store) tr("loading and checking…") else "…", color = Palette.dim, fontFamily = Mono)
                         r.has("error") -> {
-                            Text("can't be loaded: line ${r.optInt("line")}: ${r.optString("error")}", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
-                            OutlineButton("back") { pick = null }
+                            Text(tr("can't be loaded: line {}: {}", r.optInt("line"), r.optString("error")), color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+                            OutlineButton(tr("back")) { pick = null }
                         }
                         else -> {
-                            r.optString("description").takeIf { it.isNotEmpty() }?.let { Text(it, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp) }
+                            r.optString("description").takeIf { it.isNotEmpty() }?.let { Text(tr(it), color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp) }
                             val extra = added
                             if (extra != null && extra.length() > 0) {
-                                Text("new in this version:", color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
+                                Text(tr("new in this version:"), color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp)
                                 Rights(extra)
-                                Text("already before:", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                                Text(tr("already before:"), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
                             }
                             Rights(r)
                         }
@@ -216,7 +217,7 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
                 // Was man importiert hat, muss man auch loswerden, gerade wenn es kaputt ist
                 val drop: @Composable (String) -> Unit = { id ->
                     val tiles = widgets.placements.value.count { it.widget == id }
-                    OutlineButton(if (tiles > 0) "uninstall ($tiles tile${if (tiles == 1) "" else "s"})" else "uninstall", Palette.dim) {
+                    OutlineButton(if (tiles == 1) tr("uninstall (1 tile)") else if (tiles > 1) tr("uninstall ({} tiles)", tiles) else tr("uninstall"), Palette.dim) {
                         widgets.uninstall(id)
                         refresh++
                         pick = null
@@ -233,7 +234,7 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
                         if (mine != null) drop(mine)
                         if (update) {
                             drop("store:${(p as Pick.Store).e.id}")
-                            if (newer) OutlineButton("update") {
+                            if (newer) OutlineButton(tr("update")) {
                                 val e = (p as Pick.Store).e
                                 client.install(e, source ?: return@OutlineButton)
                                 widgets.reload("store:${e.id}")
@@ -241,7 +242,7 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
                                 pick = null
                             }
                         }
-                        OutlineButton(if (newer) "update + add another" else if (update) "add another" else "add") {
+                        OutlineButton(if (newer) tr("update + add another") else if (update) tr("add another") else tr("add")) {
                             val src = source ?: return@OutlineButton
                             val entry = when (p) {
                                 is Pick.Local -> p.e
@@ -258,7 +259,7 @@ fun WidgetShelf(app: KittyApp, page: Int, rows: Int, onImport: () -> Unit, onAsk
                             val h = size?.optDouble(1, 2.0)?.toInt() ?: 2
                             onDone(widgets.add(entry, w, h, page, GRID_COLS, rows))
                         }
-                        OutlineButton("back") { pick = null }
+                        OutlineButton(tr("back")) { pick = null }
                     }
                 }
             }
@@ -272,9 +273,9 @@ private fun SearchField(query: String, onQuery: (String) -> Unit) {
         Text("❯ ", color = Palette.pink, fontFamily = Mono, fontSize = 15.sp)
         BasicTextField(query, onQuery, Modifier.weight(1f).padding(vertical = 11.dp), singleLine = true,
             textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp), cursorBrush = SolidColor(Palette.pink),
-            decorationBox = { inner -> if (query.isEmpty()) Text("search widgets…", color = Palette.dim, fontFamily = Mono, fontSize = 15.sp); inner() })
+            decorationBox = { inner -> if (query.isEmpty()) Text(tr("search widgets…"), color = Palette.dim, fontFamily = Mono, fontSize = 15.sp); inner() })
         if (query.isNotEmpty()) Text("×", color = Palette.dim, fontFamily = Mono, fontSize = 18.sp,
-            modifier = Modifier.semantics { contentDescription = "clear" }.clickable { onQuery("") }.padding(8.dp))
+            modifier = Modifier.semantics { contentDescription = tr("clear") }.clickable { onQuery("") }.padding(8.dp))
     }
 }
 
@@ -284,11 +285,11 @@ private fun ShelfCard(item: ShelfItem, client: StoreClient, pictures: MutableMap
         Picture(item, client, pictures, Modifier.fillMaxWidth())
         Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(item.name, color = Palette.foreground, fontFamily = Mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-            if (item.fresh) Text("new ", color = Palette.pink, fontFamily = Mono, fontSize = 10.sp)
+            if (item.fresh) Text(tr("new "), color = Palette.pink, fontFamily = Mono, fontSize = 10.sp)
             when (item.state) {
-                ShelfItem.State.UPDATE -> Text("update", color = Palette.pink, fontFamily = Mono, fontSize = 10.sp)
-                ShelfItem.State.INSTALLED -> Text("installed", color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
-                ShelfItem.State.IMPORTED -> Text("imported", color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
+                ShelfItem.State.UPDATE -> Text(tr("update"), color = Palette.pink, fontFamily = Mono, fontSize = 10.sp)
+                ShelfItem.State.INSTALLED -> Text(tr("installed"), color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
+                ShelfItem.State.IMPORTED -> Text(tr("imported"), color = Palette.violet, fontFamily = Mono, fontSize = 10.sp)
                 else -> Text("${item.w}×${item.h}", color = Palette.dim, fontFamily = Mono, fontSize = 10.sp)
             }
         }
@@ -315,15 +316,15 @@ private fun Picture(item: ShelfItem, client: StoreClient, pictures: MutableMap<S
 internal fun Rights(r: JSONObject) {
     fun list(k: String): List<String> = r.optJSONArray(k)?.let { a -> (0 until a.length()).map { a.optString(it) } } ?: emptyList()
     val groups = listOf(
-        "runs in Arch" to list("commands"),
-        "connects to" to list("hosts"),
-        "shows web pages, which load what they want" to list("pages"),
-        "reads files in Arch" to list("files"),
-        "reads from the phone" to list("android"),
-        "can trigger" to list("actions"),
+        tr("runs in Arch") to list("commands"),
+        tr("connects to") to list("hosts"),
+        tr("shows web pages, which load what they want") to list("pages"),
+        tr("reads files in Arch") to list("files"),
+        tr("reads from the phone") to list("android"),
+        tr("can trigger") to list("actions"),
     ).filter { it.second.isNotEmpty() }
     if (groups.isEmpty()) {
-        Text("this widget only displays things: no commands, no network, no files.", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+        Text(tr("this widget only displays things: no commands, no network, no files."), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
         return
     }
     Column(Modifier.border(1.dp, Palette.selection, RoundedCornerShape(6.dp)).padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {

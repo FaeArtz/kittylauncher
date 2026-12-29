@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.apps
 
+import art.faeartz.kittylauncher.ui.tr
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -66,7 +67,7 @@ private fun Permission.open(from: Activity) {
 
 @Composable
 internal fun PermissionSection(app: KittyApp, from: Activity) {
-    Text("what kittylauncher may do on your phone. it asks when you use something that needs it, never before. tap one to change it in android.",
+    Text(tr("what kittylauncher may do on your phone. it asks when you use something that needs it, never before. tap one to change it in android."),
         color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
     val all = Permission.entries.map { it to it.granted(app) }.filter { it.second != null }
     for ((p, on) in all) Row(Modifier.fillMaxWidth().clickable { p.open(from) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -74,9 +75,9 @@ internal fun PermissionSection(app: KittyApp, from: Activity) {
             Text(p.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
             Text(p.why, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         }
-        Text(if (on == true) "allowed" else "no", color = if (on == true) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+        Text(if (on == true) tr("allowed") else tr("no"), color = if (on == true) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
     }
-    Text("android gives these without asking", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp, bottom = 6.dp))
+    Text(tr("android gives these without asking"), color = Palette.pink, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(top = 20.dp, bottom = 6.dp))
     for (why in Permission.QUIET.values.distinct()) Text("· $why", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 2.dp))
-    Text("what single widgets may do: long press the tile → more → permissions", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
+    Text(tr("what single widgets may do: long press the tile → more → permissions"), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 16.dp))
 }

@@ -1,10 +1,12 @@
 package art.faeartz.kittylauncher.apps
 
+import art.faeartz.kittylauncher.ui.tr
+
 /**
  * Unterseiten der Einstellungen. Auf [label] verweisen Hinweise im Launcher ("settings → microphone") und die
  * Antworten von purr: beim Umbenennen dort mitziehen.
  */
-enum class SettingsPage(val id: String, val label: String, val group: String) {
+enum class SettingsPage(val id: String, label: String, group: String) {
     LOOK("look", "look", "appearance"),
     COLORS("colors", "colors and icons", "appearance"),
     HOME("home", "home and apps", "appearance"),
@@ -19,6 +21,10 @@ enum class SettingsPage(val id: String, val label: String, val group: String) {
     UPDATES("updates", "updates", "kittylauncher"),
     BACKUP("backup", "backup", "kittylauncher"),
     LAUNCHER("launcher", "launcher", "kittylauncher");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+    private val groupEnglish = group
+    val group: String get() = tr(groupEnglish)
 
     companion object {
         /** null = Übersicht. */

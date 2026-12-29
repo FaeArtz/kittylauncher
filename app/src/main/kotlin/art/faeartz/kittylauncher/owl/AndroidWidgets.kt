@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.Activity
 import android.appwidget.AppWidgetHost
 import android.appwidget.AppWidgetHostView
@@ -98,7 +99,7 @@ class AndroidWidgets(private val app: KittyApp) {
     fun again(from: Activity, p: Placement) {
         val which = ComponentName.unflattenFromString(p.widget.removePrefix(PREFIX))
         val info = runCatching { manager.installedProviders }.getOrDefault(emptyList()).firstOrNull { it.provider == which }
-        if (info == null) toast("the app of this widget is not installed") else bind(from, info) { remember(p.instance, it) }
+        if (info == null) toast(tr("the app of this widget is not installed")) else bind(from, info) { remember(p.instance, it) }
     }
 
     /** Einstellungen des Widgets, wenn die App welche hat. */
@@ -113,13 +114,13 @@ class AndroidWidgets(private val app: KittyApp) {
 
     private fun bind(from: Activity, info: AppWidgetProviderInfo, done: (Int) -> Unit) {
         cancel()
-        val id = runCatching { host.allocateAppWidgetId() }.getOrElse { toast("android gives no widget: ${it.message}"); return }
+        val id = runCatching { host.allocateAppWidgetId() }.getOrElse { toast(tr("android gives no widget: {}", it.message)); return }
         val p = Pending(id, info, done)
         pending = p
         if (runCatching { manager.bindAppWidgetIdIfAllowed(id, info.profile, info.provider, null) }.getOrDefault(false)) { bound(from, p); return }
         val ask = Intent(AppWidgetManager.ACTION_APPWIDGET_BIND).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id)
             .putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, info.provider).putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER_PROFILE, info.profile)
-        @Suppress("DEPRECATION") runCatching { from.startActivityForResult(ask, ASK_BIND) }.onFailure { cancel(); toast("your phone doesn't let other launchers add widgets") }
+        @Suppress("DEPRECATION") runCatching { from.startActivityForResult(ask, ASK_BIND) }.onFailure { cancel(); toast(tr("your phone doesn't let other launchers add widgets")) }
     }
 
     private fun bound(from: Activity, p: Pending) {
@@ -127,7 +128,7 @@ class AndroidWidgets(private val app: KittyApp) {
             val both = AppWidgetProviderInfo.WIDGET_FEATURE_CONFIGURATION_OPTIONAL or AppWidgetProviderInfo.WIDGET_FEATURE_RECONFIGURABLE
             it and both == both
         }
-        if (p.info.configure == null || optional) finish(p) else if (!openConfigure(from, p.id)) { cancel(); toast("the app did not open its settings") }
+        if (p.info.configure == null || optional) finish(p) else if (!openConfigure(from, p.id)) { cancel(); toast(tr("the app did not open its settings")) }
     }
 
     private fun openConfigure(from: Activity, id: Int): Boolean =

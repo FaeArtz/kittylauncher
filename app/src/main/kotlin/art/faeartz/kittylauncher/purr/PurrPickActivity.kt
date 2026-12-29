@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.purr
 
+import art.faeartz.kittylauncher.ui.tr
 import android.net.Uri
 import android.os.Bundle
 import android.provider.OpenableColumns
@@ -32,7 +33,7 @@ class PurrPickActivity : ComponentActivity() {
         val p = pending.remove(key) ?: return finish()
         answered = true
         if (uris.isEmpty()) {
-            p.done.complete(Reply.None("nothing selected"))
+            p.done.complete(Reply.None(tr("nothing selected")))
             finish()
             return
         }
@@ -43,7 +44,7 @@ class PurrPickActivity : ComponentActivity() {
                     contentResolver.openInputStream(u)?.use { i -> File(p.outDir, name).outputStream().use { i.copyTo(it) } }
                 }
                 Reply.Ok()
-            }.getOrElse { Reply.Error("copying failed: ${it.message}") }
+            }.getOrElse { Reply.Error(tr("copying failed: {}", it.message)) }
             p.done.complete(reply)
         }
         finish()
@@ -55,7 +56,7 @@ class PurrPickActivity : ComponentActivity() {
 
     override fun onDestroy() {
         // Weggewischt, ohne zu wählen: das Skript nicht bis zum Zeitlimit warten lassen
-        if (!answered && isFinishing) pending.remove(key)?.done?.complete(Reply.None("selection cancelled"))
+        if (!answered && isFinishing) pending.remove(key)?.done?.complete(Reply.None(tr("selection cancelled")))
         super.onDestroy()
     }
 

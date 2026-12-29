@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.files
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.ContentResolver
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
@@ -27,11 +28,11 @@ class SafRemote(private val resolver: ContentResolver, private val folders: Purr
     }
 
     private fun parentOf(path: String): PurrFolders.Entry =
-        if ('/' !in path) root else byPath[path.substringBeforeLast('/')] ?: throw IOException("folder missing: ${path.substringBeforeLast('/')}")
+        if ('/' !in path) root else byPath[path.substringBeforeLast('/')] ?: throw IOException(tr("folder missing: {}", path.substringBeforeLast('/')))
 
     override fun read(path: String, dest: File) {
-        val e = byPath[path] ?: throw IOException("no longer exists")
-        resolver.openInputStream(e.uri)?.use { i -> dest.outputStream().use { i.copyTo(it) } } ?: throw IOException("reading failed")
+        val e = byPath[path] ?: throw IOException(tr("no longer exists"))
+        resolver.openInputStream(e.uri)?.use { i -> dest.outputStream().use { i.copyTo(it) } } ?: throw IOException(tr("reading failed"))
     }
 
     override fun write(path: String, src: File): FolderSync.Meta {
@@ -39,7 +40,7 @@ class SafRemote(private val resolver: ContentResolver, private val folders: Purr
         val e = byPath[path] ?: run {
             create(path, PurrFolders.mimeOf(name)).also { byPath[path] = it }
         }
-        resolver.openOutputStream(e.uri, "wt")?.use { o -> src.inputStream().use { it.copyTo(o) } } ?: throw IOException("writing failed")
+        resolver.openOutputStream(e.uri, "wt")?.use { o -> src.inputStream().use { it.copyTo(o) } } ?: throw IOException(tr("writing failed"))
         return stat(e) ?: FolderSync.Meta(false, src.length(), System.currentTimeMillis())
     }
 
@@ -64,18 +65,18 @@ class SafRemote(private val resolver: ContentResolver, private val folders: Purr
         val dir = path.substringBeforeLast('/', "")
         val siblings = byPath.keys.filter { it.substringBeforeLast('/', "") == dir }.map { it.substringAfterLast('/') }
         FileNames.androidProblem(name, siblings)?.let { throw IOException(it) }
-        val uri = DocumentsContract.createDocument(resolver, parentOf(path).uri, mime, name) ?: throw IOException("creating failed")
+        val uri = DocumentsContract.createDocument(resolver, parentOf(path).uri, mime, name) ?: throw IOException(tr("creating failed"))
         val actual = resolver.query(uri, arrayOf(Document.COLUMN_DISPLAY_NAME), null, null, null)?.use { c -> if (c.moveToFirst()) c.getString(0) else null }
         if (actual != null && actual != name) {
             DocumentsContract.deleteDocument(resolver, uri) // gerade erst von uns angelegt und noch leer
-            throw IOException("android would call it \"$actual\", it stays in linux only")
+            throw IOException(tr("android would call it \"{}\", it stays in linux only", actual))
         }
         return PurrFolders.Entry(root.tree, DocumentsContract.getDocumentId(uri), name, mime, 0, 0)
     }
 
     override fun delete(path: String) {
         val e = byPath[path] ?: return
-        if (!DocumentsContract.deleteDocument(resolver, e.uri)) throw IOException("deleting failed")
+        if (!DocumentsContract.deleteDocument(resolver, e.uri)) throw IOException(tr("deleting failed"))
         byPath.remove(path)
     }
 }

@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.bar
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
@@ -46,7 +47,7 @@ class AssistActivity : KittyActivity() {
     private var calls by mutableIntStateOf(0)
     private var micGranted: (() -> Unit)? = null
     private val askMic = registerForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
-        if (ok) micGranted?.invoke() else toast("microphone permission missing: app info → permissions")
+        if (ok) micGranted?.invoke() else toast(tr("microphone permission missing: app info → permissions"))
         micGranted = null
     }
 

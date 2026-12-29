@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.pet
 
+import art.faeartz.kittylauncher.ui.tr
 import android.graphics.Bitmap
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -178,7 +179,7 @@ fun PetDialog(app: KittyApp, instance: String, onDismiss: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Box(Modifier.fillMaxWidth().border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(12.dp)) {
-                if (name.isEmpty()) Text("give it a name", color = Palette.dim, fontFamily = Mono, fontSize = 14.sp)
+                if (name.isEmpty()) Text(tr("give it a name"), color = Palette.dim, fontFamily = Mono, fontSize = 14.sp)
                 BasicTextField(name, { name = it.take(16).replace("\n", ""); host.command("name:$name") }, Modifier.fillMaxWidth(), singleLine = true,
                     textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp), cursorBrush = SolidColor(Palette.pink), keyboardOptions = KeyboardOptions(autoCorrectEnabled = false))
             }
@@ -191,22 +192,22 @@ fun PetDialog(app: KittyApp, instance: String, onDismiss: () -> Unit) {
                         Column(Modifier.weight(1f).border(1.dp, if (on) Palette.pink else Palette.surfaceHigh, RoundedCornerShape(6.dp))
                             .clickable { if (!on) host.command("species:$id") }.padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                             Pixels(image, Modifier.fillMaxWidth().aspectRatio(64f / 48f))
-                            Text(id, color = if (on) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
+                            Text(tr(id), color = if (on) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 9.sp, maxLines = 1)
                         }
                     }
                 }
             }
-            Check("in the colors of your theme", tinted) { host.command("tinted:${if (it) 1 else 0}") }
-            Check("no background, just the pet", m.optBoolean("bare")) { host.command("bare:${if (it) 1 else 0}") }
+            Check(tr("in the colors of your theme"), tinted) { host.command("tinted:${if (it) 1 else 0}") }
+            Check(tr("no background, just the pet"), m.optBoolean("bare")) { host.command("bare:${if (it) 1 else 0}") }
             val days = ((System.currentTimeMillis() - m.optLong("born")) / 86_400_000).coerceAtLeast(0)
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("♥\uFE0E".repeat(level), color = Palette.pink, fontFamily = Mono, fontSize = 15.sp)
                 Text("♡\uFE0E".repeat(5 - level), color = Palette.dim, fontFamily = Mono, fontSize = 15.sp)
-                Text(if (days == 0L) "  new here" else "  with you for $days day${if (days == 1L) "" else "s"}", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+                Text(if (days == 0L) tr("  new here") else if (days == 1L) tr("  with you for 1 day") else tr("  with you for {} days", days), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             }
             val likes = species.firstOrNull { it.getString("id") == m.optString("species") }?.optJSONArray("likes").texts()
             val tasted = m.optJSONArray("tasted").texts()
-            Text("food · tap to give it", color = Palette.lilac, fontFamily = Mono, fontSize = 12.sp)
+            Text(tr("food · tap to give it"), color = Palette.lilac, fontFamily = Mono, fontSize = 12.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (id in catalog.optJSONArray("food").texts()) {
                     val love = id in tasted && id in likes
@@ -216,12 +217,12 @@ fun PetDialog(app: KittyApp, instance: String, onDismiss: () -> Unit) {
             val finds = m.optJSONArray("finds").texts()
             val placed = m.optJSONArray("placed").texts()
             val all = catalog.optJSONArray("finds").texts()
-            Text("things it found · ${finds.size} of ${all.size}", color = Palette.lilac, fontFamily = Mono, fontSize = 12.sp)
-            Text(if (finds.isEmpty()) "once it trusts you, it brings something back when you were away for a while." else "tap to put up to three on display.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
+            Text(tr("things it found · {} of {}", finds.size, all.size), color = Palette.lilac, fontFamily = Mono, fontSize = 12.sp)
+            Text(if (finds.isEmpty()) tr("once it trusts you, it brings something back when you were away for a while.") else tr("tap to put up to three on display."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 for (id in all) Icon(id, if (id in placed) Palette.pink else Palette.surfaceHigh, dark = id !in finds) { if (id in finds) host.command("place:$id") }
             }
-            OutlineButton("done", onClick = onDismiss)
+            OutlineButton(tr("done"), onClick = onDismiss)
         }
     }
 }
@@ -235,7 +236,7 @@ private fun Check(text: String, on: Boolean, change: (Boolean) -> Unit) = Row(Mo
 @Composable
 private fun Icon(id: String, edge: Color, dark: Boolean, tap: () -> Unit) {
     val image = remember(id) { picture(9, 8) { Native.petIcon(id, it) } }
-    Box(Modifier.size(38.dp).border(1.dp, edge, RoundedCornerShape(6.dp)).clickable(onClick = tap).semantics { contentDescription = if (dark) "not found yet" else id }.padding(6.dp)) {
+    Box(Modifier.size(38.dp).border(1.dp, edge, RoundedCornerShape(6.dp)).clickable(onClick = tap).semantics { contentDescription = if (dark) tr("not found yet") else tr(when (id) { "shell" -> "seashell"; "key" -> "old key"; else -> id }) }.padding(6.dp)) {
         Pixels(image, Modifier.fillMaxSize(), tint = if (dark) Palette.selection else null)
     }
 }

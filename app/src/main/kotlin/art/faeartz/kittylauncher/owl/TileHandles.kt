@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,7 +28,11 @@ import art.faeartz.kittylauncher.ui.Style
 import kotlin.math.roundToInt
 
 /** Rand einer Kachel, an dem man zieht. */
-enum class Side(val label: String) { LEFT("left"), TOP("top"), RIGHT("right"), BOTTOM("bottom") }
+enum class Side(label: String) { LEFT("left"), TOP("top"), RIGHT("right"), BOTTOM("bottom");
+
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+}
 
 /** Nach dem langen Drücken: Rahmen mit Griffen um die Kachel, darunter das Wichtigste. Alles Weitere steht hinter "more". */
 @Composable
@@ -60,7 +65,7 @@ fun BoxWithConstraintsScope.TileHandles(app: KittyApp, drag: TileDrag, p: Placem
         }).let { Offset(it.x.coerceIn(edge, constraints.maxWidth - edge), it.y.coerceIn(edge, constraints.maxHeight - edge)) } // am Displayrand nicht abgeschnitten
         Box(
             Modifier.offset { IntOffset((center.x - touch / 2).roundToInt(), (center.y - touch / 2).roundToInt()) }.size(HANDLE)
-                .semantics { contentDescription = "resize ${side.label}" }
+                .semantics { contentDescription = tr("resize {}", side.label) }
                 .pointerInput(p, side) {
                     // Der Griff wandert mit dem Rahmen: gemessen wird deshalb am Finger auf der Seite
                     var from = Offset.Zero
@@ -94,9 +99,9 @@ fun BoxWithConstraintsScope.TileHandles(app: KittyApp, drag: TileDrag, p: Placem
             .background(Palette.surface, RoundedCornerShape(8.dp)).padding(2.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        OutlineButton("more", Palette.lilac) { drag.more = true }
-        OutlineButton("remove") { app.widgets.remove(p); drag.menu = null }
-        OutlineButton("done") { drag.menu = null }
+        OutlineButton(tr("more"), Palette.lilac) { drag.more = true }
+        OutlineButton(tr("remove")) { app.widgets.remove(p); drag.menu = null }
+        OutlineButton(tr("done")) { drag.menu = null }
     }
 }
 

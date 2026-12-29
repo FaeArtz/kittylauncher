@@ -1,5 +1,7 @@
 package art.faeartz.kittylauncher.welcome
 
+import art.faeartz.kittylauncher.ui.tr
+import art.faeartz.kittylauncher.ui.Lang
 import android.app.role.RoleManager
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -66,7 +68,7 @@ fun Welcome(app: KittyApp, onDone: () -> Unit) {
             if (step != WelcomeStep.Hello) {
                 Text(step.title, color = Palette.lilac, fontFamily = Mono, fontSize = 24.sp)
                 Spacer(Modifier.height(12.dp))
-                if (restored && step == WelcomeStep.steps(true)[1]) Body("your backup is back. a few things belong to this phone and are still missing.")
+                if (restored && step == WelcomeStep.steps(true)[1]) Body(tr("your backup is back. a few things belong to this phone and are still missing."))
             }
             when (step) {
                 WelcomeStep.Hello -> Hello()
@@ -79,13 +81,13 @@ fun Welcome(app: KittyApp, onDone: () -> Unit) {
         }
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            step.previous(restored)?.let { p -> OutlineButton("back", Palette.dim) { step = p } }
+            step.previous(restored)?.let { p -> OutlineButton(tr("back"), Palette.dim) { step = p } }
             Spacer(Modifier.weight(1f))
-            if (next == null) OutlineButton("done") { onDone() }
+            if (next == null) OutlineButton(tr("done")) { onDone() }
             else {
-                if (step != WelcomeStep.Hello) Text("skip", color = Palette.dim, fontFamily = Mono, fontSize = 14.sp,
+                if (step != WelcomeStep.Hello) Text(tr("skip"), color = Palette.dim, fontFamily = Mono, fontSize = 14.sp,
                     modifier = Modifier.clickable { step = next }.padding(8.dp))
-                OutlineButton(if (step == WelcomeStep.Hello) "go" else "next") { step = next }
+                OutlineButton(if (step == WelcomeStep.Hello) tr("go") else tr("next")) { step = next }
             }
         }
     }
@@ -119,27 +121,30 @@ private fun Dots(step: WelcomeStep, restored: Boolean) {
 private fun Hello() {
     Spacer(Modifier.height(32.dp))
     Text("kittylauncher", color = Palette.lilac, fontFamily = Mono, fontSize = 34.sp)
-    Text(">_ hello", color = Palette.pink, fontFamily = Mono, fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp))
+    Text(tr(">_ hello"), color = Palette.pink, fontFamily = Mono, fontSize = 18.sp, modifier = Modifier.padding(top = 4.dp))
     Spacer(Modifier.height(24.dp))
-    Body("a launcher with a real arch linux inside, no root needed.")
-    Body("the bar at the bottom: a few letters open apps, whole sentences go to an agent.")
-    Body("swipe sideways: widgets. swipe up: all apps.")
+    Body(tr("a launcher with a real arch linux inside, no root needed."))
+    Body(tr("the bar at the bottom: a few letters open apps, whole sentences go to an agent."))
+    Body(tr("swipe sideways: widgets. swipe up: all apps."))
     Spacer(Modifier.height(16.dp))
-    Body("a few questions and you're ready. you can skip everything and change it later in the settings.", dim = true)
+    Body(tr("a few questions and you're ready. you can skip everything and change it later in the settings."), dim = true)
     val context = LocalContext.current
-    Link("restore a backup") { context.startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(context, art.faeartz.kittylauncher.apps.SettingsPage.BACKUP)) }
+    val prefs = (context.applicationContext as KittyApp).prefs
+    val other = if (prefs.lang == Lang.ENGLISH) Lang.GERMAN else Lang.ENGLISH
+    Link(if (other == Lang.GERMAN) tr("auf deutsch umstellen") else tr("switch to english")) { prefs.chooseLang(context, other) }
+    Link(tr("restore a backup")) { context.startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(context, art.faeartz.kittylauncher.apps.SettingsPage.BACKUP)) }
 }
 
 @Composable
 private fun LauncherStep(status: SystemStatus, refresh: () -> Unit) {
     val context = LocalContext.current
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
-    Body("to make the home button lead here, kittylauncher has to be your default launcher.")
+    Body(tr("to make the home button lead here, kittylauncher has to be your default launcher."))
     Spacer(Modifier.height(16.dp))
-    State(status.isHome, "is your default launcher", "is not your default launcher yet")
+    State(status.isHome, tr("is your default launcher"), tr("is not your default launcher yet"))
     Spacer(Modifier.height(16.dp))
     if (!status.isHome) {
-        OutlineButton("set as default") {
+        OutlineButton(tr("set as default")) {
             val roles = context.getSystemService(RoleManager::class.java)
             // Nach zweimal Ablehnen zeigt Android den Dialog nicht mehr: dann die Systemseite
             val intent = roles?.takeIf { it.isRoleAvailable(RoleManager.ROLE_HOME) }?.createRequestRoleIntent(RoleManager.ROLE_HOME)
@@ -147,21 +152,21 @@ private fun LauncherStep(status: SystemStatus, refresh: () -> Unit) {
                 .onFailure { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
         }
         Spacer(Modifier.height(8.dp))
-        Link("nothing happens? open the system page") { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
+        Link(tr("nothing happens? open the system page")) { context.startActivity(Intent(Settings.ACTION_HOME_SETTINGS)) }
     }
 }
 
 @Composable
 private fun LookStep(app: KittyApp) {
     val p = app.prefs
-    Body("app icons, or a plain text list in terminal style?")
+    Body(tr("app icons, or a plain text list in terminal style?"))
     Spacer(Modifier.height(8.dp))
-    Choice("icons + text", null, p.showIcons) { p.chooseIcons(true) }
-    Choice("text only", null, !p.showIcons) { p.chooseIcons(false) }
+    Choice(tr("icons + text"), null, p.showIcons) { p.chooseIcons(true) }
+    Choice(tr("text only"), null, !p.showIcons) { p.chooseIcons(false) }
     Spacer(Modifier.height(20.dp))
-    Body("keyboard layout for linux apps:")
+    Body(tr("keyboard layout for linux apps:"))
     Spacer(Modifier.height(8.dp))
-    for ((id, label) in listOf("de" to "german", "us" to "english (us)")) {
+    for ((id, label) in listOf("de" to tr("german"), "us" to tr("english (us)"))) {
         Choice(label, null, p.layout == id) {
             p.chooseLayout(id)
             runCatching { Native.waylandLayout(id) }
@@ -172,10 +177,10 @@ private fun LookStep(app: KittyApp) {
 @Composable
 private fun AgentStep(app: KittyApp) {
     val p = app.prefs
-    Body("which agent gets whole sentences from the bar? it is only installed on first use, and you get asked before.")
+    Body(tr("which agent gets whole sentences from the bar? it is only installed on first use, and you get asked before."))
     Spacer(Modifier.height(8.dp))
     for (a in Agent.entries) Choice(a.label, a.about, p.agent == a) { p.chooseAgent(a) }
-    Choice("ask every time", "no default", p.agent == null) { p.chooseAgent(null) }
+    Choice(tr("ask every time"), tr("no default"), p.agent == null) { p.chooseAgent(null) }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -185,20 +190,20 @@ private fun PermissionsStep(status: SystemStatus, refresh: () -> Unit) {
     val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { refresh() }
     val askBattery = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { refresh() }
 
-    Section("notifications")
-    Body("for \"linux is running\" and when a linux window wants to open from the background.", dim = true)
-    State(status.notifications, "allowed", "not allowed")
+    Section(tr("notifications"))
+    Body(tr("for \"linux is running\" and when a linux window wants to open from the background."), dim = true)
+    State(status.notifications, tr("allowed"), tr("not allowed"))
     if (!status.notifications && Build.VERSION.SDK_INT >= 33) {
         Spacer(Modifier.height(8.dp))
-        OutlineButton("allow") { askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        OutlineButton(tr("allow")) { askNotify.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
     }
 
-    Section("battery")
-    Body("without an exception android stops linux in the background after a while.", dim = true)
-    State(status.batteryFree, "not restricted", "restricted")
+    Section(tr("battery"))
+    Body(tr("without an exception android stops linux in the background after a while."), dim = true)
+    State(status.batteryFree, tr("not restricted"), tr("restricted"))
     if (!status.batteryFree) {
         Spacer(Modifier.height(8.dp))
-        OutlineButton("allow exception") {
+        OutlineButton(tr("allow exception")) {
             @Suppress("BatteryLife")
             val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${context.packageName}"))
             runCatching { askBattery.launch(i) }.onFailure { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }
@@ -207,20 +212,20 @@ private fun PermissionsStep(status: SystemStatus, refresh: () -> Unit) {
 
     // Den Phantom-Process-Killer gibt es erst ab Android 12
     if (Build.VERSION.SDK_INT < 31) return
-    Section("background processes")
-    Body("android 12 and newer stops linux programs when too many are running (\"phantom process killer\"). " +
-        "to switch that off: developer options → \"disable child process restrictions\", " +
-        "or on a pc:", dim = true)
+    Section(tr("background processes"))
+    Body(tr("android 12 and newer stops linux programs when too many are running (\"phantom process killer\"). ") +
+        tr("to switch that off: developer options → \"disable child process restrictions\", ") +
+        tr("or on a pc:"), dim = true)
     Text(WelcomeStep.PHANTOM_ADB, color = Palette.foreground, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.padding(vertical = 6.dp))
     // FlowRow: auf schmalen Displays bricht der zweite Knopf um, statt abgeschnitten zu werden
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlineButton("copy command", Palette.dim) {
+        OutlineButton(tr("copy command"), Palette.dim) {
             context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("adb", WelcomeStep.PHANTOM_ADB))
-            android.widget.Toast.makeText(context, "copied", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(context, tr("copied"), android.widget.Toast.LENGTH_SHORT).show()
         }
-        OutlineButton("developer options", Palette.dim) {
+        OutlineButton(tr("developer options"), Palette.dim) {
             runCatching { context.startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS)) }
-                .onFailure { android.widget.Toast.makeText(context, "developer options are still off", android.widget.Toast.LENGTH_SHORT).show() }
+                .onFailure { android.widget.Toast.makeText(context, tr("developer options are still off"), android.widget.Toast.LENGTH_SHORT).show() }
         }
     }
 }
@@ -229,21 +234,21 @@ private fun PermissionsStep(status: SystemStatus, refresh: () -> Unit) {
 private fun LinuxStep(app: KittyApp, onDone: () -> Unit) {
     val context = LocalContext.current
     if (app.proot.installed) {
-        State(true, "arch linux is already set up", "")
+        State(true, tr("arch linux is already set up"), "")
         Spacer(Modifier.height(8.dp))
-        Body("change packages: settings → linux.", dim = true)
+        Body(tr("change packages: settings → linux."), dim = true)
         return
     }
-    Body("arch linux arm, in proot. about 830 MB to download, 3 GB of free space, best on wi-fi.")
-    Body("next you choose root or your own user, and which packages to add. nothing is preselected.", dim = true)
+    Body(tr("arch linux arm, in proot. about 830 MB to download, 3 GB of free space, best on wi-fi."))
+    Body(tr("next you choose root or your own user, and which packages to add. nothing is preselected."), dim = true)
     Spacer(Modifier.height(16.dp))
-    OutlineButton("set up now") {
+    OutlineButton(tr("set up now")) {
         onDone()
         context.startActivity(TerminalActivity.intent(context))
     }
     Spacer(Modifier.height(8.dp))
-    Body("or later: type \"terminal\" in the bar.", dim = true)
-    if (app.termux.installed) Body("you use termux? that works too: settings → termux.", dim = true)
+    Body(tr("or later: type \"terminal\" in the bar."), dim = true)
+    if (app.termux.installed) Body(tr("you use termux? that works too: settings → termux."), dim = true)
 }
 
 @Composable private fun Body(text: String, dim: Boolean = false) {

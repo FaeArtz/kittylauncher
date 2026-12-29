@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.Context
 import android.util.Log
 import kotlinx.coroutines.CoroutineScope
@@ -40,13 +41,13 @@ class CatShare(context: Context, private val cats: Cats) {
     private fun cloud(a: Account) = Nextcloud(a.server, a.login, a.password, a.user)
 
     fun login(address: String, open: (String) -> Unit) {
-        val server = Nextcloud.address(address) ?: return say("that is not an https address")
+        val server = Nextcloud.address(address) ?: return say(tr("that is not an https address"))
         login?.cancel()
         _state.update { it.copy(waiting = true, message = null) }
         login = scope.launch {
             try {
                 val l = runInterruptible { Nextcloud.startLogin(server) }
-                check(l.url.startsWith("https://") && l.endpoint.startsWith("https://")) { "the nextcloud gave an address without https" }
+                check(l.url.startsWith("https://") && l.endpoint.startsWith("https://")) { tr("the nextcloud gave an address without https") }
                 kotlinx.coroutines.withContext(Dispatchers.Main) { open(l.url) }
                 // Der Zugang gilt 20 Minuten; Netzaussetzer beim App-Wechsel sind normal
                 var got: Nextcloud.Companion.Account? = null
@@ -55,8 +56,8 @@ class CatShare(context: Context, private val cats: Cats) {
                     got = try { runInterruptible { Nextcloud.poll(l) } } catch (e: IOException) { null }
                     if (got != null) break
                 }
-                val acc = got ?: error("the login has expired")
-                check(acc.server.startsWith("https://")) { "the nextcloud gave an address without https" }
+                val acc = got ?: error(tr("the login has expired"))
+                check(acc.server.startsWith("https://")) { tr("the nextcloud gave an address without https") }
                 val (user, name) = again { Nextcloud.user(acc) }
                 val a = Account(acc.server, acc.login, acc.password, user, name)
                 lock.withLock {
@@ -83,7 +84,7 @@ class CatShare(context: Context, private val cats: Cats) {
     fun disconnect() {
         val a = account ?: return
         sp.edit().clear().apply()
-        _state.value = State(message = "disconnected, the cats stay on this phone")
+        _state.value = State(message = tr("disconnected, the cats stay on this phone"))
         scope.launch { runCatching { cloud(a).logout() } }
     }
 
@@ -93,7 +94,7 @@ class CatShare(context: Context, private val cats: Cats) {
             sync()
             try {
                 runInterruptible { cloud(a).share(FILE, user) }
-                say("shared with $user. now connect the other phone.")
+                say(tr("shared with {}. now connect the other phone.", user))
             } catch (e: Exception) { say(why(e)) }
         }
     }
@@ -131,7 +132,7 @@ class CatShare(context: Context, private val cats: Cats) {
                 delay(300L * (i + 1))
             }
             cats.sync()
-            if (!done) say("busy right now, trying again soon")
+            if (!done) say(tr("busy right now, trying again soon"))
             else if (!quiet || _state.value.message?.startsWith(OOPS) == true) say("synced")
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -149,7 +150,7 @@ class CatShare(context: Context, private val cats: Cats) {
 
     private fun why(e: Exception) = OOPS + when (e) {
         is Nextcloud.Http, is IllegalStateException -> e.message
-        is IOException -> "can't reach the nextcloud, your entries will follow later"
+        is IOException -> tr("can't reach the nextcloud, your entries will follow later")
         else -> e.message ?: e.javaClass.simpleName
     }
 

@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.terminal
 
+import art.faeartz.kittylauncher.ui.tr
 import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
@@ -427,9 +428,9 @@ class TerminalView(context: Context, fontSizeSp: Float = TermFont.DEFAULT) : Vie
         menu?.finish()
         menu = startActionMode(object : android.view.ActionMode.Callback2() {
             override fun onCreateActionMode(mode: android.view.ActionMode, m: android.view.Menu): Boolean {
-                m.add(0, 1, 0, "copy")
-                m.add(0, 2, 1, "select all")
-                m.add(0, 3, 2, "paste")
+                m.add(0, 1, 0, tr("copy"))
+                m.add(0, 2, 1, tr("select all"))
+                m.add(0, 3, 2, tr("paste"))
                 return true
             }
             override fun onPrepareActionMode(mode: android.view.ActionMode, m: android.view.Menu) = false

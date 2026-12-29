@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.files
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
@@ -24,7 +25,7 @@ class ShareToLinuxActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val app = application as KittyApp
-        if (!app.proot.installed) { toast("linux is not set up yet"); finish(); return }
+        if (!app.proot.installed) { toast(tr("linux is not set up yet")); finish(); return }
         val uris = streams(intent)
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { it.isNotBlank() }
         val subject = intent.getStringExtra(Intent.EXTRA_SUBJECT)
@@ -48,10 +49,10 @@ class ShareToLinuxActivity : Activity() {
             withContext(Dispatchers.Main) {
                 val where = "~/Downloads"
                 toast(when {
-                    failed != null -> "failed: ${failed.message}"
-                    saved.isEmpty() -> "nothing to save"
-                    saved.size == 1 -> "in linux: $where/${saved[0]}"
-                    else -> "${saved.size} files in linux: $where"
+                    failed != null -> tr("failed: {}", failed.message)
+                    saved.isEmpty() -> tr("nothing to save")
+                    saved.size == 1 -> tr("in linux: {}/{}", where, saved[0])
+                    else -> tr("{} files in linux: {}", saved.size, where)
                 })
                 finish()
             }

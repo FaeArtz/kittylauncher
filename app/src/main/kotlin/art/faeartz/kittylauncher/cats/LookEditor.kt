@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,7 +33,11 @@ private sealed interface Brush {
     data object Template : Brush
 }
 
-private enum class Target(val label: String) { FUR("fur"), SECOND("second"), EYES("eyes"), INK("paint") }
+private enum class Target(label: String) { FUR("fur"), SECOND("second color"), EYES("eyes"), INK("paint");
+
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
+}
 
 /** Muster und Farben wählen, darunter jede Haltung Pixel für Pixel übermalen. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,7 +70,7 @@ fun LookEditor(cat: Cat, onChange: (CatLook) -> Unit) {
     val currentPose by rememberUpdatedState(pose)
     Canvas(
         Modifier.fillMaxWidth().aspectRatio(Sprites.W.toFloat() / Sprites.H).border(1.dp, Palette.selection)
-            .semantics { contentDescription = "canvas, ${pose.label}" }
+            .semantics { contentDescription = tr("canvas, {}", pose.label) }
             .pointerInput(Unit) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
@@ -96,21 +101,21 @@ fun LookEditor(cat: Cat, onChange: (CatLook) -> Unit) {
         for (y in 1 until Sprites.H) drawLine(Palette.background.copy(alpha = 0.35f), Offset(0f, y * k), Offset(size.width, y * k))
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Pick("draw", brush is Brush.Ink) { brush = Brush.Ink(ink); target = Target.INK }
-        Pick("erase", brush == Brush.Erase) { brush = Brush.Erase }
-        Pick("template", brush == Brush.Template) { brush = Brush.Template }
-        Pick("undo", false, undo.isNotEmpty()) { undo.removeLastOrNullCompat()?.let { look = it; onChange(it) } }
+        Pick(tr("draw"), brush is Brush.Ink) { brush = Brush.Ink(ink); target = Target.INK }
+        Pick(tr("erase"), brush == Brush.Erase) { brush = Brush.Erase }
+        Pick(tr("template"), brush == Brush.Template) { brush = Brush.Template }
+        Pick(tr("undo"), false, undo.isNotEmpty()) { undo.removeLastOrNullCompat()?.let { look = it; onChange(it) } }
     }
 
     // So sieht es in Bewegung aus
     Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
         PixelCat(look, pose, Modifier.size(110.dp, 90.dp))
         Spacer(Modifier.width(16.dp))
-        if (pose != Pose.SLEEP) Pick(if (look.blinks) "[x] blinks" else "[ ] blinks", look.blinks) { set(look.copy(blinks = !look.blinks)) }
+        if (pose != Pose.SLEEP) Pick(if (look.blinks) tr("[x] blinks") else tr("[ ] blinks"), look.blinks) { set(look.copy(blinks = !look.blinks)) }
     }
 
     // ---------- Farben ----------
-    Section("color")
+    Section(tr("color"))
     Choice(Target.entries, target, { it.label }) { target = it; if (it == Target.INK) brush = Brush.Ink(ink) }
     val color = when (target) { Target.FUR -> look.fur; Target.SECOND -> look.second; Target.EYES -> look.eyes; Target.INK -> ink }
     fun choose(c: Int, live: Boolean) {
@@ -126,7 +131,7 @@ fun LookEditor(cat: Cat, onChange: (CatLook) -> Unit) {
         for (c in SWATCHES) {
             Box(Modifier.size(36.dp).background(Color(c), RoundedCornerShape(6.dp))
                 .border(if (c == color) 2.dp else 1.dp, if (c == color) Palette.pink else Palette.selection, RoundedCornerShape(6.dp))
-                .semantics { contentDescription = "color #%06x".format(c and 0xffffff) }
+                .semantics { contentDescription = tr("color #%06x").format(c and 0xffffff) }
                 .clickable { choose(c, live = false) })
         }
     }
@@ -136,11 +141,11 @@ fun LookEditor(cat: Cat, onChange: (CatLook) -> Unit) {
         dragStart = null
     }
 
-    Section("pattern")
+    Section(tr("pattern"))
     Choice(Pattern.entries, look.pattern, { it.label }) { set(look.copy(pattern = it)) }
 
     if (look.paint[pose] != null) {
-        OutlineButton("clear drawing (${pose.label})", Palette.dim) { set(look.copy(paint = look.paint - pose)) }
+        OutlineButton(tr("clear drawing ({})", pose.label), Palette.dim) { set(look.copy(paint = look.paint - pose)) }
     }
 }
 
@@ -176,7 +181,7 @@ private fun Hsv(target: Any, color: Int, onLive: (Int) -> Unit, onDone: () -> Un
     var hsv by remember(target) { mutableStateOf(toHsv(color)) }
     if (android.graphics.Color.HSVToColor(hsv) != color) hsv = toHsv(color)
     val max = floatArrayOf(360f, 1f, 1f)
-    listOf("hue", "saturation", "brightness").forEachIndexed { i, label ->
+    listOf(tr("hue"), tr("saturation"), tr("brightness")).forEachIndexed { i, label ->
         Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Text(label, color = Palette.dim, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.width(84.dp))
             Slider(hsv[i], { v ->

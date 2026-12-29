@@ -1,5 +1,8 @@
 package art.faeartz.kittylauncher
 
+import art.faeartz.kittylauncher.ui.tr
+import art.faeartz.kittylauncher.ui.UI_LOCALE
+import art.faeartz.kittylauncher.ui.datePattern
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -147,7 +150,7 @@ class HomeActivity : KittyActivity() {
     private val askMic = registerForActivityResult(androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { ok ->
         if (ok) micGranted?.invoke()
         // Fragt Android nicht mehr (zweimal abgelehnt), passiert sonst sichtbar nichts
-        else android.widget.Toast.makeText(this, "microphone permission missing: app info → permissions", android.widget.Toast.LENGTH_LONG).show()
+        else android.widget.Toast.makeText(this, tr("microphone permission missing: app info → permissions"), android.widget.Toast.LENGTH_LONG).show()
         micGranted = null
     }
 
@@ -185,7 +188,7 @@ class HomeActivity : KittyActivity() {
         val name = uri.lastPathSegment?.substringAfterLast('/') ?: "widget.owl"
         val text = runCatching { contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull()
         if (text == null || text.size > 2 shl 20) {
-            android.widget.Toast.makeText(this, "file too big or not readable", android.widget.Toast.LENGTH_SHORT).show()
+            android.widget.Toast.makeText(this, tr("file too big or not readable"), android.widget.Toast.LENGTH_SHORT).show()
             return@registerForActivityResult
         }
         app.widgets.catalog.import(name, String(text, Charsets.UTF_8))
@@ -306,9 +309,9 @@ class HomeActivity : KittyActivity() {
                 Gesture.APPS -> sheet.go(true)
                 Gesture.AGENT -> pendingAsk = ""
                 Gesture.SPEAK -> speakNow()
-                Gesture.LOCK -> if (!LockService.lock()) android.widget.Toast.makeText(this, "allow the lock gesture in settings → ${SettingsPage.HOME.label}", android.widget.Toast.LENGTH_LONG).show()
+                Gesture.LOCK -> if (!LockService.lock()) android.widget.Toast.makeText(this, tr("allow the lock gesture in settings → {}", SettingsPage.HOME.label), android.widget.Toast.LENGTH_LONG).show()
                 Gesture.APP -> items.firstOrNull { it.key == Gesture.appKey(g) }?.let(::open)
-                    ?: android.widget.Toast.makeText(this, "pick an app for this gesture in settings → ${SettingsPage.HOME.label}", android.widget.Toast.LENGTH_LONG).show()
+                    ?: android.widget.Toast.makeText(this, tr("pick an app for this gesture in settings → {}", SettingsPage.HOME.label), android.widget.Toast.LENGTH_LONG).show()
             }
         }
         val gestureNow by rememberUpdatedState(::gesture)
@@ -414,10 +417,10 @@ class HomeActivity : KittyActivity() {
                     else if (compact) Box(Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 6.dp), contentAlignment = Alignment.Center) {
                         GearIcon(faint(), Modifier.align(Alignment.CenterStart).clickable(onClick = settings).padding(6.dp).size(16.dp))
                         PageDots(pages, pager.currentPage)
-                        Text("⌃ apps", color = faint(), fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd))
+                        Text(tr("⌃ apps"), color = faint(), fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.align(Alignment.CenterEnd))
                     } else PageDots(pages, pager.currentPage)
                     if (!compact && !chips) Box(Modifier.fillMaxWidth()) {
-                        Text("⌃ apps", color = faint(), fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
+                        Text(tr("⌃ apps"), color = faint(), fontFamily = Mono, fontSize = 12.sp, textAlign = TextAlign.Center,
                             modifier = Modifier.fillMaxWidth().clickable { sheet.go(true) }.padding(vertical = 8.dp))
                         GearIcon(faint(), Modifier.align(Alignment.CenterEnd).clickable(onClick = settings).padding(horizontal = 10.dp, vertical = 6.dp).size(18.dp))
                     }
@@ -461,7 +464,7 @@ class HomeActivity : KittyActivity() {
         LaunchedEffect(imported) { if (imported > 0 && addOnPage == null) addOnPage = 1 }
         homeMenu?.let { page -> HomeMenu(onDismiss = { homeMenu = null }, onWidget = if (page == 0 && compact) null else ({ homeMenu = null; addOnPage = page })) }
         menuFor?.let { item -> ItemMenu(item, item.key in prefs.favorites, art.faeartz.kittylauncher.apps.Favorites.resolve(prefs.favorites, items).map { it.key },
-            onShortcut = { s -> menuFor = null; leaving = true; if (!art.faeartz.kittylauncher.apps.AppShortcuts.start(this, s)) { leaving = false; android.widget.Toast.makeText(this, "the app did not open that", android.widget.Toast.LENGTH_SHORT).show() } },
+            onShortcut = { s -> menuFor = null; leaving = true; if (!art.faeartz.kittylauncher.apps.AppShortcuts.start(this, s)) { leaving = false; android.widget.Toast.makeText(this, tr("the app did not open that"), android.widget.Toast.LENGTH_SHORT).show() } },
             onDismiss = { menuFor = null }) { action ->
             menuFor = null
             when (action) {
@@ -492,7 +495,7 @@ class HomeActivity : KittyActivity() {
     /** Kopf im Termux-Reiter: liest ~/.shortcuts beim Öffnen neu, zeigt, was fehlt. */
     @Composable
     private fun TermuxTabHeader(active: Boolean, onRefreshed: () -> Unit) {
-        var status by remember { mutableStateOf<String?>("reading ~/.shortcuts …") }
+        var status by remember { mutableStateOf<String?>(tr("reading ~/.shortcuts …")) }
         var tick by remember { mutableIntStateOf(0) }
         // Der Reiter ist schon vor dem Hinwischen aufgebaut; Termux erst anwerfen, wenn man ihn wirklich sieht
         LaunchedEffect(tick, active) {
@@ -504,11 +507,11 @@ class HomeActivity : KittyActivity() {
         Column(Modifier.padding(bottom = 6.dp)) {
             status?.let { Text(it, color = Palette.hotPink, fontFamily = Mono, fontSize = 12.sp) }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("↻ reload", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.clickable { tick++ }.padding(vertical = 6.dp))
-                if (status != null) Text("→ set up", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
+                Text(tr("↻ reload"), color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp, modifier = Modifier.clickable { tick++ }.padding(vertical = 6.dp))
+                if (status != null) Text(tr("→ set up"), color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
                     modifier = Modifier.clickable { startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(this@HomeActivity, art.faeartz.kittylauncher.apps.SettingsPage.TERMUX)) }.padding(vertical = 6.dp))
             }
-            Text("scripts from ~/.shortcuts, the ones in tasks/ run in the background. \"tx command\" in the bar runs a command in termux.",
+            Text(tr("scripts from ~/.shortcuts, the ones in tasks/ run in the background. \"tx command\" in the bar runs a command in termux."),
                 color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
         }
     }
@@ -532,7 +535,7 @@ class HomeActivity : KittyActivity() {
                     modifier = Modifier.background(if (i == current) Palette.lilac else Palette.surface, RoundedCornerShape(6.dp)).clickable { onPage(i) }.padding(horizontal = 10.dp, vertical = 4.dp))
             }
             Spacer(Modifier.weight(1f))
-            Text("⌃ apps", color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
+            Text(tr("⌃ apps"), color = Palette.cyan, fontFamily = Mono, fontSize = 12.sp,
                 modifier = Modifier.background(Palette.surface, RoundedCornerShape(6.dp)).clickable(onClick = onApps).padding(horizontal = 10.dp, vertical = 4.dp))
             GearIcon(Palette.cyan, Modifier.background(Palette.surface, RoundedCornerShape(6.dp)).clickable(onClick = onSettings).padding(horizontal = 9.dp, vertical = 4.dp).size(16.dp))
         }
@@ -540,7 +543,7 @@ class HomeActivity : KittyActivity() {
 
     private fun clockFormat() = DateTimeFormatter.ofPattern((if (app.prefs.clock12) "h:mm" else "HH:mm") + if (app.prefs.clockSeconds) ":ss" else "", UI_LOCALE)
     /** am/pm steht beim Datum, neben der großen Uhr ist dafür kein Platz. */
-    private fun dateFormat(pattern: String) = DateTimeFormatter.ofPattern(pattern + if (app.prefs.clock12) " · a" else "", UI_LOCALE)
+    private fun dateFormat(pattern: String) = DateTimeFormatter.ofPattern(datePattern(pattern) + if (app.prefs.clock12) " · a" else "", UI_LOCALE)
 
     /** Die Uhr im gewählten Look, im Terminal- und Pixel-Look mit dem Pixeltier daneben. */
     @Composable
@@ -568,8 +571,8 @@ class HomeActivity : KittyActivity() {
             }
         }
         if (pixel) { if (!compact) Spacer(Modifier.height(28.dp)); body() }
-        else art.faeartz.kittylauncher.ui.Tile("clock", Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(if (compact) 84.dp else 150.dp),
-            info = "week ${now.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)}", strong = true) { Box(Modifier.align(Alignment.Center)) { body() } }
+        else art.faeartz.kittylauncher.ui.Tile(tr("clock"), Modifier.fillMaxWidth().padding(horizontal = 4.dp).height(if (compact) 84.dp else 150.dp),
+            info = tr("week {}", now.get(java.time.temporal.IsoFields.WEEK_OF_WEEK_BASED_YEAR)), strong = true) { Box(Modifier.align(Alignment.Center)) { body() } }
     }
 
     @Composable
@@ -587,7 +590,7 @@ class HomeActivity : KittyActivity() {
     @Composable
     private fun Favorites(favs: List<LaunchItem>, icons: Boolean, compact: Boolean, open: (LaunchItem) -> Unit, menu: (LaunchItem) -> Unit) {
         if (favs.isEmpty()) {
-            Text("long press an app to pin it here", color = faint(), fontFamily = Mono, fontSize = 11.sp,
+            Text(tr("long press an app to pin it here"), color = faint(), fontFamily = Mono, fontSize = 11.sp,
                 textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(8.dp))
             return
         }
@@ -655,8 +658,8 @@ class HomeActivity : KittyActivity() {
         Column(Modifier.fillMaxSize()) {
             if (tab == Tab.Termux) TermuxTabHeader(active, onRefreshed = onTermuxRefreshed)
             if (tab == Tab.Linux && !app.proot.installed) {
-                Text("Linux is not set up yet.", color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
-                OutlineButton("set up") { open(LaunchItem.Terminal) }
+                Text(tr("Linux is not set up yet."), color = Palette.dim, fontFamily = Mono, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+                OutlineButton(tr("set up")) { open(LaunchItem.Terminal) }
                 return@Column
             }
             LazyColumn(Modifier.fillMaxSize()) {
@@ -701,7 +704,7 @@ class HomeActivity : KittyActivity() {
     /** Zahnrad zu den Einstellungen des Launchers. */
     @Composable
     private fun GearIcon(color: Color, modifier: Modifier) {
-        androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = "settings" }) {
+        androidx.compose.foundation.Canvas(modifier.semantics { contentDescription = tr("settings") }) {
             val u = size.width / 20f
             drawCircle(color, 5.6f * u, center, style = androidx.compose.ui.graphics.drawscope.Stroke(2.4f * u))
             repeat(8) { i ->
@@ -745,16 +748,16 @@ class HomeActivity : KittyActivity() {
                 }
                 if (favorite && shown.size > 1) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     val at = shown.indexOf(item.key)
-                    if (at > 0) OutlineButton("‹ left", Palette.lilac) { app.prefs.moveFavorite(item.key, -1, shown) }
-                    if (at in 0 until shown.lastIndex) OutlineButton("right ›", Palette.lilac) { app.prefs.moveFavorite(item.key, 1, shown) }
+                    if (at > 0) OutlineButton(tr("‹ left"), Palette.lilac) { app.prefs.moveFavorite(item.key, -1, shown) }
+                    if (at in 0 until shown.lastIndex) OutlineButton(tr("right ›"), Palette.lilac) { app.prefs.moveFavorite(item.key, 1, shown) }
                 }
-                MenuEntry(if (favorite) "unpin from favorites" else "pin to favorites") { onAction("fav") }
-                MenuEntry("move to…  (${app.prefs.groupOf(item).label.lowercase()})") { moving = true }
+                MenuEntry(if (favorite) tr("unpin from favorites") else tr("pin to favorites")) { onAction("fav") }
+                MenuEntry(tr("move to…  ({})", app.prefs.groupOf(item).label.lowercase())) { moving = true }
                 // Die Einstellungen bleiben immer in der Liste, dort holt man Verstecktes zurück
-                if (item != LaunchItem.Settings) MenuEntry(if (item.key in app.prefs.hiddenApps) "show in the app list" else "hide from the app list") { onAction("hide") }
+                if (item != LaunchItem.Settings) MenuEntry(if (item.key in app.prefs.hiddenApps) tr("show in the app list") else tr("hide from the app list")) { onAction("hide") }
                 if (item is LaunchItem.AndroidApp) {
-                    MenuEntry("app info") { onAction("info") }
-                    if (remember(item) { app.apps.removable(item) }) MenuEntry("uninstall", color = Palette.hotPink) { onAction("uninstall") }
+                    MenuEntry(tr("app info")) { onAction("info") }
+                    if (remember(item) { app.apps.removable(item) }) MenuEntry(tr("uninstall"), color = Palette.hotPink) { onAction("uninstall") }
                 }
             }
         }
@@ -766,12 +769,12 @@ class HomeActivity : KittyActivity() {
         fun page(p: art.faeartz.kittylauncher.apps.SettingsPage?) { onDismiss(); startActivity(art.faeartz.kittylauncher.apps.SettingsActivity.intent(this, p)) }
         Dialog(onDismissRequest = onDismiss) {
             Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp)).padding(16.dp)) {
-                Text("home screen", color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
-                onWidget?.let { MenuEntry("add a widget", onClick = it) }
-                MenuEntry("look and background") { page(art.faeartz.kittylauncher.apps.SettingsPage.LOOK) }
-                MenuEntry("colors and icons") { page(art.faeartz.kittylauncher.apps.SettingsPage.COLORS) }
-                MenuEntry("clock, apps and gestures") { page(art.faeartz.kittylauncher.apps.SettingsPage.HOME) }
-                MenuEntry("all settings") { page(null) }
+                Text(tr("home screen"), color = Palette.lilac, fontFamily = Mono, fontSize = 16.sp, modifier = Modifier.padding(bottom = 6.dp))
+                onWidget?.let { MenuEntry(tr("add a widget"), onClick = it) }
+                MenuEntry(tr("look and background")) { page(art.faeartz.kittylauncher.apps.SettingsPage.LOOK) }
+                MenuEntry(tr("colors and icons")) { page(art.faeartz.kittylauncher.apps.SettingsPage.COLORS) }
+                MenuEntry(tr("clock, apps and gestures")) { page(art.faeartz.kittylauncher.apps.SettingsPage.HOME) }
+                MenuEntry(tr("all settings")) { page(null) }
             }
         }
     }
@@ -781,18 +784,18 @@ class HomeActivity : KittyActivity() {
         Dialog(onDismissRequest = onDismiss) {
             Column(Modifier.background(Palette.surface, RoundedCornerShape(12.dp)).border(1.dp, Palette.selection, RoundedCornerShape(12.dp))
                 .verticalScroll(androidx.compose.foundation.rememberScrollState()).padding(16.dp)) {
-                Text("shortcuts", color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
-                Text("super + key anywhere in kittylauncher, or alt + key on this screen.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
+                Text(tr("shortcuts"), color = Palette.lilac, fontFamily = Mono, fontSize = 17.sp)
+                Text(tr("super + key anywhere in kittylauncher, or alt + key on this screen."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(vertical = 8.dp))
                 @Composable fun line(key: String, button: String?, label: String) = Row(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                     Text(key, color = Palette.pink, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.width(48.dp))
                     Text(button.orEmpty(), color = Palette.cyan, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.width(64.dp))
                     Text(label, color = Palette.foreground, fontFamily = Mono, fontSize = 14.sp)
                 }
-                line("key", "gamepad", "")
+                line(tr("key"), "gamepad", "")
                 for (a in ShortcutAction.entries) line(a.key, a.button, a.label)
-                line("1–6", null, "pinned app")
-                line("", "A / B", "open / back")
-                Text("or just start typing.", color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
+                line("1–6", null, tr("pinned app"))
+                line("", "A / B", tr("open / back"))
+                Text(tr("or just start typing."), color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
             }
         }
     }

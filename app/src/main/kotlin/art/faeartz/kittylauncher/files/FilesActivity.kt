@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.files
 
+import art.faeartz.kittylauncher.ui.tr
 import android.content.ActivityNotFoundException
 import android.content.ClipData
 import android.content.Intent
@@ -86,8 +87,8 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             add(Place("linux", "~ (${app.proot.home})", LocalNode(File(root, app.proot.home.removePrefix("/")), root)))
         }
         val all = app.handy.allFilesGranted()
-        add(Place("phone", if (all) "whole storage" else "only what linux created there (more: settings → phone files)", LocalNode(File(Proot.SDCARD))))
-        for (name in app.purrPrefs.folders.keys) folders.root(name)?.let { add(Place(name, "shared folder", SafNode(contentResolver, folders, it))) }
+        add(Place(tr("phone"), if (all) tr("whole storage") else tr("only what linux created there (more: settings → phone files)"), LocalNode(File(Proot.SDCARD))))
+        for (name in app.purrPrefs.folders.keys) folders.root(name)?.let { add(Place(name, tr("shared folder"), SafNode(contentResolver, folders, it))) }
     }
 
     private fun toast(s: String) = Toast.makeText(this, s, Toast.LENGTH_LONG).show()
@@ -98,7 +99,7 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         busy = label
         marked = emptySet()
         app.scope.launch(Dispatchers.IO) {
-            val msg = try { block() } catch (e: Exception) { "failed: ${e.message ?: e.javaClass.simpleName}" }
+            val msg = try { block() } catch (e: Exception) { tr("failed: {}", e.message ?: e.javaClass.simpleName) }
             withContext(Dispatchers.Main) { busy = null; tick++; msg?.let(::toast) }
         }
     }
@@ -115,7 +116,7 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         BackHandler(path.isNotEmpty() || prompt != null || marked.isNotEmpty()) { up() }
         Column(Modifier.fillMaxSize().background(Palette.background).systemBarsPadding().imePadding().padding(horizontal = 16.dp)) {
             val here = path.lastOrNull()
-            Text(if (here == null) "files" else (listOf(placeTitle) + path.drop(1).map { it.name }).joinToString("/"),
+            Text(if (here == null) tr("files") else (listOf(placeTitle) + path.drop(1).map { it.name }).joinToString("/"),
                 color = Palette.lilac, fontFamily = Mono, fontSize = 18.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(vertical = 12.dp))
             Box(Modifier.weight(1f)) { if (here == null) Places() else Listing(here) }
@@ -149,7 +150,7 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
             loaded = here
         }
         if (loaded === here && shown.isEmpty()) {
-            Text(problem ?: "empty", color = if (problem != null) Palette.hotPink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
+            Text(problem ?: tr("empty"), color = if (problem != null) Palette.hotPink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
             return
         }
         LazyColumn(Modifier.fillMaxSize()) { items(shown, key = { it.name }) { n ->
@@ -180,29 +181,29 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         Column(Modifier.padding(vertical = 10.dp)) {
             when {
                 b != null -> Text(b, color = Palette.cyan, fontFamily = Mono, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                here == null -> if (c != null) Text("${c.nodes.size} picked: open the target, then paste", color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
+                here == null -> if (c != null) Text(tr("{} picked: open the target, then paste", c.nodes.size), color = Palette.dim, fontFamily = Mono, fontSize = 12.sp)
                 p is Prompt.Delete -> {
-                    val what = if (p.nodes.size == 1) "\"${p.nodes[0].name}\"" else "${p.nodes.size} items"
-                    Text("delete $what for good?" + (if (p.nodes.any { it.dir && !it.link }) " folders with everything in them." else ""),
+                    val what = if (p.nodes.size == 1) "\"${p.nodes[0].name}\"" else tr("{} items", p.nodes.size)
+                    Text(tr("delete {} for good?", what) + (if (p.nodes.any { it.dir && !it.link }) tr(" folders with everything in them.") else ""),
                         color = Palette.hotPink, fontFamily = Mono, fontSize = 14.sp, modifier = Modifier.padding(bottom = 8.dp))
                     Buttons {
-                        OutlineButton("delete", Palette.hotPink) { prompt = null; work("deleting …") { p.nodes.forEach { it.delete() }; null } }
-                        OutlineButton("cancel", Palette.dim) { prompt = null }
+                        OutlineButton(tr("delete"), Palette.hotPink) { prompt = null; work(tr("deleting …")) { p.nodes.forEach { it.delete() }; null } }
+                        OutlineButton(tr("cancel"), Palette.dim) { prompt = null }
                     }
                 }
                 p != null -> NamePrompt(here, p)
                 picked.isNotEmpty() -> Buttons {
-                    OutlineButton("copy") { clip = Clip(picked, false); marked = emptySet() }
-                    OutlineButton("cut") { clip = Clip(picked, true); marked = emptySet() }
-                    if (picked.size == 1) OutlineButton("rename", Palette.lilac) { prompt = Prompt.Rename(picked[0]) }
-                    if (picked.none { it.dir }) OutlineButton("share", Palette.lilac) { share(picked) }
-                    OutlineButton("delete", Palette.hotPink) { prompt = Prompt.Delete(picked) }
+                    OutlineButton(tr("copy")) { clip = Clip(picked, false); marked = emptySet() }
+                    OutlineButton(tr("cut")) { clip = Clip(picked, true); marked = emptySet() }
+                    if (picked.size == 1) OutlineButton(tr("rename"), Palette.lilac) { prompt = Prompt.Rename(picked[0]) }
+                    if (picked.none { it.dir }) OutlineButton(tr("share"), Palette.lilac) { share(picked) }
+                    OutlineButton(tr("delete"), Palette.hotPink) { prompt = Prompt.Delete(picked) }
                 }
                 c != null -> Buttons {
-                    OutlineButton(if (c.cut) "move ${c.nodes.size} here" else "paste ${c.nodes.size} here") { paste(c, here) }
-                    OutlineButton("cancel", Palette.dim) { clip = null }
+                    OutlineButton(if (c.cut) tr("move {} here", c.nodes.size) else tr("paste {} here", c.nodes.size)) { paste(c, here) }
+                    OutlineButton(tr("cancel"), Palette.dim) { clip = null }
                 }
-                else -> Buttons { OutlineButton("new folder", Palette.dim) { prompt = Prompt.NewFolder } }
+                else -> Buttons { OutlineButton(tr("new folder"), Palette.dim) { prompt = Prompt.NewFolder } }
             }
         }
     }
@@ -217,8 +218,8 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         var text by remember(p) { mutableStateOf(TextFieldValue(start, TextRange(0, start.lastIndexOf('.').takeIf { it > 0 } ?: start.length))) }
         val focus = remember { FocusRequester() }
         LaunchedEffect(p) { focus.requestFocus() }
-        val problem = FileOps.nameProblem(text.text) ?: if (text.text != start && shown.any { it.name == text.text }) "already exists" else null
-        Text(if (p is Prompt.Rename) "rename" else "new folder", color = Palette.pink, fontFamily = Mono, fontSize = 13.sp)
+        val problem = FileOps.nameProblem(text.text) ?: if (text.text != start && shown.any { it.name == text.text }) tr("already exists") else null
+        Text(if (p is Prompt.Rename) tr("rename") else tr("new folder"), color = Palette.pink, fontFamily = Mono, fontSize = 13.sp)
         BasicTextField(text, { text = it }, singleLine = true, cursorBrush = SolidColor(Palette.pink),
             textStyle = TextStyle(color = Palette.foreground, fontFamily = Mono, fontSize = 16.sp),
             modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp).border(1.dp, Palette.selection, RoundedCornerShape(8.dp)).padding(10.dp).focusRequester(focus))
@@ -230,16 +231,16 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
                 prompt = null
                 if (name != start) work("…") { if (p is Prompt.Rename) p.node.rename(name) else here.mkdir(name); null }
             }
-            OutlineButton("cancel", Palette.dim) { prompt = null }
+            OutlineButton(tr("cancel"), Palette.dim) { prompt = null }
         }
     }
 
     private fun paste(c: Clip, into: Node) {
         clip = null
-        work("copying …") {
+        work(tr("copying …")) {
             var sum = FileOps.Copied(0, 0)
-            for (n in c.nodes) sum += (if (c.cut) FileOps::move else FileOps::copy)(n, into) { f -> busy = "copying $f" }
-            if (sum.skipped > 0) "${sum.skipped} link(s) skipped" else null
+            for (n in c.nodes) sum += (if (c.cut) FileOps::move else FileOps::copy)(n, into) { f -> busy = tr("copying {}", f) }
+            if (sum.skipped > 0) tr("{} link(s) skipped", sum.skipped) else null
         }
     }
 
@@ -258,7 +259,7 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
     private fun withUris(nodes: List<Node>, go: (List<Uri>) -> Unit) {
         app.scope.launch(Dispatchers.IO) {
             val r = runCatching { nodes.map(::uriOf) }
-            withContext(Dispatchers.Main) { r.onSuccess(go).onFailure { toast("failed: ${it.message}") } }
+            withContext(Dispatchers.Main) { r.onSuccess(go).onFailure { toast(tr("failed: {}", it.message)) } }
         }
     }
 
@@ -267,7 +268,7 @@ class FilesActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         try {
             startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION))
-        } catch (_: ActivityNotFoundException) { toast("no app for ${n.name}") }
+        } catch (_: ActivityNotFoundException) { toast(tr("no app for {}", n.name)) }
     }
 
     /** Skripte und Konfigs haben oft keine bekannte Endung. */

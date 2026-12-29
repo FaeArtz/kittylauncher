@@ -1,10 +1,12 @@
 package art.faeartz.kittylauncher.apps
 
+import art.faeartz.kittylauncher.ui.tr
+
 /**
  * Ordner im Drawer, für Android- und Linux-Apps gleich benannt. Reihenfolge = Anzeige. Die Namen der Einträge
  * stehen in den Einstellungen (zugeklappt, selbst verschoben): nicht umbenennen.
  */
-enum class Group(val label: String) {
+enum class Group(label: String) {
     Communication("Communication"),
     Social("Social"),
     Internet("Internet"),
@@ -22,6 +24,8 @@ enum class Group(val label: String) {
     Tools("Tools"),
     System("System"),
     Other("Other");
+    private val labelEnglish = label
+    val label: String get() = tr(labelEnglish)
 
     companion object {
         /** freedesktop-Kategorien (Haupt- und wichtige Zusatzkategorien) → Gruppe; spezifische zuerst. */

@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.cats
 
+import art.faeartz.kittylauncher.ui.tr
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -17,9 +18,9 @@ class Nextcloud(val server: String, private val login: String, private val passw
     fun read(path: String): Remote? = request("GET", "$files/${encPath(path)}") { c ->
         when (c.responseCode) {
             200 -> {
-                check(c.contentLengthLong <= MAX) { "the file is too big" }
+                check(c.contentLengthLong <= MAX) { tr("the file is too big") }
                 val text = c.inputStream.use { it.readNBytesCompat(MAX) }
-                Remote(text, c.getHeaderField("ETag") ?: error("nextcloud did not send a file version"))
+                Remote(text, c.getHeaderField("ETag") ?: error(tr("nextcloud did not send a file version")))
             }
             404 -> null
             else -> fail(c)
@@ -38,7 +39,7 @@ class Nextcloud(val server: String, private val login: String, private val passw
         return when (code) {
             200, 201, 204 -> true
             412, 423 -> false
-            else -> throw Http(code, "the folder for $path does not exist")
+            else -> throw Http(code, tr("the folder for {} does not exist", path))
         }
     }
 
@@ -47,7 +48,7 @@ class Nextcloud(val server: String, private val login: String, private val passw
         "path=${enc("/" + path.trim('/'))}&shareType=0&shareWith=${enc(user)}&permissions=3".toByteArray(), "application/x-www-form-urlencoded") { c ->
         if (c.responseCode != 200) {
             val why = runCatching { JSONObject(c.errorStream.bufferedReader().use { it.readText() }).getJSONObject("ocs").getJSONObject("meta").getString("message") }.getOrNull()
-            throw Http(c.responseCode, why?.ifBlank { null } ?: "sharing failed (http ${c.responseCode})")
+            throw Http(c.responseCode, why?.ifBlank { null } ?: tr("sharing failed (http {})", c.responseCode))
         }
     }
 
@@ -65,7 +66,7 @@ class Nextcloud(val server: String, private val login: String, private val passw
         data class Account(val server: String, val login: String, val password: String)
 
         fun startLogin(server: String): Login = call("POST", "$server/index.php/login/v2", ByteArray(0)) { c ->
-            if (c.responseCode != 200) throw Http(c.responseCode, "there is no nextcloud at that address (http ${c.responseCode})")
+            if (c.responseCode != 200) throw Http(c.responseCode, tr("there is no nextcloud at that address (http {})", c.responseCode))
             val j = JSONObject(c.inputStream.bufferedReader().use { it.readText() })
             val poll = j.getJSONObject("poll")
             Login(j.getString("login"), poll.getString("endpoint"), poll.getString("token"))
@@ -120,11 +121,11 @@ class Nextcloud(val server: String, private val login: String, private val passw
         }
 
         private fun fail(c: HttpURLConnection): Nothing = throw Http(c.responseCode, when (c.responseCode) {
-            401 -> "nextcloud no longer lets me in, please connect again"
-            403 -> "no permission for this file"
-            503 -> "nextcloud is in maintenance mode"
-            507 -> "the nextcloud is full"
-            else -> "nextcloud: http ${c.responseCode}"
+            401 -> tr("nextcloud no longer lets me in, please connect again")
+            403 -> tr("no permission for this file")
+            503 -> tr("nextcloud is in maintenance mode")
+            507 -> tr("the nextcloud is full")
+            else -> tr("nextcloud: http {}", c.responseCode)
         })
 
         private fun enc(s: String) = URLEncoder.encode(s, "UTF-8").replace("+", "%20")
@@ -137,7 +138,7 @@ class Nextcloud(val server: String, private val login: String, private val passw
                 val n = read(buf)
                 if (n < 0) return out.toString("UTF-8")
                 out.write(buf, 0, n)
-                check(out.size() <= max) { "the file is too big" }
+                check(out.size() <= max) { tr("the file is too big") }
             }
         }
     }

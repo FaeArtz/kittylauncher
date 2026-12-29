@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.owl
 
+import art.faeartz.kittylauncher.ui.tr
 import art.faeartz.kittylauncher.Native
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
@@ -22,7 +23,7 @@ object Owl {
 
     /** Ein Bild eines Canvas; ohne JSON, weil es bis zu 60-mal in der Sekunde vorkommt. */
     suspend fun paint(id: Long, canvas: Int, w: Float, h: Float, time: Double, seen: Long): Result<Drawn> = withContext(thread) {
-        val b = (if (Native.loaded) Native.owlPaint(id, canvas, w, h, time, seen) else null) ?: return@withContext Result.failure(IllegalStateException("kitty-core not loaded"))
+        val b = (if (Native.loaded) Native.owlPaint(id, canvas, w, h, time, seen) else null) ?: return@withContext Result.failure(IllegalStateException(tr("kitty-core not loaded")))
         val head = ByteBuffer.wrap(b).order(ByteOrder.LITTLE_ENDIAN)
         when (b[0].toInt()) {
             0 -> Result.failure(IllegalStateException(String(b, 10, b.size - 10)))

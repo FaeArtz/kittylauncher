@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.backup
 
+import art.faeartz.kittylauncher.ui.tr
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -22,7 +23,7 @@ import java.time.format.DateTimeFormatter
 
 private val WHEN = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 private fun at(ms: Long) = WHEN.format(Instant.ofEpochMilli(ms).atZone(ZoneId.systemDefault()))
-private fun count(n: Int, what: String) = "$n $what${if (n == 1) "" else "s"}"
+private fun count(n: Int, one: String, many: String) = "$n ${if (n == 1) one else many}"
 
 private class Opened(val backup: Backup, val wishes: List<Backups.Wish>)
 
@@ -41,12 +42,12 @@ fun BackupSection(app: KittyApp, section: @Composable (String) -> Unit, toggle: 
         if (busy) return
         busy = true
         scope.launch {
-            said = try { f() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e.message ?: "that did not work" }
+            said = try { f() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { e.message ?: tr("that did not work") }
             busy = false
         }
     }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/zip")) { uri: Uri? ->
-        if (uri != null) work { app.backups.save(uri); "saved" }
+        if (uri != null) work { app.backups.save(uri); tr("saved") }
     }
     val pick = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
         if (uri != null) work { val b = app.backups.open(uri); trust = false; opened = Opened(b, app.backups.wishes(b)); null }
@@ -55,38 +56,38 @@ fun BackupSection(app: KittyApp, section: @Composable (String) -> Unit, toggle: 
     val o = opened
     if (o != null) {
         val b = o.backup
-        Note("saved ${at(b.created)} with kittylauncher ${b.app}", Palette.lilac)
-        Note(listOfNotNull("settings and favorites", count(b.placements.size, "widget"), b.cats.takeIf { it > 0 }?.let { count(it, "cat") },
-            "background picture".takeIf { Backup.PICTURE in b.files }).joinToString(" · "), Palette.foreground)
+        Note(tr("saved {} with kittylauncher {}", at(b.created), b.app), Palette.lilac)
+        Note(listOfNotNull(tr("settings and favorites"), count(b.placements.size, tr("widget"), tr("widgets")), b.cats.takeIf { it > 0 }?.let { count(it, tr("cat"), tr("cats")) },
+            tr("background picture").takeIf { Backup.PICTURE in b.files }).joinToString(" · "), Palette.foreground)
         // Startet erst auf Antippen, soll aber vorher zu sehen sein
         val commands = b.placements.filter { it.widget == art.faeartz.kittylauncher.terminal.TileTerminals.WIDGET }.mapNotNull { p ->
             (b.prefs["owl"]?.get("values:${p.instance}") as? String)?.let { org.json.JSONObject(it).optString("command") }?.ifBlank { null }
         }
-        if (commands.isNotEmpty()) Note("terminal tiles run when you tap them: " + commands.joinToString(", ") { it.take(120) })
+        if (commands.isNotEmpty()) Note(tr("terminal tiles run when you tap them: ") + commands.joinToString(", ") { it.take(120) })
         if (o.wishes.isNotEmpty()) {
-            section("widgets that are new on this phone")
+            section(tr("widgets that are new on this phone"))
             for (w in o.wishes) { Note(w.name, Palette.foreground); Note(w.wants) }
-            toggle("allow all of this", "only for backups you made yourself. off = you allow it later, per widget", trust) { trust = it }
+            toggle(tr("allow all of this"), tr("only for backups you made yourself. off = you allow it later, per widget"), trust) { trust = it }
         }
-        section("restore")
-        Note("this replaces your settings, favorites and widgets${if (b.cats > 0) ", and your cats" else ""}. the launcher restarts and closes running linux programs. you can go back afterwards.")
+        section(tr("restore"))
+        Note(tr("this replaces your settings, favorites and widgets{}. the launcher restarts and closes running linux programs. you can go back afterwards.", if (b.cats > 0) tr(", and your cats") else ""))
         Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineButton(if (busy) "restoring …" else "restore") { work { app.backups.restore(b, trust); null } }
-            OutlineButton("cancel", Palette.dim) { if (!busy) { opened = null; said = null } }
+            OutlineButton(if (busy) tr("restoring …") else tr("restore")) { work { app.backups.restore(b, trust); null } }
+            OutlineButton(tr("cancel"), Palette.dim) { if (!busy) { opened = null; said = null } }
         }
     } else {
-        Note("one file with your settings, favorites, widgets, notes, cats and background picture. it is not encrypted, so keep it somewhere private.")
-        Note("not in it: passwords, what you allowed linux and agents to do, and the files inside linux.")
+        Note(tr("one file with your settings, favorites, widgets, notes, cats and background picture. it is not encrypted, so keep it somewhere private."))
+        Note(tr("not in it: passwords, what you allowed linux and agents to do, and the files inside linux."))
         // Bricht um, statt auf schmalen Bildschirmen abzuschneiden
         FlowRow(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlineButton("save a backup") { if (!busy) runCatching { save.launch("kittylauncher-backup-${LocalDate.now()}.zip") }.onFailure { said = "no app for files found" } }
+            OutlineButton(tr("save a backup")) { if (!busy) runCatching { save.launch("kittylauncher-backup-${LocalDate.now()}.zip") }.onFailure { said = tr("no app for files found") } }
             // Manche Dateianbieter kennen den Typ der Zip nicht
-            OutlineButton("restore a backup") { if (!busy) runCatching { pick.launch(arrayOf("*/*")) }.onFailure { said = "no app for files found" } }
+            OutlineButton(tr("restore a backup")) { if (!busy) runCatching { pick.launch(arrayOf("*/*")) }.onFailure { said = tr("no app for files found") } }
         }
         if (undoable != null) {
-            section("last restore")
-            Note("${at(undoable)}. going back brings everything as it was before, and drops what you changed since. the launcher restarts and closes running linux programs.")
-            Box(Modifier.padding(top = 12.dp)) { OutlineButton("go back") { work { app.backups.undo(); null } } }
+            section(tr("last restore"))
+            Note(tr("{}. going back brings everything as it was before, and drops what you changed since. the launcher restarts and closes running linux programs.", at(undoable)))
+            Box(Modifier.padding(top = 12.dp)) { OutlineButton(tr("go back")) { work { app.backups.undo(); null } } }
         }
     }
     said?.let { Note(it, Palette.pink) }

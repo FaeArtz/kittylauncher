@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.apps
 
+import art.faeartz.kittylauncher.ui.tr
 import art.faeartz.kittylauncher.linux.DesktopEntry
 
 /** Alles, was die Leiste, der Drawer und die Favoriten starten können. */
@@ -26,7 +27,7 @@ sealed interface LaunchItem {
     }
 
     data object Terminal : LaunchItem {
-        override val label = "Terminal"
+        override val label get() = tr("Terminal")
         override val group = Group.Tools
         override val key = "t:terminal"
         override val keywords = listOf("shell", "bash", "konsole")
@@ -48,14 +49,14 @@ sealed interface LaunchItem {
     }
 
     data object Files : LaunchItem {
-        override val label = "kittylauncher Files"
+        override val label get() = tr("kittylauncher Files")
         override val group = Group.Tools
         override val key = "t:files"
         override val keywords = listOf("dateien", "files", "ordner", "handy", "phone", "folders")
     }
 
     data object Settings : LaunchItem {
-        override val label = "kittylauncher Settings"
+        override val label get() = tr("kittylauncher Settings")
         override val group = Group.System
         override val key = "t:settings"
         override val keywords = listOf("settings", "einstellungen", "optionen")

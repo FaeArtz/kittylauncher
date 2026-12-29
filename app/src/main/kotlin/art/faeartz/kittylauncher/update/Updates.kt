@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.update
 
+import art.faeartz.kittylauncher.ui.tr
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -57,25 +58,25 @@ class Updates(private val app: KittyApp) {
         }
     }
 
-    fun checkNow() = work("checking …") {
+    fun checkNow() = work(tr("checking …")) {
         available = find()
-        status = if (available == null) "up to date" else null
+        status = if (available == null) tr("up to date") else null
     }
 
     fun install() {
         val r = available ?: return
         if (busy) return
         // Vor dem Laden sagen, was danach sowieso nicht ginge
-        if (BuildConfig.DEBUG) { status = "this is a test build. $REINSTALL"; return }
+        if (BuildConfig.DEBUG) { status = tr("this is a test build. {}", REINSTALL); return }
         if (!app.packageManager.canRequestPackageInstalls()) {
-            status = "allow kittylauncher to install apps, then come back and tap install again"
+            status = tr("allow kittylauncher to install apps, then come back and tap install again")
             val ask = Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, android.net.Uri.parse("package:${app.packageName}"))
             runCatching { app.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
             return
         }
-        work("downloading ${r.tag} …") {
+        work(tr("downloading {} …", r.tag)) {
             val apk = withContext(Dispatchers.IO) { download(r) }
-            status = "android will ask you in a moment"
+            status = tr("android will ask you in a moment")
             withContext(Dispatchers.IO) { commit(apk) }
         }
     }
@@ -87,7 +88,7 @@ class Updates(private val app: KittyApp) {
         app.scope.launch(Dispatchers.Main) {
             try { block() } catch (e: Exception) {
                 Log.w(TAG, "update", e)
-                status = "failed: ${e.message ?: e.javaClass.simpleName}"
+                status = tr("failed: {}", e.message ?: e.javaClass.simpleName)
             } finally { busy = false }
         }
     }
@@ -97,9 +98,9 @@ class Updates(private val app: KittyApp) {
         try {
             when (val code = c.responseCode) {
                 200 -> Releases.newer(current, Releases.parse(c.inputStream.bufferedReader().use { it.readText() }))
-                404 -> error("no release yet")
-                403, 429 -> error("github says no right now, try again later")
-                else -> error("github: http $code")
+                404 -> error(tr("no release yet"))
+                403, 429 -> error(tr("github says no right now, try again later"))
+                else -> error(tr("github: http {}", code))
             }
         } finally { c.disconnect() }
     }
@@ -116,7 +117,7 @@ class Updates(private val app: KittyApp) {
         val sum = MessageDigest.getInstance("SHA-256")
         val c = open(r.apkUrl)
         try {
-            check(c.responseCode == 200) { "download: http ${c.responseCode}" }
+            check(c.responseCode == 200) { tr("download: http {}", c.responseCode) }
             var got = 0L
             var shown = -1L
             c.inputStream.use { input -> out.outputStream().use { o ->
@@ -125,25 +126,25 @@ class Updates(private val app: KittyApp) {
                     val n = input.read(buf)
                     if (n < 0) break
                     got += n
-                    check(got <= r.size) { "the file is bigger than announced" }
+                    check(got <= r.size) { tr("the file is bigger than announced") }
                     sum.update(buf, 0, n)
                     o.write(buf, 0, n)
                     val pct = got * 100 / r.size
-                    if (pct != shown) { shown = pct; withContext(Dispatchers.Main) { status = "downloading ${r.tag} … $pct %" } }
+                    if (pct != shown) { shown = pct; withContext(Dispatchers.Main) { status = tr("downloading {} … {} %", r.tag, pct) } }
                 }
             } }
         } finally { c.disconnect() }
         val sha = sum.digest().joinToString("") { "%02x".format(it) }
-        if (sha != r.sha256) { out.delete(); error("the checksum does not match") }
+        if (sha != r.sha256) { out.delete(); error(tr("the checksum does not match")) }
         checkApk(out)
         return out
     }
 
     private fun checkApk(apk: File) {
         val pm = app.packageManager
-        val new = pm.getPackageArchiveInfo(apk.path, 0) ?: error("not a readable apk")
-        check(new.packageName == app.packageName) { "this is a different app: ${new.packageName}" }
-        check(PackageInfoCompat.getLongVersionCode(new) > PackageInfoCompat.getLongVersionCode(pm.getPackageInfo(app.packageName, 0))) { "this version is not newer" }
+        val new = pm.getPackageArchiveInfo(apk.path, 0) ?: error(tr("not a readable apk"))
+        check(new.packageName == app.packageName) { tr("this is a different app: {}", new.packageName) }
+        check(PackageInfoCompat.getLongVersionCode(new) > PackageInfoCompat.getLongVersionCode(pm.getPackageInfo(app.packageName, 0))) { tr("this version is not newer") }
     }
 
     /** Übergibt die APK an Android; das fragt den Menschen und meldet sich bei [UpdateReceiver]. */
@@ -169,12 +170,12 @@ class Updates(private val app: KittyApp) {
 
     private fun tell(r: Release) {
         val nm = app.getSystemService(NotificationManager::class.java)
-        nm.createNotificationChannel(NotificationChannel(CHANNEL, "updates", NotificationManager.IMPORTANCE_LOW))
+        nm.createNotificationChannel(NotificationChannel(CHANNEL, tr("updates"), NotificationManager.IMPORTANCE_LOW))
         val open = PendingIntent.getActivity(app, 0, SettingsActivity.intent(app, art.faeartz.kittylauncher.apps.SettingsPage.UPDATES)
             .setAction("update").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         runCatching {
-            nm.notify(CHANNEL, 1, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_kitty).setContentTitle("kittylauncher ${r.tag} is out")
-                .setContentText("tap to see and install it").setContentIntent(open).setAutoCancel(true).build())
+            nm.notify(CHANNEL, 1, NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_kitty).setContentTitle(tr("kittylauncher {} is out", r.tag))
+                .setContentText(tr("tap to see and install it")).setContentIntent(open).setAutoCancel(true).build())
         }
     }
 
@@ -182,7 +183,7 @@ class Updates(private val app: KittyApp) {
         private const val TAG = "update"
         private const val CHANNEL = "updates"
         private const val DAY = 24 * 3600_000L
-        const val REINSTALL = "android can't update it: save a backup, uninstall it, install the release from github and restore"
+        val REINSTALL get() = tr("android can't update it: save a backup, uninstall it, install the release from github and restore")
         const val REPO = "https://github.com/FaeArtz/kittylauncher"
         private const val API = "https://api.github.com/repos/FaeArtz/kittylauncher/releases?per_page=10"
     }
@@ -196,13 +197,13 @@ class UpdateReceiver : BroadcastReceiver() {
             PackageInstaller.STATUS_PENDING_USER_ACTION -> {
                 @Suppress("DEPRECATION") val ask = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT) ?: return
                 runCatching { context.startActivity(ask.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    .onFailure { app.updates.status = "android could not ask, please try again" }
+                    .onFailure { app.updates.status = tr("android could not ask, please try again") }
             }
-            PackageInstaller.STATUS_SUCCESS -> app.updates.status = "installed"
-            PackageInstaller.STATUS_FAILURE_ABORTED -> app.updates.status = "cancelled"
+            PackageInstaller.STATUS_SUCCESS -> app.updates.status = tr("installed")
+            PackageInstaller.STATUS_FAILURE_ABORTED -> app.updates.status = tr("cancelled")
             PackageInstaller.STATUS_FAILURE_CONFLICT, PackageInstaller.STATUS_FAILURE_INCOMPATIBLE ->
-                app.updates.status = "the installed app has a different signing key. ${Updates.REINSTALL}"
-            else -> app.updates.status = "failed ($s): ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty()}"
+                app.updates.status = tr("the installed app has a different signing key. {}", Updates.REINSTALL)
+            else -> app.updates.status = tr("failed ({}): {}", s, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE).orEmpty())
         }
     }
 }

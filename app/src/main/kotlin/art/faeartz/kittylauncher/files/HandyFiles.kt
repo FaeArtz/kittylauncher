@@ -1,5 +1,6 @@
 package art.faeartz.kittylauncher.files
 
+import art.faeartz.kittylauncher.ui.tr
 import android.os.Build
 import android.os.Environment
 import androidx.compose.runtime.getValue
@@ -42,8 +43,8 @@ class HandyFiles(private val app: KittyApp) {
     data class Question(val missingLocal: Int, val missingRemote: Int, val examples: List<String>) {
         val count get() = missingLocal + missingRemote
         val text get() = listOfNotNull(
-            "$missingRemote files are missing on the phone".takeIf { missingRemote > 0 },
-            "$missingLocal files are missing in linux".takeIf { missingLocal > 0 },
+            tr("{} files are missing on the phone", missingRemote).takeIf { missingRemote > 0 },
+            tr("{} files are missing in linux", missingLocal).takeIf { missingLocal > 0 },
         ).joinToString(", ") + " (e.g. ${examples.joinToString()})"
     }
     var questions by mutableStateOf<Map<String, Question>>(emptyMap()); private set
@@ -83,12 +84,12 @@ class HandyFiles(private val app: KittyApp) {
         // Nur unser eigener Link darf weg; ein fremder wird wie eine Kopie beiseitegelegt
         val isLink = Files.isSymbolicLink(path) && Files.readSymbolicLink(path).toString() == "/sdcard"
         val foreign = Files.isSymbolicLink(path) && !isLink
-        if (foreign && effective != StorageMode.OFF) handy.renameTo(FileNames.unique(h, "phone (copy)"))
+        if (foreign && effective != StorageMode.OFF) handy.renameTo(FileNames.unique(h, tr("phone (copy)")))
         when (effective) {
             StorageMode.ALL -> {
                 if (isLink) return
                 if (handy.isDirectory) {
-                    if (handy.list().isNullOrEmpty()) handy.delete() else handy.renameTo(FileNames.unique(h, "phone (copy)"))
+                    if (handy.list().isNullOrEmpty()) handy.delete() else handy.renameTo(FileNames.unique(h, tr("phone (copy)")))
                 }
                 Files.createSymbolicLink(path, java.nio.file.Paths.get("/sdcard"))
             }
@@ -116,7 +117,7 @@ class HandyFiles(private val app: KittyApp) {
                 var errors = 0
                 for (name in names) {
                     val root = folders.root(name)
-                    if (root == null) { parts += "$name: not reachable"; continue }
+                    if (root == null) { parts += tr("{}: not reachable", name); continue }
                     val stFile = File(stateDir, "$name.state")
                     val state = if (stFile.isFile) FolderSync.State.decode(stFile.readText()) else FolderSync.State()
                     val r = runCatching {
@@ -124,15 +125,15 @@ class HandyFiles(private val app: KittyApp) {
                     }.getOrElse { parts += "$name: ${it.message}"; questions[name]?.let { q -> asked[name] = q }; null } ?: continue
                     stFile.writeText(state.encode())
                     errors += r.errors.size
-                    r.errors.firstOrNull()?.let { parts += "$name/$it" + if (r.errors.size > 1) " (and ${r.errors.size - 1} more)" else "" }
+                    r.errors.firstOrNull()?.let { parts += "$name/$it" + if (r.errors.size > 1) tr(" (and {} more)", r.errors.size - 1) else "" }
                     val moved = r.down + r.up + r.deletedLocal + r.deletedRemote
-                    if (r.guarded) { asked[name] = Question(r.missingLocal, r.missingRemote, r.examples); parts += "$name: waiting for your answer, nothing deleted" }
-                    else if (r.conflicts.isNotEmpty()) parts += "$name: ${r.conflicts.size} conflict(s), the phone's version is next to it as \"(from phone)\""
-                    else if (moved > 0) parts += "$name: ${r.down} fetched, ${r.up} uploaded, ${r.deletedLocal + r.deletedRemote} deleted"
+                    if (r.guarded) { asked[name] = Question(r.missingLocal, r.missingRemote, r.examples); parts += tr("{}: waiting for your answer, nothing deleted", name) }
+                    else if (r.conflicts.isNotEmpty()) parts += tr("{}: {} conflict(s), the phone's version is next to it as \"(from phone)\"", name, r.conflicts.size)
+                    else if (moved > 0) parts += tr("{}: {} fetched, {} uploaded, {} deleted", name, r.down, r.up, r.deletedLocal + r.deletedRemote)
                 }
                 ask(asked)
                 val time = java.time.LocalTime.now().withNano(0).toString()
-                status = "last $time" + (if (errors > 0) ", $errors errors" else "") + (if (parts.isEmpty()) ", all in sync" else "\n" + parts.joinToString("\n"))
+                status = tr("last {}", time) + (if (errors > 0) tr(", {} errors", errors) else "") + (if (parts.isEmpty()) tr(", all in sync") else "\n" + parts.joinToString("\n"))
             } finally { running = false }
         }
     }
@@ -144,7 +145,7 @@ class HandyFiles(private val app: KittyApp) {
         questions = asked
         if (asked.isEmpty()) { nm.cancel(TAG, 0); return }
         if (!fresh || !nm.areNotificationsEnabled()) return
-        nm.createNotificationChannel(android.app.NotificationChannel(TAG, "Phone files: questions", android.app.NotificationManager.IMPORTANCE_DEFAULT))
+        nm.createNotificationChannel(android.app.NotificationChannel(TAG, tr("Phone files: questions"), android.app.NotificationManager.IMPORTANCE_DEFAULT))
         val open = android.app.PendingIntent.getActivity(app, 0,
             art.faeartz.kittylauncher.apps.SettingsActivity.intent(app, art.faeartz.kittylauncher.apps.SettingsPage.FILES)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
@@ -152,7 +153,7 @@ class HandyFiles(private val app: KittyApp) {
         val text = asked.entries.joinToString("\n") { (name, q) -> "$name: ${q.text}" }
         nm.notify(TAG, 0, androidx.core.app.NotificationCompat.Builder(app, TAG)
             .setSmallIcon(art.faeartz.kittylauncher.R.drawable.ic_kitty)
-            .setContentTitle("many files are missing: delete or bring back?")
+            .setContentTitle(tr("many files are missing: delete or bring back?"))
             .setContentText(text).setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open).setAutoCancel(true).build())
     }
