@@ -3,6 +3,7 @@ package art.faeartz.kittylauncher.icons
 import android.content.Context
 import art.faeartz.kittylauncher.owl.StoreCatalog
 import art.faeartz.kittylauncher.owl.StoreClient
+import art.faeartz.kittylauncher.ui.tr
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -20,7 +21,7 @@ object IconCatalog {
     /** Wie beim Widget-Katalog: ein Eintrag, der nicht passt, fällt raus, der Rest bleibt. */
     fun parse(text: String): List<IconEntry> {
         val root = JSONObject(text)
-        require(root.optInt("format") == 1) { "unknown catalog format ${root.opt("format")}" }
+        require(root.optInt("format") == 1) { tr("the icon store needs a newer kittylauncher") }
         val list = root.optJSONArray("packs") ?: return emptyList()
         return (0 until list.length()).mapNotNull { i ->
             val o = list.optJSONObject(i) ?: return@mapNotNull null
@@ -59,7 +60,7 @@ class IconStore(context: Context, private val client: StoreClient) {
     /** Lädt ein Pack und prüft Summe und Inhalt; gespeichert ist es damit noch nicht. */
     suspend fun download(e: IconEntry): Pair<String, PixelPack> = withContext(Dispatchers.IO) {
         val data = client.fetch(e.path, PixelPack.MAX_BYTES)
-        check(data.size == e.bytes && StoreCatalog.sha256(data) == e.sha256) { "checksum does not match" }
+        check(data.size == e.bytes && StoreCatalog.sha256(data) == e.sha256) { tr("the file does not match its checksum") }
         data.toString(Charsets.UTF_8).let { it to PixelPack.parse(it) }
     }
 
@@ -68,13 +69,13 @@ class IconStore(context: Context, private val client: StoreClient) {
         dir.mkdirs()
         val part = File(dir, "$id.part")
         part.writeText(text)
-        check(part.renameTo(to)) { "could not save it" }
+        check(part.renameTo(to)) { tr("could not save it") }
     }
 
     /** Nimmt eine Datei vom Handy an; gibt ihre ID zurück. */
     fun import(text: String): String {
         val name = PixelPack.parse(text).name
-        val id = OWN + requireNotNull(IconCatalog.idOf(name)) { "the name needs letters from a to z or numbers" }
+        val id = OWN + requireNotNull(IconCatalog.idOf(name)) { tr("the name needs letters from a to z or numbers") }
         save(id, text)
         return id
     }

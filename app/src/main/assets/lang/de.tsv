@@ -1153,3 +1153,19 @@ android blocks the reminders, tap to allow them	Android blockiert die Erinnerung
 this app is not installed	diese App ist nicht installiert
 not in the list? restart your phone once.	steht nicht in der Liste? Starte dein Handy einmal neu.
 → pixel icons for your apps	→ Pixel-Icons für deine Apps
+# Pixel-Packs
+line {}: {}	Zeile {}: {}
+bigger than {} KB	größer als {} KB
+expected [name] and then the picture	hier fehlt [name] und danach das Bild
+don't know what to do with "{}"	mit "{}" kann ich nichts anfangen
+{} is there twice	{} gibt es zweimal
+more than {} icons	mehr als {} Icons
+{} has {} rows, it needs {} to {}	{} hat {} Zeilen, es müssen {} bis {} sein
+{} is {} rows high, so this row needs {} characters, not {}	{} ist {} Zeilen hoch, also braucht diese Zeile {} Zeichen, nicht {}
+color {} is not set at the top	Farbe {} ist oben nicht festgelegt
+no icons in it	da sind keine Icons drin
+the name: line is missing	die Zeile name: fehlt
+style is plain, shaded or cat, not {}	style ist plain, shaded oder cat, nicht {}
+the icon store needs a newer kittylauncher	der Icon-Store braucht ein neueres kittylauncher
+the file does not match its checksum	die Datei passt nicht zu ihrer Prüfsumme
+the name needs letters from a to z or numbers	der Name braucht Buchstaben von a bis z oder Zahlen

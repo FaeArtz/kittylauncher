@@ -235,7 +235,9 @@ fn the_documented_https_swap_works() {
 fn long_names_stay_inside_their_desk() {
     let names = ["kittylauncher", "website-redesign", "moonroll", "chess-clock"];
     let r = room("", "", &feed(names.map(|n| agent(n, "work", 0.0)).to_vec()), TILE);
-    let longest = (TILE.0 / 4.0 / (TILE.1 * 0.072 * 0.62)).floor() as usize;
+    // the numbers of the feed take a strip, the letters shrink with the room below it
+    let room_height = TILE.1 * (1.0 - r.uniforms["band"].as_f64().unwrap());
+    let longest = (TILE.0 / 4.0 / (room_height * 0.072 * 0.62)).floor() as usize;
     let shown: Vec<_> = r
         .texts
         .iter()

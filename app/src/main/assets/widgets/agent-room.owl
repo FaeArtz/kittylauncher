@@ -26,18 +26,18 @@ widget "agent room" {
   let numbers = join(map(take(feed == null ? [] : (feed.stats ?? []), 4), x => "${x.name ?? ""} ${x.value ?? "?"}${x.max != null ? "/${x.max}" : ""}"), " · ")
   let hidden = len(all) - n
   let extraNote = hidden > 0 ? "+${hidden}" : ""
-  // with several rows of desks the numbers get their own strip above the rooms, so they never cover a cat
+  // the numbers get their own strip above the rooms, so they never cover anything
   let stacked = rows > 1 || tall
   let pillText = tall ? 12 : (tileHeight ?? 160) * (stacked ? 0.058 : 0.066)
   let states = join(filter([note, extraNote], x => x != ""), " · ")
   // one line when it fits, else the counts on top and the numbers of the feed below
   let both = join(filter([states, numbers], x => x != ""), " · ")
-  let oneLine = stacked && len(both) * pillText * 0.62 < (tileWidth ?? 300) - 16
+  let oneLine = len(both) * pillText * 0.62 < (tileWidth ?? 300) - 16
   let pills = filter(oneLine ? [both] : [states, numbers], x => x != "")
-  let strip = stacked && len(pills) > 0 ? len(pills) * (pillText + 5) + 3 : 0
+  let strip = len(pills) > 0 ? len(pills) * (pillText + 5) + 3 : 0
   let band = strip / max(1, tileHeight ?? 160)
   // height of the pixel picture: enough rows of desks, and every desk at least 58 pixels wide
-  let grid = !stacked ? 112 : ceil(max(rows * (tall ? 110 : 100) / (1 - band), (tall ? max(2, cols) : cols) * 62 * (tileHeight ?? 1) / max(1, tileWidth ?? 1)))
+  let grid = !stacked ? ceil(112 / (1 - band)) : ceil(max(rows * (tall ? 110 : 100) / (1 - band), (tall ? max(2, cols) : cols) * 62 * (tileHeight ?? 1) / max(1, tileWidth ?? 1)))
   if (link == null || trim(link) != "on") && feed == null {
     Column {
       fill: true
@@ -67,7 +67,7 @@ float ear(float2 q, float s) {
   return max(max(max(dot(q - float2(1.2, -4.0), float2(-0.93, -0.36)), dot(q - float2(10.0, -4.0), float2(0.99, -0.10))), dot(q - float2(8.8, -13.6), float2(-0.45, -0.89))), q.y + 2.0);
 }
 half4 main(float2 p) {
-  float high = rows > 1.5 || size.y > size.x * 0.75 ? size.y : 112.0;
+  float high = rows > 1.5 || band > 0.0 || size.y > size.x * 0.75 ? size.y : 112.0;
   float u = max(1.0, floor(size.y / high + 0.5));
   float2 c = floor(p / u) + 0.5;
   float2 S = floor(size / u);
@@ -240,7 +240,7 @@ half4 main(float2 p) {
     Canvas {
       fill: true
       let rowHeight = (height - strip) / rows
-      let fontSize = stacked ? min(rowHeight * 0.13, width / cols * 0.16, 13) : height * 0.072
+      let fontSize = stacked ? min(rowHeight * 0.13, width / cols * 0.16, 13) : rowHeight * 0.072
       let longest = stacked ? max(4, floor(width / cols / (fontSize * 0.62)) - 1) : max(4, min(14, floor(width / cols / (fontSize * 0.62))))
       if n == 0 { text("nobody is working", width / 2, height * 0.6, size: height * (tall ? 0.03 : 0.085), align: center, color: muted) }
       for a, i in agents {

@@ -1,6 +1,7 @@
 package art.faeartz.kittylauncher.icons
 
 import art.faeartz.kittylauncher.apps.Group
+import art.faeartz.kittylauncher.ui.tr
 
 /**
  * Ein Pixel-Pack aus dem Store oder vom Handy: eine Textdatei, kein Programm. Oben stehen `name: …`, `author: …` und so weiter,
@@ -29,36 +30,36 @@ class PixelPack(val info: Map<String, String>, val style: PixelStyle, private va
 
         /** Liest ein Pack; wirft mit Zeilennummer, was nicht stimmt, damit man es beim Zeichnen findet. */
         fun parse(text: String): PixelPack {
-            require(text.length <= MAX_BYTES) { "bigger than ${MAX_BYTES / 1024} KB" }
+            require(text.length <= MAX_BYTES) { tr("bigger than {} KB", MAX_BYTES / 1024) }
             val lines = text.removePrefix("\uFEFF").lines().map { it.trim() }
             val info = HashMap<String, String>()
             val colors = hashMapOf('#' to PixelArt.LILAC)
             val icons = LinkedHashMap<String, Icon>()
             val apps = HashMap<String, String>()
-            fun bad(i: Int, why: String): Nothing = throw IllegalArgumentException("line ${i + 1}: $why")
+            fun bad(i: Int, why: String): Nothing = throw IllegalArgumentException(tr("line {}: {}", i + 1, why))
             var i = 0
             while (i < lines.size) {
                 val line = lines[i]
                 if (line.isEmpty() || line.startsWith("//")) { i++; continue }
                 val head = HEAD.matchEntire(line)
                 if (head == null) {
-                    if (icons.isNotEmpty()) bad(i, "expected [name] and then the picture")
+                    if (icons.isNotEmpty()) bad(i, tr("expected [name] and then the picture"))
                     val c = COLOR.matchEntire(line)
                     val key = line.substringBefore(':')
                     if (c != null) colors[c.groupValues[1][0]] = 0xff000000.toInt() or c.groupValues[2].toInt(16)
                     else if (key in KEYS && ':' in line) info[key] = line.substringAfter(':').trim().take(200)
-                    else bad(i, "don't know what to do with \"${line.take(30)}\"")
+                    else bad(i, tr("don't know what to do with \"{}\"", line.take(30)))
                     i++; continue
                 }
                 val name = head.groupValues[1]
-                if (name in icons) bad(i, "$name is there twice")
-                if (icons.size >= MAX_ICONS) bad(i, "more than $MAX_ICONS icons")
+                if (name in icons) bad(i, tr("{} is there twice", name))
+                if (icons.size >= MAX_ICONS) bad(i, tr("more than {} icons", MAX_ICONS))
                 val rows = lines.drop(i + 1).takeWhile { it.isNotEmpty() && !it.startsWith("[") }
                 val n = rows.size
-                if (n !in SIZES) bad(i, "$name has $n rows, it needs ${SIZES.first} to ${SIZES.last}")
+                if (n !in SIZES) bad(i, tr("{} has {} rows, it needs {} to {}", name, n, SIZES.first, SIZES.last))
                 rows.forEachIndexed { y, r ->
-                    if (r.length != n) bad(i + 1 + y, "$name is $n rows high, so this row needs $n characters, not ${r.length}")
-                    r.firstOrNull { it != '.' && it !in colors }?.let { bad(i + 1 + y, "color $it is not set at the top") }
+                    if (r.length != n) bad(i + 1 + y, tr("{} is {} rows high, so this row needs {} characters, not {}", name, n, n, r.length))
+                    r.firstOrNull { it != '.' && it !in colors }?.let { bad(i + 1 + y, tr("color {} is not set at the top", it)) }
                 }
                 val px = IntArray(n * n) { p -> rows[p / n][p % n].let { if (it == '.') 0 else colors.getValue(it) } }
                 val plain = n == PixelArt.GRID && rows.all { r -> r.all { it == '.' || it == '#' } }
@@ -66,9 +67,9 @@ class PixelPack(val info: Map<String, String>, val style: PixelStyle, private va
                 for (pkg in head.groupValues[2].split(' ', '\t').filter { it.isNotEmpty() }) apps.putIfAbsent(pkg, name)
                 i += 1 + n
             }
-            require(icons.isNotEmpty()) { "no icons in it" }
-            require(!info["name"].isNullOrBlank()) { "the name: line is missing" }
-            val style = info["style"]?.let { s -> PixelStyle.of("pixel:$s") ?: throw IllegalArgumentException("style is plain, shaded or cat, not $s") }
+            require(icons.isNotEmpty()) { tr("no icons in it") }
+            require(!info["name"].isNullOrBlank()) { tr("the name: line is missing") }
+            val style = info["style"]?.let { s -> PixelStyle.of("pixel:$s") ?: throw IllegalArgumentException(tr("style is plain, shaded or cat, not {}", s)) }
             return PixelPack(info, style ?: PixelStyle.PLAIN, icons, apps)
         }
     }

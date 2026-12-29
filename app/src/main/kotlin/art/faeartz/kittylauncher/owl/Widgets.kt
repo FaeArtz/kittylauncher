@@ -56,6 +56,9 @@ class Widgets(private val app: KittyApp) {
         _generation.value++
     }
 
+    /** Andere Sprache: die eingebauten Widgets neu laden, ihre gespeicherten Werte bleiben. */
+    fun relabel() = _placements.value.map { it.widget }.filter { it.startsWith("asset:") }.distinct().forEach(::reload)
+
     private val _generation = MutableStateFlow(0)
     /** Zählt Neuladungen; die Seiten holen ihre Hosts dann neu. */
     val generation: StateFlow<Int> = _generation

@@ -1,0 +1,46 @@
+# Texte in den eingebauten Widgets: Datei, Stelle im Quelltext, Ersatz (owl/WidgetLang.kt)
+2048	"best ${best}"	"beste ${best}"
+2048	"new"; style	"neu"; style
+2048	"no more moves · new?"	"kein Zug mehr · neu?"
+akku	"charging" : "battery"	"lädt" : "Akku"
+calendar	"what's next?"	"was steht an?"
+calendar	"Tap to let kittylauncher read the calendar. It stays on the phone."	"Tippen, damit kittylauncher den Kalender lesen darf. Er bleibt auf dem Handy."
+calendar	"nothing in the next two weeks"	"nichts in den nächsten zwei Wochen"
+calendar	"(no title)"	"(ohne Titel)"
+calendar	? "today" :	? "heute" :
+calendar	? "tomorrow" :	? "morgen" :
+calendar	"EEE d MMM"	"EEE d. MMM"
+system	"load ${	"Last ${
+system	"ram …" : "ram ${	"RAM …" : "RAM ${
+system	"disk ${	"Platte ${
+updates	"up to date"	"alles aktuell"
+wetter	placeholder: "city"	placeholder: "Stadt"
+song	"♪ which song?"	"♪ welcher Song?"
+song	"Tap and allow notification access. Android only shows the music of other apps with it, nothing else is read."	"Tippen und den Zugriff auf Benachrichtigungen erlauben. Nur damit zeigt Android die Musik anderer Apps, sonst wird nichts gelesen."
+song	"nothing playing"	"gerade läuft nichts"
+notes	text: "note"	text: "Notiz"
+notes	"write…"	"schreib…"
+claude-potion	"connect claude code"	"Claude Code verbinden"
+claude-potion	text: "connect"	text: "verbinden"
+claude-potion	"one moment"	"einen Moment"
+claude-potion	"adds a status line and hooks to ~/.claude/settings.json in arch. your own ones stay, and removing the widget undoes it"	"trägt in Arch eine Statuszeile und Hooks in ~/.claude/settings.json ein. Deine eigenen bleiben, und beim Entfernen des Widgets kommt es wieder raus"
+claude-potion	soon == 0 ? "full"	soon == 0 ? "voll"
+claude-potion	later == 0 ? "full"	later == 0 ? "voll"
+claude-potion	/ 86400)} d"	/ 86400)} Tg."
+claude-potion	"5 hours"	"5 Stunden"
+claude-potion	"week"	"Woche"
+claude-rings	"connect claude code"	"Claude Code verbinden"
+claude-rings	text: "connect"	text: "verbinden"
+claude-rings	"one moment"	"einen Moment"
+claude-rings	"changes ~/.claude/settings.json in arch"	"ändert ~/.claude/settings.json in Arch"
+claude-rings	soon == 0 ? "full"	soon == 0 ? "voll"
+claude-rings	later == 0 ? "full"	later == 0 ? "voll"
+claude-rings	/ 86400)} d"	/ 86400)} Tg."
+agent-room	"connect claude code"	"Claude Code verbinden"
+agent-room	text: "connect"	text: "verbinden"
+agent-room	"one moment"	"einen Moment"
+agent-room	"adds a status line and hooks to ~/.claude/settings.json in arch. your own ones stay, and removing the widget undoes it"	"trägt in Arch eine Statuszeile und Hooks in ~/.claude/settings.json ein. Deine eigenen bleiben, und beim Entfernen des Widgets kommt es wieder raus"
+agent-room	} working · ${	} arbeiten · ${
+agent-room	} waiting · ${	} warten · ${
+agent-room	} asleep"	} schlafen"
+agent-room	"nobody is working"	"niemand arbeitet"

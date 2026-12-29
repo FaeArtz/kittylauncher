@@ -11,7 +11,7 @@ class Catalog(private val context: Context, private val store: StoreClient) {
 
     fun entries(): List<CatalogEntry> {
         val bundled = context.assets.list("widgets").orEmpty().filter { it.endsWith(".owl") }.sorted().map { f ->
-            val src = context.assets.open("widgets/$f").bufferedReader().use { it.readText() }
+            val src = WidgetLang.of(context, f, context.assets.open("widgets/$f").bufferedReader().use { it.readText() })
             CatalogEntry("asset:$f", title(src, f), src, bundled = true)
         }
         val user = userDir.listFiles { f -> f.extension == "owl" }.orEmpty().sortedBy { it.name }.map { f ->
@@ -25,7 +25,7 @@ class Catalog(private val context: Context, private val store: StoreClient) {
     }
 
     fun source(id: String): String? = when {
-        id.startsWith("asset:") -> runCatching { context.assets.open("widgets/${id.removePrefix("asset:")}").bufferedReader().use { it.readText() } }.getOrNull()
+        id.startsWith("asset:") -> id.removePrefix("asset:").let { f -> runCatching { WidgetLang.of(context, f, context.assets.open("widgets/$f").bufferedReader().use { it.readText() }) }.getOrNull() }
         id.startsWith("file:") -> File(userDir, id.removePrefix("file:")).takeIf { it.isFile }?.readText()
         id.startsWith("store:") -> store.source(id.removePrefix("store:"))
         else -> null
