@@ -10,15 +10,26 @@ class PermissionTest {
         assertEquals(manifest, Permission.entries.flatMap { it.names.toList() }.toSet() + Permission.QUIET.keys)
     }
 
-    @Test fun `dienste, die android noch nicht zeigt, fuehren erst zum schalter dafuer`() {
-        assertEquals(SettingsPage.HOME, Permission.LOCK.firstStep(lockGesture = false, screenArea = true))
-        assertEquals(null, Permission.LOCK.firstStep(lockGesture = true, screenArea = false))
-        assertEquals(SettingsPage.PURR, Permission.SCREEN.firstStep(lockGesture = true, screenArea = false))
-        assertEquals(null, Permission.SCREEN.firstStep(lockGesture = false, screenArea = true))
-        // Ein neuer ausgeschalteter Bedienungshilfe-Dienst im Manifest braucht hier auch einen ersten Schritt
+    @Test fun `sperren erlaubt man direkt, bildschirmsteuerung erst nach dem schalter unter purr`() {
+        assertEquals(null, Permission.LOCK.firstStep(screenArea = false))
+        assertEquals(SettingsPage.PURR, Permission.SCREEN.firstStep(screenArea = false))
+        assertEquals(null, Permission.SCREEN.firstStep(screenArea = true))
+    }
+
+    @Test fun `jeder verborgene dienst wird gezeigt, bevor die bedienungshilfen aufgehen`() {
+        // Ein neuer Dienst im Manifest braucht auch hier eine Zeile, sonst endet der Tipp vor einer Liste ohne Eintrag
         val hidden = Regex("""<service\b[^>]*>""").findAll(File("src/main/AndroidManifest.xml").readText())
             .count { "android:enabled=\"@bool/accessibility_listed\"" in it.value && "BIND_ACCESSIBILITY_SERVICE" in it.value }
-        assertEquals(hidden, Permission.entries.count { it.firstStep(lockGesture = false, screenArea = false) != null })
+        val section = File("src/main/kotlin/art/faeartz/kittylauncher/apps/PermissionSection.kt").readText()
+        assertEquals(hidden, Regex("""Service\.setAvailable\(from, true\); Intent\(Settings\.ACTION_ACCESSIBILITY_SETTINGS\)""").findAll(section).count())
+    }
+
+    @Test fun `ohne sperr-geste bleibt ein erlaubter dienst an`() {
+        // setAvailable(…, false) schaltet den Dienst aus. Beim Start und beim Ändern anderer Gesten darf das nie passieren
+        val calls = File("src/main/kotlin").walk().filter { it.extension == "kt" && it.name != "LockService.kt" }.flatMap { f ->
+            f.readLines().filter { "LockService.setAvailable(" in it && "true)" !in it }.map { "${f.name}: ${it.trim()}" }
+        }.toList()
+        assertEquals(emptyList<String>(), calls)
     }
 
     @Test fun `seiten von android werden nur abgesichert geoeffnet`() {

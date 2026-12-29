@@ -4,6 +4,7 @@ import android.accessibilityservice.AccessibilityService
 import android.content.Context
 import android.content.Intent
 import android.view.accessibility.AccessibilityEvent
+import art.faeartz.kittylauncher.apps.HiddenService
 
 /**
  * Sperrt den Bildschirm, sonst nichts: ohne Ereignisse und ohne Fensterinhalte. Android erlaubt das nur einem Dienst der
@@ -24,10 +25,23 @@ class LockService : AccessibilityService() {
         /** false: der Dienst ist in den Bedienungshilfen noch aus. */
         fun lock(): Boolean = instance?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false
 
-        /** In den Bedienungshilfen steht er nur, solange ihn eine Geste braucht (vor Android 14 immer). */
+        /**
+         * Beim Start der App: zeigt den Dienst, wenn eine Geste ihn braucht. Nimmt ihn nie weg, denn erlauben darf man
+         * ihn auch, bevor man eine Geste wählt.
+         */
+        fun restore(context: Context, needed: Boolean) {
+            if (needed || HiddenService.always(context)) HiddenService.show(context, LockService::class.java, true)
+        }
+
+        /** Nach dem Ändern einer Geste: nur wer die letzte Sperr-Geste wegnimmt, schaltet auch den Dienst aus. */
+        fun gestureChanged(context: Context, before: Boolean, after: Boolean) {
+            if (before || after) setAvailable(context, after)
+        }
+
+        /** In den Bedienungshilfen steht er nur, solange er gebraucht wird (vor Android 14 immer). false schaltet ihn auch aus. */
         fun setAvailable(context: Context, on: Boolean) {
             if (!on) instance?.disableSelf()
-            art.faeartz.kittylauncher.apps.HiddenService.show(context, LockService::class.java, on)
+            HiddenService.show(context, LockService::class.java, on)
         }
     }
 }

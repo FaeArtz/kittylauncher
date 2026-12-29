@@ -26,14 +26,10 @@ enum class Permission(label: String, why: String, vararg val names: String) {
     val why: String get() = tr(whyEnglish)
 
     /**
-     * Seite, auf der man es zuerst einschalten muss, sonst null. Androids Bedienungshilfen zeigen diese beiden Dienste
-     * nur, solange sie gebraucht werden: vorher dorthin zu schicken endet vor einer Liste ohne Eintrag.
+     * Seite, auf der man es zuerst einschalten muss, sonst null. Bildschirmsteuerung erlaubt man erst unter purr, dort
+     * steht, was Agenten dann dürfen. Sperren kann sonst nichts, das geht direkt.
      */
-    fun firstStep(lockGesture: Boolean, screenArea: Boolean): SettingsPage? = when (this) {
-        LOCK -> SettingsPage.HOME.takeIf { !lockGesture }
-        SCREEN -> SettingsPage.PURR.takeIf { !screenArea }
-        else -> null
-    }
+    fun firstStep(screenArea: Boolean): SettingsPage? = SettingsPage.PURR.takeIf { this == SCREEN && !screenArea }
 
     companion object {
         /** Erteilt Android ohne Rückfrage: Name im Manifest und wofür. */

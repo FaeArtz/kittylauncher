@@ -899,7 +899,8 @@ only if you use termux	nur, wenn du Termux benutzt
 read notifications	Benachrichtigungen lesen
 what is playing for the song widget, and dots on app icons	was gerade läuft fürs Song-Widget, und Punkte an App-Icons
 only if a gesture should lock the phone. it can't read the screen	nur, wenn eine Geste das Handy sperren soll. Kann den Bildschirm nicht lesen
-first pick "lock the screen" for a gesture, tap to go there	wähle zuerst "Bildschirm sperren" bei einer Geste, tippe hier, um dorthin zu kommen
+tap, then switch on "kittylauncher lock gesture"	tippe hier und schalte "kittylauncher lock gesture" ein
+now pick "lock the screen" for a gesture in settings → {}	wähle jetzt "Bildschirm sperren" bei einer Geste in Einstellungen → {}
 first switch on "screen" under purr, tap to go there	schalte zuerst "Bildschirm" unter purr ein, tippe hier, um dorthin zu kommen
 your phone doesn't have this page	dein Handy hat diese Seite nicht
 screen control	Bildschirm-Steuerung

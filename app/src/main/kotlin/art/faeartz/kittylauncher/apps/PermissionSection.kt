@@ -72,13 +72,19 @@ internal fun PermissionSection(app: KittyApp, from: Activity, go: (SettingsPage)
         color = Palette.dim, fontFamily = Mono, fontSize = 11.sp, modifier = Modifier.padding(bottom = 6.dp))
     val all = Permission.entries.map { it to it.granted(app) }.filter { it.second != null }
     for ((p, on) in all) {
-        val first = if (on == true) null else p.firstStep(app.prefs.locks, app.purrPrefs.allowed(Area.SCREEN))
+        val first = if (on == true) null else p.firstStep(app.purrPrefs.allowed(Area.SCREEN))
         Row(Modifier.fillMaxWidth().clickable { if (first != null) go(first) else p.open(from) }.padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 10.dp)) {
                 Text(p.label, color = Palette.foreground, fontFamily = Mono, fontSize = 15.sp)
                 Text(p.why, color = Palette.dim, fontFamily = Mono, fontSize = 11.sp)
-                if (first != null) Text(if (p == Permission.LOCK) tr("first pick \"lock the screen\" for a gesture, tap to go there") else tr("first switch on \"screen\" under purr, tap to go there"),
-                    color = Palette.lilac, fontFamily = Mono, fontSize = 11.sp)
+                val hint = when {
+                    first != null -> tr("first switch on \"screen\" under purr, tap to go there")
+                    p != Permission.LOCK -> null
+                    on != true -> tr("tap, then switch on \"kittylauncher lock gesture\"")
+                    !app.prefs.locks -> tr("now pick \"lock the screen\" for a gesture in settings → {}", SettingsPage.HOME.label)
+                    else -> null
+                }
+                if (hint != null) Text(hint, color = Palette.lilac, fontFamily = Mono, fontSize = 11.sp)
             }
             Text(if (on == true) tr("allowed") else tr("no"), color = if (on == true) Palette.pink else Palette.dim, fontFamily = Mono, fontSize = 13.sp)
         }

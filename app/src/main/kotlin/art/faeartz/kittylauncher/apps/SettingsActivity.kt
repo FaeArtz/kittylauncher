@@ -349,8 +349,9 @@ class SettingsActivity : art.faeartz.kittylauncher.keys.KittyActivity() {
         val p = app.prefs
         fun set(old: String, new: String, save: (String) -> Unit) {
             if (old == new) return
+            val before = p.locks
             save(new)
-            LockService.setAvailable(app, p.locks)
+            LockService.gestureChanged(app, before, p.locks)
         }
         GesturePick(app, tr("swipe down"), p.gestureDown) { g -> set(p.gestureDown, g, p::chooseGestureDown) }
         GesturePick(app, tr("double tap on a free spot"), p.gestureTap) { g -> set(p.gestureTap, g, p::chooseGestureTap) }
