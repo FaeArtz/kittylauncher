@@ -192,7 +192,8 @@ class HomeActivity : KittyActivity() {
             android.widget.Toast.makeText(this, tr("file too big or not readable"), android.widget.Toast.LENGTH_SHORT).show()
             return@registerForActivityResult
         }
-        app.widgets.catalog.import(name, String(text, Charsets.UTF_8))
+        // Schon platzierte Kacheln zeigen sonst bis zum Neustart die alte Fassung
+        app.widgets.reload(app.widgets.catalog.import(name, String(text, Charsets.UTF_8)))
         imported++
     }
 

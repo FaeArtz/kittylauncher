@@ -242,6 +242,8 @@ class WidgetHost(
             fastest = minOf(fastest, every)
             val changed = arg != lastArg[name] && (now - (lastRun[name] ?: 0)) >= 1000
             val due = now - (lastRun[name] ?: 0) >= every
+            // Vor dem Stempel prüfen, sonst gilt eine Änderung während des Lesens als gelesen
+            if (name in running) continue
             if (kind == "file" && arg != null) {
                 // Dateien: neu lesen, wenn sie sich ändern
                 val stamp = withContext(Dispatchers.IO) { sources.fileStamp(arg) }
@@ -250,7 +252,6 @@ class WidgetHost(
             } else if (!(due || changed)) {
                 continue
             }
-            if (name in running) continue
             lastRun[name] = counted(now, every)
             lastArg[name] = arg ?: ""
             // Recht entzogen: die Quelle bekommt einen Fehler statt eines Werts, die Kachel zeigt warum
