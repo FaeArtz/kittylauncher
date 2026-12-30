@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import art.faeartz.kittylauncher.ui.Palette
@@ -53,7 +54,8 @@ fun OwlCanvas(n: OwlNode, ctx: OwlContext, modifier: Modifier) {
             if (d == null) { drawing = null; mark = 0 } else if (d.drawing != null) { drawing = d.drawing; mark = d.mark }
         }
     }
-    Canvas(modifier.onSizeChanged { size = Size(it.width.toFloat(), it.height.toFloat()) }) {
+    // Eigene Schicht: bewegt sich ein Canvas, malen die ruhigen daneben nicht mit
+    Canvas(modifier.graphicsLayer().onSizeChanged { size = Size(it.width.toFloat(), it.height.toFloat()) }) {
         drawing?.let { scale(density, density, Offset.Zero) { it.paint(this, CanvasPainter(this, ctx.images)) } }
     }
 }

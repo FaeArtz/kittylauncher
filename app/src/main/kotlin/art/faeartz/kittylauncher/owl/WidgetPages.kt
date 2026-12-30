@@ -14,6 +14,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -186,7 +187,8 @@ internal fun WidgetTile(app: KittyApp, host: WidgetHost, p: Placement, cell: Dp,
         )
     }
     val title = remember(host) { app.widgets.catalog.source(p.widget)?.let { Catalog.title(it, "") } }
-    Tile(title, Modifier.fillMaxSize()
+    // clipToBounds: ein Canvas malt sonst bis auf die Nachbarseite
+    Tile(title, Modifier.fillMaxSize().clipToBounds()
             .pointerInput(p.instance) { detectTapGestures(onLongPress = { currentHold(null) }) },
     ) {
         tree?.let { OwlTree(OwlNode(it), ctx) }
