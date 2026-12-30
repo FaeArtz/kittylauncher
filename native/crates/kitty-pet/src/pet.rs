@@ -829,6 +829,10 @@ impl Pet {
         }
         self.alt = 0.0;
         self.pose.dir = side;
+        // Nach einer Störung steht es schon am Futter und hat keine Frist: beim letzten Bissen weiter
+        if self.until - self.t > 3.0 {
+            self.until = self.t + 3.0 - 0.7 * bites as f32;
+        }
         let k = self.until - self.t;
         p.head = (2.5, 4.0 + 1.5 * (self.t * 12.0).sin());
         p.mouth = if (self.t * 6.0) as i32 % 2 == 0 { Mouth::Open } else { Mouth::Chew };
@@ -1185,6 +1189,26 @@ mod tests {
             assert!(p.snack.is_none(), "{} frisst nicht", s.id);
             assert_eq!(p.mem.tasted, vec![s.likes[0].id()]);
             assert!(p.mem.bond >= 1.5);
+        }
+    }
+
+    #[test]
+    fn frisst_nach_einer_stoerung_zu_ende() {
+        for s in species::ALL {
+            // Vor dem ersten Bissen und mitten im Kauen
+            for bites in [0, 1, 3] {
+                let mut p = pet(s.id, 0.0, if s.nightly { 1.0 } else { 12.0 });
+                p.feed(Some(s.likes[0]));
+                for _ in 0..600 {
+                    if p.until - p.t < 3.0 && p.snack.as_ref().is_some_and(|f| f.bites == bites) && p.act == Act::Eat && p.t > 1.0 { break }
+                    run(&mut p, 0.05);
+                }
+                assert!(p.snack.is_some(), "{} war schon fertig", s.id);
+                p.stroke(Some((p.x, 30.0)));
+                p.stroke(None);
+                run(&mut p, 14.0);
+                assert!(p.snack.is_none(), "{} kaut nach Bissen {bites} ewig", s.id);
+            }
         }
     }
 
